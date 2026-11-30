@@ -1,4 +1,4 @@
-{% load compass %}<span class="tile-school {{ school|region_class }}" aria-hidden="true">{{ school.state|default:"–" }}</span>
+{# A school's name and place. No tile: a placeholder square says nothing, and the place is already in the line below. #}
 <div class="college-identity">
   <h3><a href="{% url 'college_detail' school.unitid %}">{{ school.name }}</a></h3>
   <p>{% if school.city %}{{ school.city }}, {% endif %}{{ school.state|default:"State not reported" }} · {{ school.get_ownership_display|default:"School type not reported" }}</p>

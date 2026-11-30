@@ -22,8 +22,7 @@
 /* Hybrid ranking on /colleges/: soft-preference chips, "why it matches", relax suggestions. */
 .chip-soft { background: var(--fill); color: var(--tint-ink); border: 2px dashed var(--tint-ink); }
 .chip-soft:hover { color: var(--tint-ink); background: var(--fill-strong); }
-.match-reasons { list-style: none; margin: 8px 0 0 66px; padding: 0; display: flex; flex-wrap: wrap; gap: 4px 14px; font-size: .82rem; color: var(--ink-2); }
+.match-reasons { list-style: none; margin: 8px 0 0; padding: 0; display: flex; flex-wrap: wrap; gap: 4px 14px; font-size: .82rem; color: var(--ink-2); }
 .match-reasons li { overflow-wrap: anywhere; }
 .match-reasons li::before { content: "✓ "; color: var(--ok); }
 .relax-list { margin: 10px 0 0; padding-left: 1.2em; }
-@media (max-width: 520px) { .match-reasons { margin-left: 0; } }

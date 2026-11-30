@@ -31,7 +31,7 @@
       <ul class="dash-schools">
         {% for item in recent_items %}
           <li class="dash-school">
-            <span class="tile-school {{ item.institution|region_class }}" aria-hidden="true">{{ item.institution.state|default:"–" }}</span>
+            <span class="dash-rank num" aria-hidden="true">{{ forloop.counter }}</span>
             <span>
               <a class="dash-school-name" href="{% url 'college_detail' item.institution.unitid %}">{{ item.institution.name }}</a>
               <small>{% if item.institution.city %}{{ item.institution.city }}, {% endif %}{{ item.institution.state }}{% if item.institution.ownership %} · {{ item.institution.get_ownership_display }}{% endif %}</small>
@@ -44,24 +44,13 @@
           </li>
         {% endfor %}
       </ul>
-      <p class="dash-foot"><a href="{% url 'shortlist' %}">See the whole list</a>{% if shortlist_count > 1 %} · across {{ shortlist_count }} shortlists{% endif %}</p>
+      <p class="dash-foot"><a href="{% url 'shortlist' %}">{% if school_count > recent_items|length %}See all {{ school_count }}{% else %}Open the list{% endif %} and rank them</a>{% if shortlist_count > 1 %} · across {{ shortlist_count }} shortlists{% endif %}</p>
     {% else %}
       <p class="empty"><b>No schools yet.</b> <a href="{% url 'colleges' %}">Find colleges</a> and tap the bookmark on any you like.</p>
     {% endif %}
   </section>
 
   <div class="dash-side">
-    <section class="card dash-card" aria-labelledby="say-title">
-      <h2 id="say-title">Say what you want</h2>
-      <p class="dash-card-text">One sentence, in English or Chinese. The AI sets the filters and shows you which ones.</p>
-      <form class="ask-form" method="post" action="{% url 'ai_search' %}">
-        {% csrf_token %}
-        <label class="visually-hidden" for="dash-ask">Your ideal college, in one sentence</label>
-        <textarea id="dash-ask" name="text" rows="2" maxlength="300" placeholder="e.g. a mid-sized public university in the northeast"></textarea>
-        <button class="key key-primary" type="submit">Find colleges</button>
-      </form>
-    </section>
-
     <section class="card dash-card" aria-labelledby="account-title">
       <h2 id="account-title">You</h2>
       <dl class="account-list">

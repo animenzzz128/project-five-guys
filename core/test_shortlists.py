@@ -71,3 +71,91 @@ class ShortlistFlowTests(TestCase):
         self.client.post(reverse("shortlist_remove", args=[item.pk]), {"confirm": "yes"})
         command._seed_demo_shortlist(self.student)
         self.assertFalse(initial.items.filter(institution__unitid=unit).exists())
+
+
+class RankingTests(TestCase):
+    """The shortlist is a ranking the user makes: drag (reorder), arrows (move), or sort for a look (#57)."""
+
+    def setUp(self):
+        from django.contrib.auth import get_user_model
+
+        User = get_user_model()
+        self.user = User.objects.create_user("a@example.com", "a@example.com", "pw-not-used-elsewhere")
+        self.other = User.objects.create_user("b@example.com", "b@example.com", "pw-not-used-elsewhere")
+        self.list = Shortlist.objects.create(user=self.user, name="My shortlist")
+        specs = [("Alpha", "0.90", 30000), ("Beta", "0.10", 10000), ("Gamma", "0.50", 20000)]
+        self.items = []
+        for unitid, (name, rate, tuition) in enumerate(specs, start=1):
+            school = Institution.objects.create(unitid=unitid, name=name, state="CT", data_release="2026",
+                                                admission_rate=rate, tuition_in_state=tuition, tuition_out_of_state=tuition)
+            self.items.append(ShortlistItem.objects.create(shortlist=self.list, institution=school))
+        self.client.force_login(self.user)
+
+    def names(self, response):
+        return [item.institution.name for group in response.context["groups"] for item in group["items"]]
+
+    def order(self):
+        return list(ShortlistItem.objects.filter(shortlist=self.list).order_by("position", "added_at", "pk")
+                    .values_list("institution__name", flat=True))
+
+    def test_default_order_is_the_users_ranking_with_numbers(self):
+        response = self.client.get(reverse("shortlist"))
+        self.assertEqual(self.names(response), ["Alpha", "Beta", "Gamma"])
+        self.assertContains(response, '<span class="rank-n num">1</span>', html=True)
+        self.assertContains(response, "data-ranked")
+
+    def test_reorder_saves_a_new_ranking(self):
+        alpha, beta, gamma = self.items
+        response = self.client.post(reverse("shortlist_reorder"), {"order": f"{gamma.pk},{alpha.pk},{beta.pk}"},
+                                    headers={"X-Requested-With": "fetch"})
+        self.assertEqual(response.status_code, 204)
+        self.assertEqual(self.order(), ["Gamma", "Alpha", "Beta"])
+
+    def test_reorder_keeps_schools_left_out_and_ignores_junk(self):
+        alpha, beta, gamma = self.items
+        self.client.post(reverse("shortlist_reorder"), {"order": f"{beta.pk},999999,abc,{beta.pk}"})
+        self.assertEqual(self.order(), ["Beta", "Alpha", "Gamma"])
+
+    def test_reorder_cannot_touch_another_users_list(self):
+        theirs = Shortlist.objects.create(user=self.other, name="My shortlist")
+        school = Institution.objects.create(unitid=50, name="Theirs A", data_release="2026")
+        other_school = Institution.objects.create(unitid=51, name="Theirs B", data_release="2026")
+        first = ShortlistItem.objects.create(shortlist=theirs, institution=school)
+        second = ShortlistItem.objects.create(shortlist=theirs, institution=other_school)
+        self.client.post(reverse("shortlist_reorder"), {"order": f"{second.pk},{first.pk}"})
+        self.assertEqual(list(ShortlistItem.objects.filter(shortlist=theirs).values_list("position", flat=True)), [0, 0])
+        self.assertEqual(self.client.post(reverse("shortlist_move", args=[first.pk]), {"direction": "down"}).status_code, 404)
+
+    def test_arrows_move_one_step_and_stop_at_the_ends(self):
+        alpha, beta, gamma = self.items
+        response = self.client.post(reverse("shortlist_move", args=[gamma.pk]), {"direction": "up"})
+        self.assertRedirects(response, f"/shortlist/#item-{gamma.pk}", fetch_redirect_response=False)
+        self.assertEqual(self.order(), ["Alpha", "Gamma", "Beta"])
+        self.client.post(reverse("shortlist_move", args=[alpha.pk]), {"direction": "up"})
+        self.assertEqual(self.order(), ["Alpha", "Gamma", "Beta"])
+
+    def test_reordering_needs_login_and_post(self):
+        self.assertEqual(self.client.get(reverse("shortlist_reorder")).status_code, 405)
+        self.client.logout()
+        response = self.client.post(reverse("shortlist_reorder"), {"order": "1"})
+        self.assertEqual(response.status_code, 302)
+        self.assertIn("/login/", response["Location"])
+
+    def test_sorting_for_a_look_leaves_the_ranking_alone(self):
+        self.assertEqual(self.names(self.client.get(reverse("shortlist"), {"sort": "chance"})), ["Alpha", "Gamma", "Beta"])
+        self.assertEqual(self.names(self.client.get(reverse("shortlist"), {"sort": "cost"})), ["Beta", "Gamma", "Alpha"])
+        self.assertEqual(self.names(self.client.get(reverse("shortlist"), {"sort": "name"})), ["Alpha", "Beta", "Gamma"])
+        self.assertEqual(self.order(), ["Alpha", "Beta", "Gamma"])
+
+    def test_sort_choice_is_remembered_and_hides_the_drag_controls(self):
+        self.client.get(reverse("shortlist"), {"sort": "cost"})
+        response = self.client.get(reverse("shortlist"))
+        self.assertEqual(response.context["sort"], "cost")
+        self.assertNotContains(response, "data-ranked")
+        self.assertNotContains(response, "drag-handle")
+        self.assertEqual(self.client.get(reverse("shortlist"), {"sort": "nonsense"}).context["sort"], "")
+
+    def test_each_row_says_chance_and_cost_in_words(self):
+        response = self.client.get(reverse("shortlist"))
+        self.assertContains(response, "Nearly everyone gets in")
+        self.assertContains(response, "$10,000 tuition a year")

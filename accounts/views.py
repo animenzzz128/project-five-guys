@@ -125,9 +125,11 @@ def dashboard(request):
     academic = AcademicProfile.for_user(user)
     who = compass.viewer(request)
 
-    recent = list(items.select_related("institution", "shortlist").order_by("-shortlist__updated_at", "position", "added_at")[:6])
+    # The top of their own ranking, as on /shortlist/.
+    ranked = list(items.select_related("institution", "shortlist").order_by("shortlist__name", "shortlist_id", "position", "added_at", "pk"))
     tiers = {}
-    for item in recent:
+    recent = ranked[:4]
+    for item in ranked:
         item.chance = compass.chances(item.institution, who)
         tier = item.chance.get("tier")
         if tier:

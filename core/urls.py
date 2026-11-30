@@ -11,6 +11,8 @@ urlpatterns = [
     path("colleges/<int:unitid>/", colleges.college_detail, name="college_detail"),
     path("colleges/<int:unitid>/similar/", colleges.similar_colleges, name="similar_colleges"),
     path("shortlist/", shortlists.shortlist, name="shortlist"),
+    path("shortlist/reorder/", shortlists.reorder, name="shortlist_reorder"),
+    path("shortlist/move/<int:pk>/", shortlists.move, name="shortlist_move"),
     path("shortlist/add/<int:unitid>/", shortlists.add, name="shortlist_add"),
     path("shortlist/remove/<int:pk>/", shortlists.remove, name="shortlist_remove"),
 ]

@@ -40,8 +40,8 @@
   </div>
 </div>
 
-<section class="school-more" aria-labelledby="more-title">
-  <h2 id="more-title">The figures behind it</h2>
+<details class="school-more">
+  <summary>All the figures</summary>
   <dl class="college-metrics figure-list">
     <div><dt>Undergraduates</dt><dd>{{ school.enrollment_undergrad|floatformat:"0g"|default:"Not reported" }}</dd></div>
     <div><dt>Admission rate</dt><dd>{% if school.admission_rate != None %}{% widthratio school.admission_rate 1 100 %}%{% else %}Not reported{% endif %}</dd></div>
@@ -55,7 +55,7 @@
     <div><dt>Median debt at graduation</dt><dd>{% if school.median_debt != None %}${{ school.median_debt|floatformat:"0g" }}{% else %}Not reported{% endif %}</dd></div>
   </dl>
   <p class="source-line">Source: {% if school.is_sample %}Demo dataset{% else %}<a href="{{ school.scorecard_url }}" rel="noopener">{{ school.data_release }}</a>, U.S. Department of Education{% endif %}</p>
-</section>
+</details>
 
 {% with programs=school.programs.all %}{% if programs %}
 <section class="school-more" aria-labelledby="study-title">

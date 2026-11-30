@@ -185,3 +185,146 @@
     });
   });
 })();
+
+// Shortlist: drag a school by its handle to rank it. The up/down buttons do the
+// same without this script (and for keyboards), so this is an extra, not a need.
+(function () {
+  "use strict";
+  var lists = Array.prototype.slice.call(document.querySelectorAll("[data-ranked]"));
+  if (!lists.length) return;
+  var still = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+  var tokenInput = document.querySelector("[data-reorder-token] input[name=csrfmiddlewaretoken]");
+  var status = document.querySelector("[data-reorder-status]");
+
+  function rows(list) { return Array.prototype.slice.call(list.querySelectorAll(".ranked-row")); }
+
+  function renumber(list) {
+    var all = rows(list);
+    all.forEach(function (row, i) {
+      row.querySelector(".rank-n").textContent = String(i + 1);
+      var buttons = row.querySelectorAll(".move");
+      if (buttons.length === 2) {
+        buttons[0].disabled = i === 0;
+        buttons[1].disabled = i === all.length - 1;
+      }
+    });
+  }
+
+  function save(list, moved) {
+    var body = new URLSearchParams();
+    body.set("order", rows(list).map(function (row) { return row.getAttribute("data-item"); }).join(","));
+    fetch(list.getAttribute("data-reorder-url"), {
+      method: "POST",
+      credentials: "same-origin",
+      headers: { "X-CSRFToken": tokenInput ? tokenInput.value : "", "X-Requested-With": "fetch" },
+      body: body
+    }).then(function (response) {
+      if (!response.ok) throw new Error("save failed");
+      if (status && moved) {
+        var name = moved.querySelector("h3").textContent.trim();
+        status.textContent = name + " is now number " + moved.querySelector(".rank-n").textContent + ".";
+      }
+    }).catch(function () {
+      window.location.reload(); // show what the server really has rather than a ranking that wasn't saved
+    });
+  }
+
+  // Slide the other rows into place instead of jumping (first/last/invert/play).
+  function settle(list, change) {
+    var before = new Map();
+    rows(list).forEach(function (row) { before.set(row, row.getBoundingClientRect().top); });
+    change();
+    if (still) return;
+    rows(list).forEach(function (row) {
+      if (row.classList.contains("is-dragging")) return;
+      var delta = before.get(row) - row.getBoundingClientRect().top;
+      if (!delta) return;
+      row.style.transition = "none";
+      row.style.transform = "translateY(" + delta + "px)";
+      requestAnimationFrame(function () {
+        row.style.transition = "transform .2s cubic-bezier(.2, .8, .2, 1)";
+        row.style.transform = "";
+      });
+    });
+  }
+
+  lists.forEach(function (list) {
+    if (rows(list).length < 2) return;
+    list.classList.add("can-drag");
+
+    list.addEventListener("pointerdown", function (event) {
+      var handle = event.target.closest(".drag-handle");
+      if (!handle) return;
+      var row = handle.closest(".ranked-row");
+      var startOrder = rows(list).indexOf(row);
+      var startY = event.clientY;
+      var originTop = row.getBoundingClientRect().top;
+      event.preventDefault();
+      document.documentElement.classList.add("is-ranking"); // no text selection while dragging
+      row.classList.add("is-dragging");
+
+      function onMove(moveEvent) {
+        var y = moveEvent.clientY;
+        // Swap with a neighbour once the pointer passes its middle.
+        var siblings = rows(list);
+        var index = siblings.indexOf(row);
+        var prev = siblings[index - 1], next = siblings[index + 1];
+        if (prev) {
+          var p = prev.getBoundingClientRect();
+          if (y < p.top + p.height / 2) settle(list, function () { list.insertBefore(row, prev); });
+        }
+        if (next) {
+          var n = next.getBoundingClientRect();
+          if (y > n.top + n.height / 2) settle(list, function () { list.insertBefore(next, row); });
+        }
+        // Keep the dragged row under the pointer wherever it now sits in the list.
+        row.style.transform = "";
+        var naturalTop = row.getBoundingClientRect().top;
+        row.style.transform = "translateY(" + (originTop + (y - startY) - naturalTop) + "px)";
+      }
+
+      function onUp() {
+        window.removeEventListener("pointermove", onMove);
+        window.removeEventListener("pointerup", onUp);
+        window.removeEventListener("pointercancel", onUp);
+        document.documentElement.classList.remove("is-ranking");
+        row.classList.remove("is-dragging");
+        row.style.transition = still ? "" : "transform .18s cubic-bezier(.2, .8, .2, 1)";
+        row.style.transform = "";
+        setTimeout(function () { row.style.transition = ""; }, 200);
+        if (rows(list).indexOf(row) !== startOrder) {
+          renumber(list);
+          row.classList.remove("just-moved");
+          void row.offsetWidth;
+          row.classList.add("just-moved");
+          save(list, row);
+        }
+      }
+
+      // On the window, so the drag keeps working when the pointer leaves the handle.
+      window.addEventListener("pointermove", onMove);
+      window.addEventListener("pointerup", onUp);
+      window.addEventListener("pointercancel", onUp);
+    });
+    // Stop the browser starting a text selection or a native drag from the handle.
+    list.addEventListener("mousedown", function (event) {
+      if (event.target.closest(".drag-handle")) event.preventDefault();
+    });
+  });
+
+  // First visit: show the hint and nudge the top row once.
+  var hint = document.querySelector("[data-drag-hint]");
+  if (hint) {
+    var seen = false;
+    try { seen = localStorage.getItem("shortlist-hint") === "seen"; } catch (e) { /* private mode: show it */ }
+    if (!seen) {
+      hint.hidden = false;
+      var first = document.querySelector("[data-ranked] .ranked-row");
+      if (first && !still) first.classList.add("nudge");
+      hint.querySelector("[data-drag-hint-close]").addEventListener("click", function () {
+        hint.hidden = true;
+        try { localStorage.setItem("shortlist-hint", "seen"); } catch (e) { /* not remembered */ }
+      });
+    }
+  }
+})();

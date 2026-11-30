@@ -162,8 +162,8 @@ class PageTests(TestCase):
         self.assertContains(response, "at the out-of-state rate")
         self.assertNotContains(response, "Add your scores")
 
-    def test_list_rows_say_where_a_school_is_not_an_unexplained_shape(self):
+    def test_list_rows_have_no_placeholder_tile_or_unexplained_shape(self):
         response = self.client.get(reverse("colleges"))
-        self.assertContains(response, '<span class="tile-school region-1" aria-hidden="true">CT</span>', html=True)
-        self.assertContains(response, '<span class="tile-school region-6" aria-hidden="true">TX</span>', html=True)
+        self.assertContains(response, 'href="/colleges/1/"')
+        self.assertNotContains(response, "tile-school")
         self.assertNotContains(response, 'class="shape-area"')
