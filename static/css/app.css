@@ -30,14 +30,15 @@
 
 /* ---------- Tokens ---------- */
 :root {
-  --bg: #ffffff;
+  /* Not pure white: a faint tint of the brand blue, so white cards sit on top of it. */
+  --bg: #f3f4fa;
   --card: #ffffff;
-  --wash: #f1f1f4;
-  --wash-strong: #e4e4ea;
+  --wash: #e8eaf4;
+  --wash-strong: #dadded;
   --ink: #0d0d12;
   --ink-2: #4a4a55;
   --ink-3: #62626e;
-  --hair: #dcdce3;
+  --hair: #d3d6e5;
   --line: #0d0d12;
   --brand: #2340f0;
   --on-brand: #ffffff;
@@ -89,15 +90,16 @@
 }
 
 :root[data-theme="dark"] {
-  --bg: #0d0d12;
-  --card: #16161d;
-  --wash: #1e1e27;
-  --wash-strong: #2a2a35;
-  --ink: #f4f4f0;
-  --ink-2: #b9b9c4;
-  --ink-3: #9d9daa;
-  --hair: #2e2e3a;
-  --line: #f4f4f0;
+  /* Not pure black: deep ink with the same blue in it. */
+  --bg: #0f1120;
+  --card: #181b2e;
+  --wash: #21253c;
+  --wash-strong: #2c3150;
+  --ink: #f2f3f8;
+  --ink-2: #bcbfd0;
+  --ink-3: #a0a4b8;
+  --hair: #30355a;
+  --line: #f2f3f8;
   --brand: #2f4bff;
   --ok: #7fd6a6;
   --bad: #ffa59c;
