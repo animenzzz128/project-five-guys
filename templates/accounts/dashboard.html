@@ -124,6 +124,7 @@
       <div><dt>I am a</dt><dd>{% if profile %}{{ profile.get_applicant_type_display }}{% else %}Not set{% endif %}</dd></div>
       <div><dt>Member since</dt><dd>{{ user.date_joined|date:"M j, Y" }}</dd></div>
     </dl>
+    <p class="dash-foot"><a href="{% url 'profile' %}">{% if profile_percent %}Your academic profile is {{ profile_percent }}% complete{% else %}Add your grades, tests and goals to your profile{% endif %}</a></p>
   </section>
 </div>
 {% endblock %}
