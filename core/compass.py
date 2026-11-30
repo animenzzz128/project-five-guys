@@ -2,8 +2,8 @@
 
 Every school gets a five-cornered outline drawn from its own Scorecard figures:
 one corner per question, further out when the school stands higher among all
-schools. Fine rings mark each fifth, and a dashed ring marks where a typical
-school reaches. Two schools that look alike are alike in the data. The colour is the school's region, so colour always
+schools. Fine rings mark each fifth, and a shaded disc covers the lower half of
+all schools. Two schools that look alike are alike in the data. The colour is the school's region, so colour always
 means "where".
 
     shape  = selectivity, earnings, graduation, size, cost  (clockwise from top),
@@ -112,9 +112,11 @@ def benchmarks():
         schools = Institution.objects.exclude(data_release=Institution.SAMPLE)
         if not schools.exists():
             schools = Institution.objects.all()
+        fields = {key: field for key, (field, _up) in METRICS.items()}
+        fields.update(tuition_in="tuition_in_state", tuition_out="tuition_out_of_state")
         _benchmarks["values"] = {
             key: sorted(float(v) for v in schools.exclude(**{field: None}).values_list(field, flat=True))
-            for key, (field, _up) in METRICS.items()
+            for key, field in fields.items()
         }
         _benchmarks["stamp"] = stamp
     return _benchmarks["values"]
@@ -131,13 +133,17 @@ def standing(school, key, values=None):
     if value is None or (key == "size" and not value):
         return None
     ranked = (values if values is not None else benchmarks()).get(key) or []
+    return _share(ranked, value, higher_is_more)
+
+
+def _share(ranked, value, higher_is_more=True):
+    """Where one value falls among a sorted list: the share of the list it is "more than"."""
     if len(ranked) < 2:
         return 0.5
     value = float(value)
     below = bisect_left(ranked, value)
     above = len(ranked) - bisect_right(ranked, value)
-    share = (below if higher_is_more else above) / (len(ranked) - 1)
-    return _clip(share)
+    return _clip((below if higher_is_more else above) / (len(ranked) - 1))
 
 
 def axis_values(school):
@@ -303,6 +309,17 @@ def cost(school, who=NOBODY):
     else:
         tuition, rate, note = None, "", ""
     if tuition is not None:
+        # Compare like with like: this viewer's rate here against every school's same rate.
+        ranked = benchmarks().get("tuition_in" if rate == "at the in-state rate" else "tuition_out") or []
+        share = _share(ranked, tuition)
+        level = min(5, int(share * 5) + 1)
+        percent = round(share * 100)
+        more = (f"Costs more than {min(percent, 99)}% of colleges" if percent >= 50
+                else f"Costs more than only {max(percent, 1)}% of colleges")
+        row = {**row, "level": level, "levels": "1" * level + "0" * (5 - level), "word": LEVEL_WORDS["cost"][level - 1],
+               "compare": f"{more} {rate.replace('as an international student', 'at that rate')}".replace(
+                   "at the in-state rate", "in-state").replace("at the out-of-state rate", "out-of-state"),
+               "share": share}
         figure = f"${tuition:,} tuition a year {rate}"
     elif in_state == out_state or out_state is None or in_state is None:
         figure = f"${(in_state if in_state is not None else out_state):,} tuition a year"
@@ -311,6 +328,211 @@ def cost(school, who=NOBODY):
     if row["level"] == 0:
         row = {**row, "level": 0, "word": "Tuition only", "levels": ""}
     return {**row, "figure": figure, "note": note, "tuition": tuition}
+
+
+def cost_share(school, who, row=None):
+    """How far along the cost line this school sits for this viewer (0..1), or None."""
+    row = row or cost(school, who)
+    return row["share"] if "share" in row else standing(school, "cost")
+
+
+# ---------- The scoreboard on /colleges/ ----------
+# Four fixed columns so the eye can run down one and compare. The column header
+# names the question, so each cell only needs: bars, one word from a single
+# five-step scale, and the figure.
+
+SCALE = ("Very low", "Low", "Average", "High", "Very high")
+GET_IN = ("Very few", "Few", "About half", "Most", "Nearly all")
+BOARD = (("selective", "Who gets in"), ("cost", "Cost"), ("graduation", "Graduate"), ("earnings", "Earn after"))
+EMPTY_CELL = {"level": 0, "levels": "", "word": "—", "figure": "Not reported", "tier": "", "personal": False}
+
+
+def _short_money(amount):
+    return f"${round(amount / 1000)}k" if amount >= 1000 else f"${amount}"
+
+
+def cells(school, who=NOBODY):
+    """One cell per BOARD column, always all four and always in the same order."""
+    rows = {row["key"]: row for row in profile(school)}
+    out = []
+    for key, heading in BOARD:
+        cell = {**EMPTY_CELL, "key": key, "heading": heading}
+        if key == "selective":
+            chance = chances(school, who)
+            if chance["level"]:
+                rate = float(school.admission_rate)
+                figure = "9+ in 10 get in" if rate >= 0.95 else (
+                    f"{round(rate * 10)} in 10 get in" if rate >= 0.45 else f"1 in {max(2, round(1 / rate))} get in")
+                word = chance.get("tier", "").capitalize() if chance["personal"] else GET_IN[chance["level"] - 1]
+                cell.update(level=chance["level"], levels=chance["levels"], word=word, figure=figure,
+                            tier=chance.get("tier", ""), personal=chance["personal"])
+        else:
+            row = rows[key]
+            if key == "cost":
+                paid = cost(school, who)
+                amount = paid.get("tuition")
+                if amount is None:
+                    amount = school.cost_attendance if school.cost_attendance is not None else school.tuition_in_state
+                if amount is not None:
+                    level = paid["level"] or row["level"]
+                    cell.update(level=level, levels="1" * level + "0" * (5 - level), word=SCALE[level - 1] if level else "",
+                                figure=f"{_short_money(amount)} a year")
+            elif row["level"]:
+                figure = (f"{float(school.completion_rate_150):.0%}" if key == "graduation"
+                          else f"{_short_money(school.median_earnings_10yr)} a year")
+                cell.update(level=row["level"], levels=row["levels"], word=SCALE[row["level"] - 1], figure=figure)
+        out.append(cell)
+    return out
+
+
+# ---------- Comparing two or three schools ----------
+# The page answers before it lists: each question gets one sentence naming the
+# school that comes out ahead, then a line with every school placed on it, then
+# the words and figures. Numbers come last.
+
+TIER_ORDER = {"likely": 3, "target": 2, "reach": 1}
+TRACK_ENDS = {
+    "selective": ("easier to get in", "harder to get in"),
+    "cost": ("costs less", "costs more"),
+    "graduation": ("fewer graduate", "more graduate"),
+    "earnings": ("lower pay", "higher pay"),
+    "size": ("smaller", "larger"),
+}
+# The full table of figures: (key, label, model field, kind, True if a lower number is better for the student).
+FIGURES = (
+    ("admission_rate", "Admission rate", "admission_rate", "percent", None),
+    ("sat_average", "Average SAT", "sat_average", "number", None),
+    ("tuition_in_state", "In-state tuition", "tuition_in_state", "money", True),
+    ("tuition_out_of_state", "Out-of-state tuition", "tuition_out_of_state", "money", True),
+    ("cost_attendance", "Cost of attendance", "cost_attendance", "money", True),
+    ("completion_rate_150", "Graduate within 6 years", "completion_rate_150", "percent", False),
+    ("retention_rate", "Return after first year", "retention_rate", "percent", False),
+    ("median_earnings_10yr", "Median pay, 10 years on", "median_earnings_10yr", "money", False),
+    ("median_debt", "Median debt at graduation", "median_debt", "money", True),
+    ("enrollment_undergrad", "Undergraduates", "enrollment_undergrad", "number", None),
+)
+FIGURE_KEYS = {key for key, *_rest in FIGURES}
+MAX_COMPARE = 4
+
+
+def _show(value, kind):
+    if value is None:
+        return "—"  # a figure the school did not report: a dash, never 0
+    if kind == "percent":
+        return f"{float(value):.0%}"
+    if kind == "money":
+        return f"${int(value):,}"
+    return f"{int(value):,}"
+
+
+ORDINALS = ("Best", "2nd", "3rd", "4th")
+
+
+def _ranks(values, higher_better):
+    """Rank each value (1 = best). Equal values share a rank; a missing value gets None."""
+    reported = sorted({value for value in values if value is not None}, reverse=higher_better)
+    return [None if value is None else reported.index(value) + 1 for value in values]
+
+
+def _question_values(key, schools, rows):
+    """The numbers one question is decided on, and whether higher is better (None: neither)."""
+    if key == "selective":
+        # Your own chance first (likely > target > reach), then the share of applicants admitted. Chances
+        # are only used when every school that reports an admit rate has one; otherwise a school without
+        # an average SAT would lose to a "reach" just for having no chance worked out.
+        reported = [row for school, row in zip(schools, rows) if school.admission_rate is not None]
+        by_chance = bool(reported) and all(row.get("tier") for row in reported)
+        return [None if school.admission_rate is None
+                else ((TIER_ORDER[row["tier"]] if by_chance else 0), float(school.admission_rate))
+                for school, row in zip(schools, rows)], True
+    if key == "cost":
+        values = []
+        for school, row in zip(schools, rows):
+            amount = row.get("tuition")
+            if amount is None:
+                amount = school.cost_attendance if school.cost_attendance is not None else school.tuition_in_state
+            values.append(amount)
+        return values, False
+    if key == "graduation":
+        return [None if school.completion_rate_150 is None else float(school.completion_rate_150) for school in schools], True
+    if key == "earnings":
+        return [school.median_earnings_10yr for school in schools], True
+    return [school.enrollment_undergrad or None for school in schools], None
+
+
+VERDICTS = {
+    "selective": " is the easiest to get into.",
+    "cost": " costs the least.",
+    "graduation": " has the highest graduation rate.",
+    "earnings": " has the highest pay after graduating.",
+}
+
+
+def _verdict(key, schools, rows, values, ranks):
+    """The answer to one question as [(text, series or None)], so the page can colour each school's name."""
+    n = len(schools)
+    if key == "size":
+        sized = sorted((value, index) for index, value in enumerate(values) if value)
+        if len(sized) < 2:
+            return [("Not enough reported to compare.", None)]
+        (low, li), (high, hi) = sized[0], sized[-1]
+        return [(f"From {low:,} students at ", None), (schools[li].name, li + 1),
+                (f" to {high:,} at ", None), (schools[hi].name, hi + 1), (".", None)]
+    if sum(value is not None for value in values) < 2:
+        return [("Not enough reported to compare.", None)]
+    if ranks.count(1) > 1:
+        return [("Too close to call on this one.", None)]
+    best = ranks.index(1)
+    if key == "selective" and all(row.get("tier") for school, row in zip(schools, rows) if school.admission_rate is not None):
+        return [(schools[best].name, best + 1), (f" is your best chance of the {n}.", None)]
+    return [(schools[best].name, best + 1), (VERDICTS[key], None)]
+
+
+def comparison(schools, who=NOBODY):
+    """Everything the compare page shows for these schools (two to four), in order."""
+    values_all = benchmarks()
+    per_school = [{row["key"]: row for row in answers(school, who)} for school in schools]
+    questions = []
+    for key, question in QUESTIONS:
+        rows = [answer[key] for answer in per_school]
+        values, higher_better = _question_values(key, schools, rows)
+        ranks = _ranks(values, higher_better) if higher_better is not None else [None] * len(schools)
+        parts = _verdict(key, schools, rows, values, ranks)
+        cells = []
+        for index, (school, row) in enumerate(zip(schools, rows)):
+            share = cost_share(school, who, row) if key == "cost" else standing(school, key, values_all)
+            rank = ranks[index]
+            value = values[index]
+            if isinstance(value, tuple):  # "Can I get in?": your own chance first (when known for all), then the admit rate
+                value = value[0] * 10 + value[1]
+            cells.append({**row, "school": school, "series": index + 1, "rank": rank, "value": value,
+                          "rank_label": ORDINALS[rank - 1] if rank else "", "best": rank == 1 and ranks.count(1) == 1,
+                          "at": None if share is None else round(4 + share * 92, 1)})  # % along the track
+        questions.append({"key": key, "question": question, "parts": parts, "sentence": "".join(t for t, _ in parts),
+                          "cells": cells, "low": TRACK_ENDS[key][0], "high": TRACK_ENDS[key][1],
+                          "ranked": higher_better is not None,
+                          "better": "" if higher_better is None else ("high" if higher_better else "low"),
+                          "verdict_tail": VERDICTS.get(key, "")})
+    shapes = [{"series": index + 1, "points": " ".join(f"{x},{y}" for x, y in shape_points(school)[0]),
+               "dots": [{"x": x, "y": y, "key": AXES[i][0]} for i, (x, y) in enumerate(shape_points(school)[0])]}
+              for index, school in enumerate(schools)]
+    figures = []
+    for key, label, field, kind, lower in FIGURES:
+        raw = [getattr(school, field) for school in schools]
+        raw = [None if value is None else float(value) for value in raw]
+        ranks = _ranks(raw, not lower) if lower is not None else [None] * len(schools)
+        figures.append({"key": key, "label": label, "ranked": lower is not None,
+                        "better": "" if lower is None else ("lower is better" if lower else "higher is better"),
+                        "cells": [{"value": _show(getattr(school, field), kind), "rank": rank,
+                                   "rank_label": ORDINALS[rank - 1] if rank else "", "series": index + 1}
+                                  for index, (school, rank) in enumerate(zip(schools, ranks))]})
+    return {"questions": questions, "shapes": shapes, "figures": figures}
+
+
+def order_by_figure(schools, key):
+    """Schools left to right by one figure, smallest first; ones that don't report it go last."""
+    field = next(field for figure_key, _label, field, _kind, _lower in FIGURES if figure_key == key)
+    return sorted(schools, key=lambda school: (getattr(school, field) is None, getattr(school, field) or 0, school.name))
 
 
 def answers(school, who=NOBODY):
@@ -357,6 +579,24 @@ STATE_NAMES = {
     "TN": "Tennessee", "TX": "Texas", "UT": "Utah", "VT": "Vermont", "VA": "Virginia", "WA": "Washington",
     "WV": "West Virginia", "WI": "Wisconsin", "WY": "Wyoming",
 }
+
+
+TERRITORY_NAMES = {"PR": "Puerto Rico", "GU": "Guam", "VI": "U.S. Virgin Islands", "AS": "American Samoa",
+                   "MP": "Northern Mariana Islands", "FM": "Micronesia", "MH": "Marshall Islands", "PW": "Palau"}
+
+
+def state_picker(available, selected):
+    """The state filter as a map: a tile per state (in its place and its region's
+    colour), plus the places that are not on the map. `available` are the codes
+    that have colleges; `selected` the ones currently ticked."""
+    available, selected = set(available), set(selected or ())
+    tiles = [{"abbr": abbr, "name": STATE_NAMES[abbr], "col": col + 1, "row": row + 1,
+              "region": STATE_REGION.get(abbr, 0), "checked": abbr in selected, "available": abbr in available}
+             for abbr, (col, row) in TILE_GRID.items()]
+    others = [{"abbr": abbr, "name": TERRITORY_NAMES.get(abbr, abbr), "checked": abbr in selected}
+              for abbr in sorted(available - set(TILE_GRID))]
+    names = [STATE_NAMES.get(abbr) or TERRITORY_NAMES.get(abbr, abbr) for abbr in sorted(selected)]
+    return {"tiles": tiles, "others": others, "selected_names": names, "regions": list(REGION_NAMES.items())}
 
 
 def state_tiles(counts):

@@ -27,12 +27,14 @@ def home(request):
     picks = list(schools.filter(unitid__in=HOME_PICKS).order_by("name")) or list(schools.order_by("name")[:4])
     counts = dict(schools.exclude(state="").values_list("state").annotate(n=Count("pk")))
     tiles = compass.state_tiles(counts)
+    who = compass.viewer(request)
     return render(request, "core/home.html", {
         "states": sorted((tile for tile in tiles if tile["count"]), key=lambda tile: tile["name"]),
         "school_count": schools.count(), "picks": picks, "demo": demo,
         "tiles": tiles, "regions": compass.REGION_NAMES.items(),
         "home_states": sorted(compass.STATE_NAMES.items(), key=lambda item: item[1]),
-        "viewer": compass.viewer(request), "INTERNATIONAL": compass.INTERNATIONAL,
+        "viewer": who, "INTERNATIONAL": compass.INTERNATIONAL,
+        "compare": compass.comparison(picks, who) if len(picks) >= 2 else None,
     })
 
 

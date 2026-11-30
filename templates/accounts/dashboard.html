@@ -14,7 +14,11 @@
 
 <section class="card next-card" aria-labelledby="next-title">
   <p class="label">Next</p>
+  {% if next.tiers %}
+  <h2 id="next-title">Your list so far: {% for part in next.tiers %}<span class="tier-word tier-{{ part.tier }}">{{ part.count }} {{ part.tier }}</span>{% if not forloop.last %}, {% endif %}{% endfor %}.</h2>
+  {% else %}
   <h2 id="next-title">{{ next.title }}</h2>
+  {% endif %}
   <p>{{ next.text }}</p>
   <div class="next-actions">
     {% for label, url in next.actions %}<a class="key{% if forloop.first %} key-primary{% endif %}" href="{{ url }}">{{ label }}</a>{% endfor %}

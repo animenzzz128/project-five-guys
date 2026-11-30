@@ -1,0 +1,25 @@
+{# Adding a school to the comparison: from the shortlist in one tap, or any college by name. #}
+{% if room %}
+<div class="cmp-add">
+  {% if from_shortlist %}
+  <p class="cmp-add-label">Add from your shortlist</p>
+  <ul class="chips">
+    {% for school in from_shortlist %}<li><a class="chip" href="{% url 'shortlist_compare' %}?{% if ids_query %}{{ ids_query }}&amp;{% endif %}ids={{ school.unitid }}">+ {{ school.name }}</a></li>{% endfor %}
+  </ul>
+  {% endif %}
+  <form class="cmp-search" method="get" action="{% url 'shortlist_compare' %}" role="search" data-cmp-search data-lookup="{% url 'compare_lookup' %}">
+    {% for school in chosen %}<input type="hidden" name="ids" value="{{ school.unitid }}">{% endfor %}
+    <label class="cmp-add-label" for="cmp-find">Or add any college</label>
+    <div class="cmp-search-row">
+      <input id="cmp-find" name="find" type="search" value="{{ find }}" placeholder="Search by name, e.g. Purdue" autocomplete="off" minlength="2" maxlength="60" aria-autocomplete="list" aria-controls="cmp-results">
+      <button class="key key-sm" type="submit">Search</button>
+    </div>
+    <ul class="cmp-results" id="cmp-results" role="listbox" aria-label="Colleges to add" data-cmp-results{% if not matches %} hidden{% endif %}>
+      {% for school in matches %}<li><a href="{% url 'shortlist_compare' %}?{% if ids_query %}{{ ids_query }}&amp;{% endif %}ids={{ school.unitid }}"><b>{{ school.name }}</b><small>{% if school.city %}{{ school.city }}, {% endif %}{{ school.state }}</small></a></li>{% endfor %}
+    </ul>
+    {% if find and not matches %}<p class="cmp-add-none">No college matches “{{ find }}”.</p>{% endif %}
+  </form>
+</div>
+{% else %}
+<p class="cmp-full">{{ max_compare }} schools is the most at once. Take one out to add another.</p>
+{% endif %}

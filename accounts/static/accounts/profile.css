@@ -9,17 +9,21 @@
 .profile-empty h2 { font-size: 24px; }
 .profile-empty p { color: var(--ink-2); }
 
-.profile-progress { display: flex; align-items: center; gap: clamp(16px, 3vw, 32px); padding: 22px clamp(20px, 3vw, 32px); margin-bottom: 20px; flex-wrap: wrap; }
-.profile-meter { position: relative; flex: 1 1 220px; height: 12px; border-radius: 999px; background: var(--fill); overflow: hidden; }
-.profile-meter-fill { position: absolute; inset: 0 auto 0 0; width: calc(var(--p, 0) * 100%); border-radius: inherit;
-  background: linear-gradient(90deg, var(--tint), var(--tint-2) 60%, var(--tint-3)); }
-.profile-progress-text { flex: 2 1 320px; min-width: 0; }
-.profile-progress-text .card-label { margin: 0 0 8px; }
+/* How complete: the number first and big, then the bar, then what is left (each one a link to fill it in). */
+.profile-progress { display: grid; grid-template-columns: auto minmax(0, 1fr); align-items: center; gap: 14px clamp(20px, 4vw, 44px); padding: clamp(18px, 3vw, 26px) clamp(20px, 3vw, 32px); margin-bottom: 20px; }
+.profile-percent > span[aria-hidden] { display: flex; align-items: baseline; gap: 8px; }
+.profile-percent { font: 500 1rem/1 var(--sans); letter-spacing: 0; color: var(--ink-2); white-space: nowrap; }
+.profile-percent .num { font: 750 clamp(2.5rem, 6vw, 3.5rem)/1 var(--display); letter-spacing: -.04em; color: var(--ink); }
+.profile-progress-body { display: grid; gap: 12px; min-width: 0; }
+.profile-meter { position: relative; height: 10px; border-radius: 999px; background: var(--fill); overflow: hidden; }
+.profile-meter-fill { position: absolute; inset: 0 auto 0 0; width: calc(var(--p, 0) * 100%); border-radius: inherit; background: var(--brand); }
 .section-checks { display: flex; flex-wrap: wrap; gap: 8px; margin: 0; padding: 0; list-style: none; }
-.section-checks li { display: inline-flex; align-items: center; gap: 5px; padding: 4px 11px; border-radius: 999px;
-  font-size: 13px; font-weight: 600; color: var(--ink-3); background: var(--fill); }
-.section-checks li.is-done { color: var(--ok); background: color-mix(in srgb, var(--ok) 13%, transparent); }
+.section-checks li { display: inline-flex; align-items: center; gap: 5px; border-radius: 999px; font-size: .8125rem; font-weight: 600; }
+.section-checks li.is-done { padding: 5px 12px; color: var(--on-likely); background: var(--likely); }
+.section-checks li a { padding: 4px 12px; border: 1.5px dashed var(--ink-3); border-radius: 999px; color: var(--ink-2); text-decoration: none; }
+.section-checks li a:hover { border-style: solid; border-color: var(--line); color: var(--ink); }
 .section-checks svg { width: 14px; height: 14px; }
+@media (max-width: 640px) { .profile-progress { grid-template-columns: minmax(0, 1fr); } }
 
 .profile-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 20px; }
 .profile-card { padding: clamp(20px, 3vw, 28px); min-width: 0; display: grid; align-content: start; gap: 12px; }
@@ -38,7 +42,7 @@
 .stat-list dt { color: var(--ink-2); font-size: 15px; }
 .stat-list dd { margin: 0; text-align: right; }
 .stat-list b { font-size: 22px; }
-.stat-list small { display: block; color: var(--ink-3); font-size: 13px; }
+.stat-list small { color: var(--ink-3); font-size: 13px; white-space: nowrap; }
 
 .rigor-list { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 8px; margin: 0; padding: 0; list-style: none; }
 .rigor-list li { display: grid; justify-items: center; gap: 2px; padding: 10px 4px; border-radius: var(--radius-md); background: var(--fill); text-align: center; }
@@ -47,13 +51,13 @@
 
 .major-chips { display: flex; flex-wrap: wrap; gap: 8px; margin: 0; padding: 0; list-style: none; }
 .major-chips .chip { display: inline-block; color: var(--tint-ink); text-decoration: none; }
-.major-chips .chip:hover { color: #fff; background: var(--tint); }
+.major-chips .chip:hover { border-color: var(--line); }
 .profile-card > .key { justify-self: start; }
 
 .entry-list { display: grid; gap: 12px; margin: 0; padding: 0; list-style: none; counter-reset: entry; }
 .entry-list li { padding: 12px 14px 12px 48px; position: relative; border-radius: var(--radius-md); background: var(--fill); counter-increment: entry; }
 .entry-list li::before { content: counter(entry); position: absolute; left: 14px; top: 12px; width: 24px; height: 24px; display: grid; place-items: center;
-  border-radius: 50%; font-size: 12px; font-weight: 700; color: var(--tint-ink); background: color-mix(in srgb, var(--tint) 14%, transparent); }
+  border-radius: 50%; font-size: 12px; font-weight: 700; color: var(--on-brand-wash); background: var(--brand-wash); }
 .entry-list small { display: block; color: var(--ink-3); font-size: 13px; margin-top: 2px; }
 .entry-list p { margin-top: 6px; color: var(--ink-2); font-size: 15px; overflow-wrap: anywhere; }
 .entry-role { color: var(--ink-2); }
@@ -67,8 +71,7 @@
 .field-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 210px), 1fr)); gap: 14px 16px; }
 .field-grid .field { align-content: start; }
 .field-grid .field textarea { min-height: 0; resize: vertical; font: inherit; }
-.field select:focus, .field textarea:focus { outline: none; background: var(--surface);
-  box-shadow: 0 0 0 1px var(--tint), 0 0 0 4px color-mix(in srgb, var(--tint) 25%, transparent); }
+.field select:focus, .field textarea:focus { border-color: var(--line); }
 .field-invalid select, .field-invalid textarea { box-shadow: 0 0 0 1px var(--danger); }
 #section-goals .field:has(textarea) { grid-column: 1 / -1; }
 
@@ -83,11 +86,17 @@
 .row-remove { margin-top: 10px; font-size: 14px; color: var(--ink-2); }
 .formset-row:has(.row-remove input:checked) .field-grid { opacity: 0.45; }
 
-/* Save stays in reach on a long form: a glass bar pinned to the bottom edge. */
-.profile-actions { display: flex; gap: 12px; flex-wrap: wrap; align-items: center; position: sticky; z-index: 5;
-  bottom: calc(12px + env(safe-area-inset-bottom, 0px)); padding: 10px; border-radius: 999px; justify-self: start;
-  background: var(--glass-strong); backdrop-filter: blur(20px) saturate(180%);
-  box-shadow: inset 0 1px 0 var(--glass-edge), 0 0 0 1px var(--glass-rim), var(--shadow-card); }
+/* Save stays in reach on a long form: a dark capsule floating at the bottom,
+   the same family as the describe bar on the college search. */
+.profile-actions { display: flex; gap: 6px; align-items: center; position: sticky; z-index: 5; justify-self: center;
+  bottom: calc(16px + env(safe-area-inset-bottom, 0px)); padding: 6px; border-radius: 999px;
+  background: #0d0d12; border: 1px solid rgb(255 255 255 / .16); }
+:root[data-theme="dark"] .profile-actions { background: #262a44; }
+.profile-actions .key { min-height: 46px; border: 0; background: transparent; color: #fff; }
+.profile-actions .key:hover { background: rgb(255 255 255 / .14); }
+.profile-actions .key-primary { background: #fff; color: #0d0d12; padding-inline: 26px; }
+.profile-actions .key-primary:hover { background: var(--brand-wash); color: #0d0d12; }
+.profile-form { padding-bottom: 8px; }
 
 @media (max-width: 760px) {
   .profile-grid { grid-template-columns: minmax(0, 1fr); }

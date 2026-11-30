@@ -4,14 +4,11 @@
 .filter-panel summary { cursor: pointer; }
 .filter-panel > summary { font-weight: 650; font-size: 1.2rem; }
 .college-filters { display: grid; gap: 16px; margin-top: 18px; }
-.filter-field label, .state-picker summary { font-size: .875rem; font-weight: 600; }
+.filter-field label { font-size: .875rem; font-weight: 600; }
 .college-filters select, .college-filters input:not([type="checkbox"]) {
-  display: block; box-sizing: border-box; width: 100%; min-height: 42px; margin-top: 5px; padding: 8px 12px;
-  border: 2px solid var(--ink-3); border-radius: 10px; font: inherit; color: var(--ink); background: var(--card);
+  display: block; box-sizing: border-box; width: 100%; min-height: 44px; margin-top: 5px; padding: 8px 16px;
+  border: 1.5px solid var(--ink-3); border-radius: 999px; font: inherit; color: var(--ink); background: var(--card);
 }
-.state-picker { padding: 10px 0; border-block: 1px solid var(--separator); }
-.state-picker #id_state { columns: 3; margin-top: 8px; }
-.state-picker label { white-space: nowrap; font-size: .875rem; }
 .clear-filters { text-align: center; font-size: .9rem; }
 .college-results { min-width: 0; }
 .result-head { padding: 0 0 20px; }

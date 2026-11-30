@@ -352,6 +352,14 @@ class BaseLayoutTests(TestCase):
         for path in paths:
             self.assertIsNotNone(finders.find(path), path)
 
+    def test_site_script_keeps_every_behaviour(self):
+        # Each of these was once lost by an edit to app.js; this catches it next time.
+        script = open(finders.find("js/app.js"), encoding="utf-8").read()
+        for marker in ("data-shape-scope", "[data-ranked]", "data-confirm-remove", "[data-reader]",
+                       ".blank select", "[data-ask-bar]", "[data-state-picker]", "[data-ask-hints]",
+                       "[data-compare-bar]", "[data-compare]", "[data-cmp-search]", "[data-theme-switch]"):
+            self.assertIn(marker, script, marker)
+
     def test_static_assets_exist(self):
         for path in ("css/app.css", "js/app.js", "img/compass.svg", "fonts/bricolage-grotesque.woff2"):
             self.assertIsNotNone(finders.find(path), path)
@@ -429,7 +437,9 @@ class DashboardTests(TestCase):
             ShortlistItem.objects.create(shortlist=shortlist, institution=school)
         self.client.force_login(user)
         response = self.client.get(self.url)
-        self.assertContains(response, "Your list so far: 1 reach, 1 target, 1 likely.")
+        self.assertEqual(response.context["next"]["title"], "Your list so far: 1 reach, 1 target, 1 likely.")
+        self.assertContains(response, '<span class="tier-word tier-reach">1 reach</span>', html=True)
+        self.assertContains(response, '<span class="tier-word tier-likely">1 likely</span>', html=True)
         self.assertContains(response, "Likely for you")
         self.assertContains(response, "A target for you")
         self.assertContains(response, "A reach for everyone")

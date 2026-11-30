@@ -12,7 +12,8 @@ RELEASE = "2026"
 
 
 def school(unitid, **fields):
-    return Institution.objects.create(unitid=unitid, name=f"School {unitid}", data_release=RELEASE, **fields)
+    fields.setdefault("name", f"School {unitid}")
+    return Institution.objects.create(unitid=unitid, data_release=RELEASE, **fields)
 
 
 class StandingTests(TestCase):
@@ -167,3 +168,52 @@ class PageTests(TestCase):
         self.assertContains(response, 'href="/colleges/1/"')
         self.assertNotContains(response, "tile-school")
         self.assertNotContains(response, 'class="shape-area"')
+
+
+class ScoreboardTests(TestCase):
+    """College search results: four fixed columns, and a default order worth a first look (#57)."""
+
+    def setUp(self):
+        school(1, name="Aardvark Tiny", state="TX", enrollment_undergrad=200)
+        school(2, name="Big State", state="TX", enrollment_undergrad=40000, admission_rate="0.80",
+               cost_attendance=30000, completion_rate_150="0.70", median_earnings_10yr=60000)
+        school(3, name="Home College", state="CT", enrollment_undergrad=3000, admission_rate="0.50")
+
+    def names(self, response):
+        return [s.name for s in response.context["page"]]
+
+    def test_default_order_is_biggest_first_not_alphabetical(self):
+        self.assertEqual(self.names(self.client.get(reverse("colleges"))), ["Big State", "Home College", "Aardvark Tiny"])
+
+    def test_schools_in_the_visitors_state_come_first(self):
+        self.client.get(reverse("find"), {"home": "CT"})
+        response = self.client.get(reverse("colleges"))
+        self.assertEqual(self.names(response), ["Home College", "Big State", "Aardvark Tiny"])
+        self.assertContains(response, "Near you first")
+        # choosing an order replaces it
+        self.assertEqual(self.names(self.client.get(reverse("colleges"), {"sort": "size"}))[0], "Big State")
+
+    def test_every_row_has_the_same_four_columns_even_with_missing_figures(self):
+        response = self.client.get(reverse("colleges"))
+        html = response.content.decode()
+        self.assertEqual(html.count('class="board-cell'), 12)  # 3 schools x 4 columns, none dropped
+        self.assertContains(response, 'data-label="Who gets in"', count=3)
+        self.assertContains(response, "Not reported")
+        self.assertContains(response, "8 in 10 get in")
+        self.assertContains(response, "$30k a year")
+
+    def test_new_sort_choices(self):
+        school(4, name="Selective U", state="NY", enrollment_undergrad=5000, admission_rate="0.10", completion_rate_150="0.95")
+        self.assertEqual(self.names(self.client.get(reverse("colleges"), {"sort": "admit_high"}))[0], "Big State")
+        self.assertEqual(self.names(self.client.get(reverse("colleges"), {"sort": "completion"}))[0], "Selective U")
+        self.assertEqual(self.names(self.client.get(reverse("colleges"), {"sort": "admit_rate"}))[0], "Selective U")
+
+    def test_states_are_picked_on_a_map_with_full_names(self):
+        response = self.client.get(reverse("colleges"), {"state": "CT"})
+        html = response.content.decode()
+        self.assertEqual(html.count('class="state-tile'), 51)  # 50 states and D.C., each in its place
+        self.assertContains(response, 'value="CT" data-name="Connecticut" data-region="1" checked')
+        self.assertContains(response, 'value="TX" data-name="Texas" data-region="6"')
+        self.assertContains(response, 'value="NY" data-name="New York" data-region="2" disabled')  # no colleges there
+        self.assertContains(response, 'data-state-summary>Connecticut<')
+        self.assertEqual(self.names(response), ["Home College"])  # and it still filters

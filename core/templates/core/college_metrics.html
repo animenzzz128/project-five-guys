@@ -1,4 +1,0 @@
-{% load compass %}{% school_headline school as rows %}
-{% if rows %}<ul class="quick-answers">
-  {% for row in rows %}<li><span class="q">{{ row.question }}</span>{% include "partials/meter.html" with brief=True %}</li>{% endfor %}
-</ul>{% else %}<p class="quick-none">This school hasn't reported its figures.</p>{% endif %}

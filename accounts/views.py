@@ -106,13 +106,16 @@ def _next_step(school_count, who, tiers, first_school):
                 "actions": [("Add my scores", scores), ("Open my shortlist", shortlist)]}
     counted = ", ".join(f"{tiers[tier]} {label}" for tier, label in (("reach", "reach"), ("target", "target"), ("likely", "likely")) if tiers.get(tier))
     actions = [("Open my shortlist", shortlist)]
-    if first_school:
+    if school_count >= 2:
+        actions.append(("Compare my top schools", reverse("shortlist_compare")))
+    elif first_school:
         actions.append((f"Find more like {first_school.name}", reverse("similar_colleges", args=[first_school.unitid])))
     balance = ""
     if tiers.get("reach") and not tiers.get("likely"):
         balance = " A balanced list has at least one school you're likely to get into."
+    tier_parts = [{"count": tiers[tier], "tier": tier} for tier in ("reach", "target", "likely") if tiers.get(tier)]
     return {"title": f"Your list so far: {counted}." if counted else f"You've saved {school_count} school{plural}.",
-            "text": "From your test score and each school's admit rate." + balance, "actions": actions}
+            "tiers": tier_parts, "text": "From your test score and each school's admit rate." + balance, "actions": actions}
 
 
 @login_required

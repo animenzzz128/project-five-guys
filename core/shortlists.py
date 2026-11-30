@@ -1,8 +1,8 @@
 from django.contrib.auth.decorators import login_required
 from django.contrib.auth.views import redirect_to_login
 from django.db import transaction
-from django.db.models import OuterRef, Subquery
-from django.http import HttpResponse
+from django.db.models import F, OuterRef, Subquery
+from django.http import HttpResponse, JsonResponse
 from django.shortcuts import get_object_or_404, redirect, render
 from django.urls import reverse
 from django.utils.http import url_has_allowed_host_and_scheme
@@ -27,11 +27,13 @@ def return_page(request):
     return reverse("shortlist")
 
 
-SORTS = {  # ?sort= on /shortlist/ -> label. "" is the user's own ranking.
+SORTS = {  # ?sort= on /shortlist/ -> label, in the order students reach for them. "" is their own ranking.
     "": "My ranking",
-    "chance": "Best chance first",
-    "cost": "Lowest cost first",
-    "name": "Name",
+    "chance": "Best chance",
+    "cost": "Lowest cost",
+    "earnings": "Highest pay after",
+    "graduation": "Most graduate",
+    "recent": "Newest",
 }
 SESSION_SORT = "shortlist_sort"
 
@@ -84,13 +86,93 @@ def shortlist(request):
                     amount = school.cost_attendance if school.cost_attendance is not None else school.tuition_in_state
                 return (amount is None, amount or 0, school.name)
             rows.sort(key=price)
-        elif sort == "name":
-            rows.sort(key=lambda item: item.institution.name)
+        elif sort == "earnings":  # schools that don't report the figure go last, never counted as 0
+            rows.sort(key=lambda item: (item.institution.median_earnings_10yr is None,
+                                        -(item.institution.median_earnings_10yr or 0), item.institution.name))
+        elif sort == "graduation":
+            rows.sort(key=lambda item: (item.institution.completion_rate_150 is None,
+                                        -(item.institution.completion_rate_150 or 0), item.institution.name))
+        elif sort == "recent":
+            rows.sort(key=lambda item: (item.added_at, item.pk), reverse=True)
 
     return render(request, "core/shortlist.html", {
         "items": items, "groups": groups, "sort": sort, "sorts": SORTS.items(),
         "has_scores": bool(who["sat"]),
     })
+
+
+def _find_colleges(text, exclude=(), limit=8):
+    """Colleges whose name contains `text`, biggest first (the ones people mean), for adding to a comparison."""
+    text = text.replace("\x00", "").strip()[:60]
+    if len(text) < 2:
+        return []
+    schools = Institution.objects.all()
+    real = schools.exclude(data_release=Institution.SAMPLE)
+    if real.exists():
+        schools = real
+    return list(schools.filter(name__icontains=text).exclude(unitid__in=list(exclude))
+                .order_by(F("enrollment_undergrad").desc(nulls_last=True), "name")[:limit])
+
+
+@login_required
+def compare(request):
+    """Two to four schools side by side (#9).
+
+    ?ids=<unitid>&ids=<unitid>  which schools: any college, shortlisted or not
+    ?find=<words>               look up a college by name to add (works without JavaScript)
+    ?by=<figure>                order the columns by one figure, smallest first
+    Without ids, the top of the user's shortlist ranking is compared.
+    """
+    who = compass.viewer(request)
+    saved = []
+    for item in (ShortlistItem.objects.filter(shortlist__user=request.user).select_related("institution")
+                 .order_by("shortlist__name", "shortlist_id", "position", "added_at", "pk")):
+        if item.institution not in saved:
+            saved.append(item.institution)
+
+    asked = [int(raw) for raw in request.GET.getlist("ids") if raw.isdigit()]
+    found = {school.unitid: school for school in Institution.objects.filter(unitid__in=asked)}
+    wanted = []
+    for unitid in asked:
+        if unitid in found and found[unitid] not in wanted:
+            wanted.append(found[unitid])
+    chosen = wanted[:compass.MAX_COMPARE] if len(wanted) >= 2 else (wanted + [s for s in saved if s not in wanted])[:3]
+
+    by = request.GET.get("by", "")
+    if by in compass.FIGURE_KEYS:
+        chosen = compass.order_by_figure(chosen, by)
+    else:
+        by = ""
+
+    saved_ids = {school.unitid for school in saved}
+    for school in chosen:
+        school.on_shortlist = school.unitid in saved_ids
+    ids_query = "&".join(f"ids={school.unitid}" for school in chosen)
+    room = len(chosen) < compass.MAX_COMPARE
+    find = request.GET.get("find", "").strip()[:60]
+    context = {
+        "saved": saved, "chosen": chosen, "by": by, "max_compare": compass.MAX_COMPARE, "room": room,
+        "ids_query": ids_query, "find": find, "has_scores": bool(who["sat"]),
+        "too_few_picked": bool(asked) and len(wanted) < 2,
+        "from_shortlist": [school for school in saved if school not in chosen][:8] if room else [],
+        "matches": _find_colleges(find, exclude=[s.unitid for s in chosen]) if find and room else [],
+    }
+    for school in chosen:  # the link that takes this one school out of the comparison
+        school.drop_query = "&".join(f"ids={other.unitid}" for other in chosen if other is not school)
+    if len(chosen) >= 2:
+        context.update(compass.comparison(chosen, who))
+    return render(request, "core/compare.html", context)
+
+
+@login_required
+def compare_lookup(request):
+    """Colleges matching ?q=, as JSON, for the compare page's search box."""
+    exclude = [int(raw) for raw in request.GET.getlist("not") if raw.isdigit()]
+    return JsonResponse({"results": [
+        {"unitid": school.unitid, "name": school.name,
+         "place": ", ".join(part for part in (school.city, school.state) if part)}
+        for school in _find_colleges(request.GET.get("q", ""), exclude=exclude)
+    ]})
 
 
 @require_POST

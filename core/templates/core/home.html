@@ -53,52 +53,57 @@
   </div>
 </section>
 
-{% if picks %}
+{% if compare %}
 <section class="band" aria-labelledby="reader-title">
   <div class="wrap">
     <div class="band-head">
       <h2 id="reader-title">A number means nothing until you compare it.</h2>
-      <p>So every school answers the five questions you'd actually ask, measured against all {{ school_count|floatformat:"0g" }} colleges. The shape is the same five answers, drawn.</p>
+      <p>Pick a few schools and see them side by side: the five questions you'd actually ask, each measured against all {{ school_count|floatformat:"0g" }} colleges.</p>
     </div>
 
+    {# A live comparison. Without script every example is compared at once; with it, the chips choose which. #}
     <div class="reader" data-reader data-shape-scope>
-      <div>
-        <div class="reader-shape {{ picks.0|region_class }}" data-reader-shape>
-          <div class="shape-box">
-            {% school_shape picks.0 %}
-            <div class="shape-labels" aria-hidden="true">
-              <span data-axis="selective" style="left: 50%; top: -7%">Hard to get in</span>
-              <span data-axis="earnings" style="left: 100%; top: 28%">Pay after</span>
-              <span data-axis="graduation" style="left: 84%; top: 104%">Graduation</span>
-              <span data-axis="size" style="left: 16%; top: 104%">Size</span>
-              <span data-axis="cost" style="left: 0%; top: 28%">Cost</span>
-            </div>
+      <div class="cmp-stage card reader-stage">
+        <div class="shape-box">
+          {% compare_shape compare.shapes %}
+          <div class="shape-labels" aria-hidden="true">
+            <span data-axis="selective" style="left: 50%; top: -7%">Hard to get in</span>
+            <span data-axis="earnings" style="left: 100%; top: 28%">Pay after</span>
+            <span data-axis="graduation" style="left: 84%; top: 104%">Graduation</span>
+            <span data-axis="size" style="left: 16%; top: 104%">Size</span>
+            <span data-axis="cost" style="left: 0%; top: 28%">Cost</span>
           </div>
-          <p class="reader-place" data-reader-place>{{ picks.0|region_name|default:"United States" }}</p>
-    <p class="shape-key">a typical college</p>
         </div>
+        <p class="shape-key">Shaded: where the lower half of all colleges fall</p>
       </div>
 
-      <div>
-        <div class="reader-tabs" role="tablist" aria-label="Example colleges">
+      <div class="reader-side">
+        <p class="reader-pick-label">Compare up to four</p>
+        <div class="reader-chips" role="group" aria-label="Schools to compare">
           {% for school in picks %}
-          <button class="reader-tab" type="button" role="tab" id="reader-tab-{{ forloop.counter }}" aria-controls="reader-panel-{{ forloop.counter }}" aria-selected="{% if forloop.first %}true{% else %}false{% endif %}"
-                  data-points="{{ school|shape_data }}" data-region="{{ school|region_class }}" data-place="{{ school|region_name|default:'United States' }}">{{ school.name }}</button>
+          <button type="button" class="reader-chip series s{{ forloop.counter }}" data-series="{{ forloop.counter }}" data-unitid="{{ school.unitid }}" aria-pressed="true">{{ school.name }}</button>
           {% endfor %}
         </div>
-        {% for school in picks %}
-        <div class="reader-panel{% if forloop.first %} is-on{% endif %}" role="tabpanel" id="reader-panel-{{ forloop.counter }}" aria-labelledby="reader-tab-{{ forloop.counter }}">
-          <h3>{{ school.name }}</h3>
-          <p class="where">{% if school.city %}{{ school.city }}, {% endif %}{{ school.state }}{% if school.ownership %} · {{ school.get_ownership_display }}{% endif %}</p>
-          {% school_answers school as rows %}
-          <ul class="answers">
-            {% for row in rows %}
-            <li data-axis="{{ row.key }}" tabindex="0"><span class="q">{{ row.question }}</span>{% include "partials/meter.html" %}</li>
-            {% endfor %}
-          </ul>
-          <a class="key" href="{% url 'college_detail' school.unitid %}">Open {{ school.name }}</a>
-        </div>
-        {% endfor %}
+
+        <ul class="reader-qs">
+          {% for q in compare.questions %}
+          <li class="reader-q" data-axis="{{ q.key }}" data-better="{{ q.better }}" data-tail="{{ q.verdict_tail }}" tabindex="0">
+            <div class="reader-q-head">
+              <span class="cmp-topic">{{ q.question }}</span>
+              <p class="reader-verdict" data-verdict aria-live="polite">{% for text, series in q.parts %}{% if series %}<span class="cmp-who series s{{ series }}">{{ text }}</span>{% else %}{{ text }}{% endif %}{% endfor %}</p>
+            </div>
+            <div class="reader-cells">
+              {% for cell in q.cells %}
+              <div class="reader-cell series s{{ cell.series }}" data-series="{{ cell.series }}" data-name="{{ cell.school.name }}" data-value="{{ cell.value|default_if_none:'' }}" data-personal="{% if cell.personal %}1{% endif %}">
+                <p class="reader-cell-name"><span class="cmp-mark" aria-hidden="true"></span><span class="cmp-name">{{ cell.school.name }}</span></p>
+                {% include "partials/meter.html" with row=cell brief=True %}
+              </div>
+              {% endfor %}
+            </div>
+          </li>
+          {% endfor %}
+        </ul>
+        <a class="key key-primary reader-full" data-reader-full href="{% url 'shortlist_compare' %}?{% for school in picks %}ids={{ school.unitid }}{% if not forloop.last %}&amp;{% endif %}{% endfor %}">Open the full comparison</a>
       </div>
     </div>
   </div>
