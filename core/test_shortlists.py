@@ -157,5 +157,17 @@ class RankingTests(TestCase):
 
     def test_each_row_says_chance_and_cost_in_words(self):
         response = self.client.get(reverse("shortlist"))
+        self.assertContains(response, "Can I get in?", count=3)
         self.assertContains(response, "Nearly everyone gets in")
         self.assertContains(response, "$10,000 tuition a year")
+
+    def test_removing_from_the_list_still_asks_first(self):
+        beta = self.items[1]
+        response = self.client.post(reverse("shortlist_remove", args=[beta.pk]), {"next": "/shortlist/"})
+        self.assertContains(response, "Remove Beta?")
+        self.assertTrue(ShortlistItem.objects.filter(pk=beta.pk).exists())
+
+    def test_remove_controls_carry_the_school_name_for_the_in_page_dialog(self):
+        # app.js asks "Remove <name>?" over the current page; the server still asks on its own without it.
+        self.assertContains(self.client.get(reverse("shortlist")), 'data-confirm-remove="Beta"')
+        self.assertContains(self.client.get(reverse("colleges")), 'data-confirm-remove="Beta"')

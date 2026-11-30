@@ -328,3 +328,57 @@
     }
   }
 })();
+
+// Removing a school asks first, in a small dialog over the page you are on.
+// Without this script the server shows its own confirm page instead, so a
+// school is never removed without a second step.
+(function () {
+  "use strict";
+  if (typeof HTMLDialogElement === "undefined") return;
+  var dialog = null, pending = null;
+
+  function build() {
+    dialog = document.createElement("dialog");
+    dialog.className = "confirm-dialog";
+    dialog.setAttribute("aria-labelledby", "confirm-remove-title");
+    var title = document.createElement("h2");
+    title.id = "confirm-remove-title";
+    var text = document.createElement("p");
+    text.textContent = "It comes off your shortlist. You can add it back any time.";
+    var actions = document.createElement("div");
+    actions.className = "confirm-actions";
+    var keep = document.createElement("button");
+    keep.type = "button"; keep.className = "key"; keep.textContent = "Keep it";
+    var remove = document.createElement("button");
+    remove.type = "button"; remove.className = "key key-danger"; remove.textContent = "Remove";
+    actions.appendChild(keep); actions.appendChild(remove);
+    dialog.appendChild(title); dialog.appendChild(text); dialog.appendChild(actions);
+    document.body.appendChild(dialog);
+
+    keep.addEventListener("click", function () { dialog.close(); });
+    dialog.addEventListener("click", function (event) { if (event.target === dialog) dialog.close(); }); // click outside
+    dialog.addEventListener("close", function () { pending = null; });
+    remove.addEventListener("click", function () {
+      var form = pending;
+      if (!form) return;
+      var confirm = document.createElement("input");
+      confirm.type = "hidden"; confirm.name = "confirm"; confirm.value = "yes";
+      form.appendChild(confirm);
+      form.setAttribute("data-confirmed", "");
+      form.submit();
+    });
+    dialog.titleNode = title;
+    dialog.keepButton = keep;
+  }
+
+  document.addEventListener("submit", function (event) {
+    var form = event.target.closest && event.target.closest("form[data-confirm-remove]");
+    if (!form || form.hasAttribute("data-confirmed")) return;
+    event.preventDefault();
+    if (!dialog) build();
+    pending = form;
+    dialog.titleNode.textContent = "Remove " + form.getAttribute("data-confirm-remove") + "?";
+    dialog.showModal();
+    dialog.keepButton.focus(); // the safe choice has focus, so Enter keeps the school
+  });
+})();

@@ -30,20 +30,20 @@
   <h2 id="list-{{ group.shortlist.pk }}"{% if groups|length == 1 and group.shortlist.name == "My shortlist" %} class="visually-hidden"{% endif %}>{{ group.shortlist.name }}</h2>
   <ol class="ranked"{% if sort == "" %} data-ranked data-reorder-url="{% url 'shortlist_reorder' %}"{% endif %}>
   {% for item in group.items %}{% with school=item.institution %}
-    <li class="ranked-row" id="item-{{ item.pk }}" data-item="{{ item.pk }}">
+    <li class="ranked-row card" id="item-{{ item.pk }}" data-item="{{ item.pk }}">
       <div class="rank">
+        <span class="rank-n num">{{ forloop.counter }}</span>
         {% if sort == "" %}
         <button class="drag-handle" type="button" tabindex="-1" aria-hidden="true" title="Drag to rank"><svg viewBox="0 0 16 16"><circle cx="5.5" cy="3.5" r="1.4"/><circle cx="10.5" cy="3.5" r="1.4"/><circle cx="5.5" cy="8" r="1.4"/><circle cx="10.5" cy="8" r="1.4"/><circle cx="5.5" cy="12.5" r="1.4"/><circle cx="10.5" cy="12.5" r="1.4"/></svg></button>
         {% endif %}
-        <span class="rank-n num">{{ forloop.counter }}</span>
       </div>
 
       <div class="ranked-main">
         <h3><a href="{% url 'college_detail' school.unitid %}">{{ school.name }}</a></h3>
         <p class="ranked-place">{% if school.city %}{{ school.city }}, {% endif %}{{ school.state|default:"State not reported" }} · {{ school.get_ownership_display|default:"School type not reported" }}</p>
         <ul class="ranked-facts">
-          {% if item.chance.level %}<li><span class="chance{% if item.chance.personal %} chance-you{% endif %}">{{ item.chance.word }}</span> <span class="fact-more">{% if item.chance.personal %}{{ item.chance.compare }}{% else %}{{ item.chance.figure }}{% endif %}</span></li>{% endif %}
-          {% if item.cost.level or item.cost.tuition != None %}<li><span class="chance">{{ item.cost.word }}</span> <span class="fact-more">{{ item.cost.figure }}</span></li>{% endif %}
+          <li><span class="q">Can I get in?</span>{% include "partials/meter.html" with row=item.chance brief=True %}</li>
+          <li><span class="q">What does it cost?</span>{% include "partials/meter.html" with row=item.cost brief=True %}</li>
         </ul>
         {% if item.note %}<p class="shortlist-note"><b>Your note</b> {{ item.note }}</p>{% endif %}
       </div>
@@ -56,7 +56,10 @@
           <button class="move" type="submit" name="direction" value="down"{% if forloop.last %} disabled{% endif %} title="Move down"><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M3.5 6 8 10.5 12.5 6"/></svg><span class="visually-hidden">Move {{ school.name }} down</span></button>
         </form>
         {% endif %}
-        {% include "core/shortlist_control.html" with item_id=item.pk %}
+        <form class="remove-form" method="post" action="{% url 'shortlist_remove' item.pk %}" data-confirm-remove="{{ school.name }}">
+          {% csrf_token %}<input type="hidden" name="next" value="{{ request.get_full_path }}">
+          <button class="remove" type="submit" title="Remove from shortlist"><svg viewBox="0 0 16 16" aria-hidden="true"><path d="m4 4 8 8M12 4l-8 8"/></svg><span class="visually-hidden">Remove from shortlist · {{ school.name }}</span></button>
+        </form>
       </div>
     </li>
   {% endwith %}{% endfor %}

@@ -38,7 +38,7 @@
             </span>
             <span class="dash-chance">
               {% if item.institution.is_sample %}<span class="sample-badge" title="Seeded demo data, not federal data">Demo data</span>{% endif %}
-              {% if item.chance.level %}<span class="chance{% if item.chance.personal %} chance-you{% endif %}">{{ item.chance.word }}</span>{% endif %}
+              {% if item.chance.level %}<span class="chance{% if item.chance.personal %} tier-{{ item.chance.tier }}{% endif %}">{{ item.chance.word }}</span>{% endif %}
             </span>
             {% if item.note %}<span class="school-note">{{ item.note }}</span>{% endif %}
           </li>
