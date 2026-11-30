@@ -80,6 +80,12 @@
   --fill-strong: var(--wash-strong);
   --tint: var(--brand);
   --tint-ink: var(--ink);
+  --tint-2: var(--brand);
+  --tint-3: var(--brand);
+  --surface: var(--card);
+  --radius-md: var(--radius-sm);
+  --shadow-card: 0 0 0 0 transparent;
+  --danger: var(--bad);
 }
 
 :root[data-theme="dark"] {
@@ -174,11 +180,13 @@ button, input, select, textarea { font: inherit; color: inherit; }
 .shape-spokes line { stroke: currentColor; stroke-opacity: .18; stroke-width: 1.5; }
 .shape-fill { fill: currentColor; stroke: currentColor; stroke-width: 5; stroke-linejoin: round; }
 
+/* In lists a school's tile says where it is: state code on its region's colour.
+   The shape itself only appears where its five corners are labelled. */
 .tile-school, .mono-tile, .mono {
   flex: none; display: grid; place-items: center;
-  width: 52px; height: 52px; padding: 7px; border-radius: 14px;
+  width: 52px; height: 52px; border-radius: 14px;
   background: var(--region, var(--region-0)); color: var(--on-region);
-  font-size: 0;
+  font: 750 1.0625rem/1 var(--display); letter-spacing: -.01em;
 }
 .monogram-rose { --region: var(--region-2); }
 .monogram-teal { --region: var(--region-8); }
@@ -196,6 +204,8 @@ button, input, select, textarea { font: inherit; color: inherit; }
 .meter-word { font-weight: 650; line-height: 1.2; }
 .meter-more { grid-column: 2; color: var(--ink-2); font-size: .875rem; line-height: 1.35; }
 .meter-none .meter-word { font-weight: 400; color: var(--ink-3); }
+.meter-hint { grid-column: 2; font-size: .875rem; font-weight: 600; }
+.meter-you .meter-word { background: var(--signal); color: var(--on-signal); padding: 0 .3em; border-radius: 4px; justify-self: start; }
 
 /* ---------- Buttons ---------- */
 .key {
@@ -338,19 +348,25 @@ a.chip:hover { border-color: var(--line); }
 .tile-professional { background: var(--region-8); }
 .tile-supporter { background: var(--region-1); }
 
-/* ---------- Log in / sign up ---------- */
-.auth-grid { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 460px); gap: clamp(28px, 6vw, 80px); align-items: start; }
-.auth-intro h1 { font-size: clamp(2.5rem, 6vw, 4.25rem); margin: 12px 0 18px; }
-.auth-intro .lede { color: var(--ink-2); font-size: 1.125rem; max-width: 32em; }
-.jump-to-form { display: none; margin-top: 22px; }
-.auth-card { padding: clamp(20px, 3vw, 32px); scroll-margin-top: 84px; }
-.card-title { font-size: 2rem; margin: 6px 0 22px; }
-.card-foot { margin-top: 20px; color: var(--ink-2); font-size: .9375rem; }
+/* ---------- Log in / sign up ----------
+   Two halves: the brand panel says what an account is for, the white half is the form. */
+.auth-grid { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); min-height: calc(100vh - 64px); }
+.auth-intro {
+  position: relative; overflow: hidden; display: flex; flex-direction: column; justify-content: center;
+  padding: clamp(32px, 6vw, 88px) clamp(20px, 5vw, 72px); background: var(--brand); color: var(--on-brand);
+}
+.auth-shape { position: absolute; right: -9%; bottom: -14%; width: min(62%, 420px); opacity: .16; }
+.auth-shape polygon { fill: #fff; stroke: #fff; stroke-width: 6; stroke-linejoin: round; }
+.auth-intro h1 { position: relative; font-size: clamp(2.5rem, 5.4vw, 4.75rem); max-width: 9em; }
+.auth-points { position: relative; list-style: none; margin: clamp(24px, 4vw, 44px) 0 0; padding: 0; max-width: 30rem; border-top: 2px solid rgb(255 255 255 / .35); }
+.auth-points li { padding: 14px 0; border-bottom: 1px solid rgb(255 255 255 / .25); line-height: 1.4; }
+.auth-points b { display: block; font-weight: 650; }
+.jump-to-form { display: none; position: relative; align-self: flex-start; margin-top: 24px; }
 
-.rows { list-style: none; margin: 28px 0 0; padding: 0; border-top: 2px solid var(--line); }
-.rows > li { padding: 14px 0; border-bottom: 1px solid var(--hair); }
-.rows b { display: block; font-weight: 650; }
-.rows .row-text { color: var(--ink-2); font-size: 1rem; }
+.auth-card { align-self: center; width: 100%; max-width: 30rem; margin: 0 auto; padding: clamp(32px, 6vw, 72px) clamp(20px, 4vw, 40px); scroll-margin-top: 72px; }
+.card-title { font-size: clamp(2rem, 3.6vw, 2.75rem); margin: 0 0 24px; }
+.card-foot { margin-top: 22px; color: var(--ink-2); }
+.card-foot a { font-weight: 650; }
 
 /* ---------- Home: the sentence ---------- */
 .hero { background: var(--brand); color: var(--on-brand); }
@@ -362,6 +378,7 @@ a.chip:hover { border-color: var(--line); }
   font: 700 clamp(2.1rem, 6.4vw, 5.25rem)/1.12 var(--display);
   letter-spacing: -.04em; max-width: 17em; text-wrap: balance;
 }
+.sentence-first { font-size: clamp(1.5rem, 3.6vw, 2.75rem); margin-bottom: .5em; opacity: .95; }
 .blank { position: relative; display: inline-block; max-width: 100%; vertical-align: baseline; }
 .blank select {
   appearance: none; -webkit-appearance: none; field-sizing: content;
@@ -457,6 +474,75 @@ a.state:hover, a.state:focus-visible { transform: scale(1.14); outline: 2px soli
 .closing p { margin: 16px 0 26px; max-width: 30em; opacity: .85; font-size: 1.125rem; }
 .closing .after { margin: 16px 0 0; font-size: 1rem; }
 
+/* ---------- College pages ---------- */
+.quick-answers { list-style: none; margin: 14px 0 0; padding: 0; display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 12px 24px; }
+.college-row .quick-answers { margin-left: 66px; }
+.quick-answers .q { display: block; margin-bottom: 4px; font-size: .8125rem; font-weight: 600; color: var(--ink-3); }
+.quick-answers .meter-more { font-size: .8125rem; }
+.quick-none { margin: 12px 0 0; color: var(--ink-3); font-size: .9375rem; }
+.college-row .quick-none { margin-left: 66px; }
+.college-row { border-top: 2px solid var(--line); padding: 20px 0; }
+.college-identity h3 { font-size: 1.25rem; }
+.college-identity h3 a { text-decoration: none; }
+.college-identity h3 a:hover { text-decoration: underline; }
+.data-source { font-weight: 600; }
+.filter-panel > summary { list-style: none; }
+.filter-panel > summary::-webkit-details-marker { display: none; }
+
+/* One school */
+.school { display: grid; grid-template-columns: minmax(0, 5fr) minmax(0, 7fr); gap: clamp(20px, 4vw, 48px); align-items: start; }
+.school-head { display: flex; justify-content: space-between; align-items: flex-start; gap: 16px; margin-bottom: 0; }
+.school-head h1 { font-size: clamp(2rem, 5vw, 3.5rem); overflow-wrap: anywhere; }
+.school-actions { display: flex; flex-wrap: wrap; gap: 10px; margin-top: 22px; }
+.school-more { margin-top: clamp(32px, 6vw, 64px); padding-top: clamp(20px, 3vw, 32px); border-top: 2px solid var(--line); }
+.school-more h2 { font-size: clamp(1.5rem, 3.4vw, 2.25rem); margin-bottom: 18px; }
+.figure-list { display: grid; grid-template-columns: repeat(auto-fill, minmax(11rem, 1fr)); gap: 18px 24px; margin: 0; }
+.figure-list dt { font-size: .8125rem; font-weight: 600; color: var(--ink-3); }
+.figure-list dd { font-size: 1.25rem; font-weight: 650; }
+.source-line, .section-note { margin-top: 16px; color: var(--ink-3); font-size: .9375rem; }
+.section-note { margin: -8px 0 16px; }
+.study-list { list-style: none; margin: 0; padding: 0; columns: 3 16rem; column-gap: 28px; }
+.study-list li { padding: 7px 0; border-bottom: 1px solid var(--hair); break-inside: avoid; font-size: .9375rem; }
+
+/* Shortlist */
+.saved-college .quick-answers { grid-template-columns: minmax(0, 1fr); gap: 0; margin-top: 16px; border-top: 2px solid var(--line); }
+.saved-college .quick-answers li { display: grid; grid-template-columns: minmax(0, 8.5rem) minmax(0, 1fr); gap: 4px 12px; padding: 10px 0; border-bottom: 1px solid var(--hair); }
+.saved-college .quick-answers .q { margin: 0; align-self: start; padding-top: 2px; }
+.saved-college .college-identity h3 { font-size: 1.125rem; }
+
+/* Profile pages (accounts/static/accounts/profile.css builds on these) */
+.profile-page .glass { border: 2px solid var(--line); box-shadow: none; }
+.profile-page fieldset.glass { padding: clamp(18px, 2.6vw, 28px); }
+.shortlist-note { padding-left: 10px; border-left: 3px solid var(--signal); }
+
+/* ---------- AI set these filters ----------
+   After a one-sentence search, the filters the AI set arrive one at a time
+   and the matching fields light up, so it's obvious what it changed. */
+.ai-search:has(.ai-result) { position: relative; overflow: hidden; }
+.ai-search:has(.ai-result)::before {
+  content: ""; position: absolute; left: 0; top: 0; height: 6px; width: 100%;
+  background: var(--signal); transform-origin: left; animation: ai-sweep .7s cubic-bezier(.2, .8, .2, 1) both;
+}
+.ai-pop { animation: ai-pop .5s cubic-bezier(.2, 1.5, .4, 1) both; animation-delay: calc(var(--i, 0) * 150ms + 450ms); }
+.ai-pop .chip-on { background: var(--signal); border-color: var(--line); color: var(--on-signal); }
+.ai-set .ai-understood { display: inline-flex; align-items: center; gap: 8px; font-size: 1rem; color: var(--ink); }
+.ai-tag {
+  display: inline-block; margin-left: 8px; padding: 1px 6px; border-radius: 4px; vertical-align: middle;
+  background: var(--signal); color: var(--on-signal); font-size: .6875rem; font-weight: 750; letter-spacing: .02em;
+  animation: ai-pop .5s cubic-bezier(.2, 1.5, .4, 1) both; animation-delay: 700ms;
+}
+.by-ai input:not([type="checkbox"]), .by-ai select { border-color: var(--line); animation: ai-ring 1.6s ease-out both; animation-delay: 700ms; }
+.state-picker.by-ai { animation: ai-ring 1.6s ease-out both; animation-delay: 700ms; border-radius: 6px; }
+/* The parts of the sentence the AI could not use: struck through, with the reason. */
+.ai-cant-block { margin-top: 14px; padding: 14px 16px; border: 2px dashed var(--ink-3); border-radius: var(--radius-sm); }
+.ai-cant-block .ai-cant { margin: 0 0 8px; }
+.ai-cant-block .ai-cant-list { list-style: none; padding: 0; display: grid; gap: 8px; color: var(--ink-2); }
+.chip-miss { border-style: dashed; border-color: var(--ink-3); background: transparent; color: var(--ink-2); text-decoration: line-through; text-decoration-thickness: 2px; font-weight: 600; }
+.ai-cant-next { margin: 10px 0 0; font-size: .875rem; color: var(--ink-3); }
+@keyframes ai-sweep { from { transform: scaleX(0); } to { transform: scaleX(1); } }
+@keyframes ai-pop { from { opacity: 0; transform: translateY(12px) scale(.6) rotate(-6deg); } to { opacity: 1; transform: none; } }
+@keyframes ai-ring { 0% { box-shadow: 0 0 0 0 var(--signal); } 30% { box-shadow: 0 0 0 6px var(--signal); } 100% { box-shadow: 0 0 0 3px var(--signal); } }
+
 /* ---------- Dashboard ---------- */
 .dash-head { margin-bottom: clamp(20px, 4vw, 36px); }
 .dash-head h1 { font-size: clamp(2.5rem, 7vw, 4.5rem); margin: 10px 0 10px; overflow-wrap: anywhere; }
@@ -482,7 +568,12 @@ a.state:hover, a.state:focus-visible { transform: scale(1.14); outline: 2px soli
 
 .dash-schools { list-style: none; margin: 14px 0 0; padding: 0; }
 .dash-school { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; gap: 4px 14px; align-items: center; padding: 14px 0; border-top: 1px solid var(--hair); }
-.dash-school-name { font-weight: 650; overflow-wrap: anywhere; }
+.dash-school-name { font-weight: 650; overflow-wrap: anywhere; text-decoration: none; }
+.dash-school-name:hover { text-decoration: underline; }
+.dash-side { display: grid; gap: 16px; }
+.dash-chance { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 6px; }
+.chance { padding: 3px 9px; border: 2px solid var(--hair); border-radius: 999px; font-size: .8125rem; font-weight: 650; white-space: nowrap; }
+.chance-you { background: var(--signal); border-color: var(--line); color: var(--on-signal); }
 .dash-school small { display: block; color: var(--ink-2); font-size: .9375rem; }
 .school-note { grid-column: 2 / -1; margin-top: 4px; padding-left: 10px; border-left: 3px solid var(--signal); color: var(--ink-2); font-size: .9375rem; overflow-wrap: anywhere; }
 .sample-badge { padding: 3px 8px; border: 1px solid var(--hair); border-radius: 999px; font-size: .75rem; font-weight: 600; color: var(--ink-3); white-space: nowrap; }
@@ -499,7 +590,9 @@ a.state:hover, a.state:focus-visible { transform: scale(1.14); outline: 2px soli
 
 /* ---------- Responsive ---------- */
 @media (max-width: 860px) {
-  .auth-grid, .reader, .ai-demo, .dash-grid { grid-template-columns: minmax(0, 1fr); }
+  .auth-grid, .reader, .ai-demo, .dash-grid, .school { grid-template-columns: minmax(0, 1fr); }
+  .auth-grid { min-height: 0; }
+  .auth-intro { justify-content: flex-start; }
   .jump-to-form { display: inline-flex; }
   .do-grid { grid-template-columns: minmax(0, 1fr); }
   .do { border-left: 0; border-top: 2px solid var(--line); }
@@ -512,6 +605,8 @@ a.state:hover, a.state:focus-visible { transform: scale(1.14); outline: 2px soli
   .nav-inner { gap: 8px; }
   .nav-links a { padding: 8px 9px; font-size: .9375rem; }
   .answers > li { grid-template-columns: minmax(0, 1fr); }
+  .quick-answers { grid-template-columns: minmax(0, 1fr); }
+  .college-row .quick-answers, .college-row .quick-none, .college-row .find-similar, .college-row .match-reasons, .similar-reasons { margin-left: 0; }
   .state small { display: none; }
   .sentence-actions .key { width: 100%; }
 }

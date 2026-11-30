@@ -1,5 +1,5 @@
 {% load static %}<link rel="stylesheet" href="{% static 'ai/search.css' %}">
-<section class="ai-search glass" aria-labelledby="ai-search-title">
+<section class="ai-search card" aria-labelledby="ai-search-title">
   <h2 id="ai-search-title">Describe your ideal college</h2>
   {% if user.is_authenticated %}
   <form method="post" action="{% url 'ai_search' %}">
@@ -19,10 +19,14 @@
   <div class="ai-result" aria-live="polite">
     <p class="ai-asked">You asked: <q>{{ interp.text }}</q>. The filters it set are shown as chips above the results; remove any chip to undo that part.</p>
     {% if interp.notes %}
-    <p class="ai-cant">Can't filter by:</p>
-    <ul class="ai-cant-list">
-      {% for note in interp.notes %}<li><b>{{ note.phrase }}</b> — {{ note.reason }}</li>{% endfor %}
-    </ul>
+    {# What the AI could not turn into a filter. A later fallback (e.g. "closest thing we do have") goes in .ai-cant-next. #}
+    <div class="ai-cant-block">
+      <p class="ai-cant">Can't filter by:</p>
+      <ul class="ai-cant-list">
+        {% for note in interp.notes %}<li><b class="chip chip-miss">{{ note.phrase }}</b> <span>— {{ note.reason }}</span></li>{% endfor %}
+      </ul>
+      <p class="ai-cant-next">Everything else in your sentence was used. These parts were left out, so the results don't reflect them.</p>
+    </div>
     {% endif %}
   </div>
   {% endif %}

@@ -1,13 +1,14 @@
 import logging
+from urllib.parse import urlencode
 
-from django.core.paginator import Paginator
 from django.db import connection
-from django.db.models import Count, Q
-from django.http import JsonResponse
-from django.shortcuts import render
+from django.db.models import Count
+from django.http import JsonResponse, QueryDict
+from django.shortcuts import redirect, render
+from django.urls import reverse
 
 from . import compass
-from .models import Institution, Program
+from .models import Institution
 
 logger = logging.getLogger(__name__)
 
@@ -30,7 +31,36 @@ def home(request):
         "states": sorted((tile for tile in tiles if tile["count"]), key=lambda tile: tile["name"]),
         "school_count": schools.count(), "picks": picks, "demo": demo,
         "tiles": tiles, "regions": compass.REGION_NAMES.items(),
+        "home_states": sorted(compass.STATE_NAMES.items(), key=lambda item: item[1]),
+        "viewer": compass.viewer(request), "INTERNATIONAL": compass.INTERNATIONAL,
     })
+
+
+ADMIT_BANDS = {  # the hero sentence's last blank -> the search filter it sets
+    "most": ("min_admit", "0.67"),
+    "half": ("min_admit", "0.5"),
+    "third": ("max_admit", "0.33"),
+    "tenth": ("max_admit", "0.1"),
+}
+
+
+def find(request):
+    """The home page sentence: remember where the visitor is from, then open the matching search."""
+    home = request.GET.get("home", "")
+    if home == compass.INTERNATIONAL or home in compass.STATE_NAMES:
+        request.session[compass.SESSION_HOME] = home
+    elif "home" in request.GET:
+        request.session.pop(compass.SESSION_HOME, None)
+    query = QueryDict(mutable=True)
+    if request.GET.get("state") in compass.STATE_NAMES:
+        query["state"] = request.GET["state"]
+    if request.GET.get("max_cost", "").isdigit():
+        query["max_cost"] = request.GET["max_cost"]
+    if request.GET.get("admit") in ADMIT_BANDS:
+        name, value = ADMIT_BANDS[request.GET["admit"]]
+        query[name] = value
+    url = reverse("colleges")
+    return redirect(f"{url}?{query.urlencode()}" if query else url)
 
 
 def healthz(request):
@@ -46,11 +76,9 @@ def healthz(request):
 
 
 def programs(request):
-    """Browse school-specific degree records and federal fields of study."""
-    query = request.GET.get("q", "").replace("\x00", "").strip()
-    results = Program.objects.select_related("institution")
-    if query:
-        results = results.filter(Q(institution__name__icontains=query) | Q(name__icontains=query))
-    results = results.order_by("institution__name", "name", "degree", "pk")
-    page = Paginator(results, 40).get_page(request.GET.get("page"))
-    return render(request, "core/programs.html", {"page": page, "query": query})
+    """The old standalone programs list. Majors now live on each college page
+    and in the college search, so this keeps old links working by sending
+    them to the search (with the query as a major, when there is one)."""
+    query = request.GET.get("q", "").replace("\x00", "").strip()[:60]
+    url = reverse("colleges")
+    return redirect(f"{url}?{urlencode({'major': query})}" if query else url)

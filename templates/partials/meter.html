@@ -1,6 +1,13 @@
-{# Five steps and a word for one figure. Usage: {% include "partials/meter.html" with row=row %} where row comes from {% school_profile %}. #}
-<div class="meter{% if not row.level %} meter-none{% endif %}">
+{# One answer: five steps, a word, then how it compares and the raw figure. #}
+{# Usage: {% include "partials/meter.html" with row=row %}; rows come from {% school_answers %}. Pass brief=True on cards. #}
+<div class="meter{% if not row.level %} meter-none{% endif %}{% if row.personal %} meter-you{% endif %}">
   <span class="meter-bars" aria-hidden="true">{% if row.level %}{% for step in row.levels %}<i{% if step == "1" %} class="on"{% endif %}></i>{% endfor %}{% else %}<i></i><i></i><i></i><i></i><i></i>{% endif %}</span>
   <span class="meter-word">{{ row.word }}</span>
-  {% if row.level and detail != False %}<span class="meter-more">{{ row.compare }} · {{ row.figure }}</span>{% endif %}
+  {% if row.level and not brief %}
+    <span class="meter-more">{{ row.compare }}{% if row.compare and row.figure %} · {% endif %}{{ row.figure }}{% if row.note %}. {{ row.note }}.{% endif %}</span>
+    {% if row.hint == "profile" %}<a class="meter-hint" href="{% url 'profile_edit' %}#section-tests">Add your SAT or ACT to see where you stand</a>
+    {% elif row.hint == "signup" %}<a class="meter-hint" href="{% url 'signup' %}?next={{ request.get_full_path|urlencode }}">Add your scores to see where you stand</a>{% endif %}
+  {% elif row.level %}
+    <span class="meter-more">{{ row.figure }}</span>
+  {% endif %}
 </div>

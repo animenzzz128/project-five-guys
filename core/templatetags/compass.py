@@ -59,15 +59,18 @@ def school_profile(school):
     return compass.profile(school)
 
 
-@register.simple_tag
-def school_answers(school):
-    """The five axes as the questions a student asks: adds "question" to each row."""
-    return compass.answers(school)
+def _who(context):
+    request = context.get("request")
+    return compass.viewer(request) if request is not None else compass.NOBODY
 
 
-@register.simple_tag
-def school_headline(school, count=3):
-    """The first few reported axes as short words: ["Very hard to get in", "Pricey", "Mid-sized"]."""
-    order = ("selective", "cost", "size", "graduation", "earnings")
-    rows = {row["key"]: row for row in compass.profile(school)}
-    return [rows[key] for key in order if rows[key]["level"]][:count]
+@register.simple_tag(takes_context=True)
+def school_answers(context, school):
+    """The five questions, answered for whoever is looking. Each row adds "question"."""
+    return compass.answers(school, _who(context))
+
+
+@register.simple_tag(takes_context=True)
+def school_headline(context, school, count=3):
+    """The first few answers that have something to say, for a card."""
+    return [row for row in compass.answers(school, _who(context)) if row["level"]][:count]

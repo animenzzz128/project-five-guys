@@ -1,8 +1,8 @@
 {% extends "core/college_base.html" %}
 {% block title %}Your shortlist · Admit Compass{% endblock %}
 {% block content %}
-<header class="catalog-head shortlist-head">
-  <div><h1>Your <span class="spectrum">shortlist</span></h1>
+<header class="page-head catalog-head shortlist-head">
+  <div><h1>Your shortlist</h1>
     {% if items %}<p>{{ items|length }} saved selection{{ items|length|pluralize }}</p>{% endif %}
   </div>
   {% if items %}<a class="key key-primary" href="{% url 'colleges' %}">Find colleges</a>{% endif %}
@@ -13,7 +13,7 @@
   <h2 id="list-{{ group.grouper.pk }}"{% if groups|length == 1 and group.grouper.name == "My shortlist" %} class="visually-hidden"{% endif %}>{{ group.grouper.name }}</h2>
   <div class="shortlist-grid">
   {% for item in group.list %}
-    <article class="saved-college glass">
+    <article class="saved-college card">
       <div class="college-row-head">
         {% include "core/college_identity.html" with school=item.institution %}
         {% include "core/shortlist_control.html" with school=item.institution item_id=item.pk %}
@@ -25,7 +25,7 @@
   </div>
 </section>
 {% empty %}
-<section class="shortlist-empty glass">
+<section class="shortlist-empty card">
   <h2>No colleges saved yet</h2>
   <p>Use the bookmark beside a college to save it here.</p>
   <a class="key key-primary" href="{% url 'colleges' %}">Find colleges</a>

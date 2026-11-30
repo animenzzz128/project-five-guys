@@ -170,6 +170,9 @@ def profile(school):
             rows.append({"key": key, "label": label, "level": 0, "word": "Not reported", "compare": "", "figure": ""})
             continue
         level = min(5, int(share * 5) + 1)
+        if key == "size":  # "large" should mean a large school, not "larger than most"
+            count = school.enrollment_undergrad
+            level = 1 if count < 1000 else 2 if count < 3000 else 3 if count < 10000 else 4 if count < 25000 else 5
         percent = round(share * 100)
         if percent >= 50:
             compare = f"{MORE_WORDS[key]} {min(percent, 99)}% of colleges"
@@ -180,10 +183,139 @@ def profile(school):
     return rows
 
 
-def answers(school):
-    """profile() reordered as the questions a student asks, each with its question."""
+# ---------- Who is looking ----------
+# "Can I get in?" and "What does it cost?" depend on the person asking: their
+# test score, and whether they'd pay in-state, out-of-state or international
+# rates. Where they're from is kept in the session (set on the home page) and
+# falls back to their saved profile.
+
+SESSION_HOME = "home_state"  # "" not said, a two-letter state, or INTERNATIONAL
+INTERNATIONAL = "INTL"
+
+# ACT composite to SAT total (College Board / ACT 2018 concordance).
+ACT_TO_SAT = {
+    36: 1590, 35: 1540, 34: 1500, 33: 1460, 32: 1430, 31: 1400, 30: 1370, 29: 1340, 28: 1310, 27: 1280,
+    26: 1240, 25: 1210, 24: 1180, 23: 1140, 22: 1110, 21: 1080, 20: 1040, 19: 1010, 18: 970, 17: 930,
+    16: 890, 15: 850, 14: 800, 13: 760, 12: 710, 11: 670, 10: 630, 9: 590,
+}
+
+
+def viewer(request):
+    """{"home", "international", "sat", "sat_source", "signed_in"} for the person making this request."""
+    cached = getattr(request, "_compass_viewer", None)
+    if cached is not None:
+        return cached
+    home = request.session.get(SESSION_HOME, "") if hasattr(request, "session") else ""
+    sat, source = None, ""
+    user = getattr(request, "user", None)
+    signed_in = bool(getattr(user, "is_authenticated", False))
+    if signed_in:
+        from accounts.models import AcademicProfile  # accounts imports core, so import late
+
+        academic = AcademicProfile.for_user(user)
+        if academic:
+            if academic.sat_total:
+                sat, source = academic.sat_total, "SAT"
+            elif academic.act_composite in ACT_TO_SAT:
+                sat, source = ACT_TO_SAT[academic.act_composite], f"ACT {academic.act_composite}"
+            if not home:
+                home = INTERNATIONAL if academic.citizenship == "international" else academic.state
+    result = {"home": home if home == INTERNATIONAL or home in STATE_NAMES else "",
+              "international": home == INTERNATIONAL, "sat": sat, "sat_source": source, "signed_in": signed_in}
+    try:
+        request._compass_viewer = result
+    except AttributeError:
+        pass
+    return result
+
+
+NOBODY = {"home": "", "international": False, "sat": None, "sat_source": "", "signed_in": False}
+
+
+def _admit_words(rate):
+    if rate >= 0.95:
+        return "admits nearly everyone"
+    if rate >= 0.45:
+        return f"admits about {round(rate * 10)} in 10"
+    return f"admits 1 in {max(2, round(1 / rate))}"
+
+
+def chances(school, who=NOBODY):
+    """The answer to "Can I get in?".
+
+    With the viewer's test score: reach, target or likely, and why. Without
+    one: how many applicants get in. Never a percentage chance for one person;
+    school-level data cannot support that.
+
+    level counts UP with the odds: 1 = very few get in, 5 = nearly everyone.
+    """
+    row = {"key": "selective", "label": "Selective", "question": "Can I get in?", "personal": False, "hint": ""}
+    if school.admission_rate is None:
+        return {**row, "level": 0, "word": "Not reported", "compare": "", "figure": "", "levels": ""}
+    rate = float(school.admission_rate)
+    level = 1 if rate < 0.1 else 2 if rate < 0.33 else 3 if rate < 0.6 else 4 if rate < 0.85 else 5
+    word = ("Very few get in", "Few get in", "About half get in", "Most get in", "Nearly everyone gets in")[level - 1]
+    share = standing(school, "selective")
+    compare = f"Harder to get into than {min(round(share * 100), 99)}% of colleges" if share is not None else ""
+    figure = _admit_words(rate)
+    sat, average = who["sat"], school.sat_average
+    if sat and average:
+        gap = sat - average
+        where = "right at" if abs(gap) < 20 else f"{abs(gap)} points {'above' if gap > 0 else 'below'}"
+        score = "Your SAT" if who["sat_source"] == "SAT" else f"Your {who['sat_source']} (about {sat} on the SAT)"
+        basis = f"{score} is {where} the average here ({average}), and it {figure}"
+        strong, weak = gap >= 80, gap <= -80
+        if rate < 0.15:
+            tier, word, level = "reach", "A reach for everyone", 1
+            basis = f"It {figure}, so even top scores are no guarantee. {score} is {where} the average here ({average})"
+        elif rate < 0.4:
+            tier, word, level = ("target", "A target for you", 3) if strong else ("reach", "A reach for you", 2 if not weak else 1)
+        elif rate < 0.7:
+            tier, word, level = (("likely", "Likely for you", 4) if strong else
+                                 ("reach", "A reach for you", 2) if weak else ("target", "A target for you", 3))
+        else:
+            tier, word, level = ("target", "A target for you", 3) if weak else ("likely", "Likely for you", 5 if strong else 4)
+        return {**row, "level": level, "word": word, "compare": basis, "figure": "from test scores and admit rate only",
+                "levels": "1" * level + "0" * (5 - level), "personal": True, "tier": tier}
+    if not who["sat"]:
+        row["hint"] = "profile" if who["signed_in"] else "signup"
+    return {**row, "level": level, "word": word, "compare": compare, "figure": figure,
+            "levels": "1" * level + "0" * (5 - level)}
+
+
+def cost(school, who=NOBODY):
+    """The answer to "What does it cost?", at the rate this viewer would pay."""
+    row = next(r for r in profile(school) if r["key"] == "cost")
+    row = {**row, "question": "What does it cost?"}
+    in_state, out_state = school.tuition_in_state, school.tuition_out_of_state
+    if in_state is None and out_state is None:
+        return row
+    home = who["home"]
+    if who["international"]:
+        tuition, rate = out_state if out_state is not None else in_state, "as an international student"
+        note = "International students usually can't get U.S. federal aid"
+    elif home and home == school.state:
+        tuition, rate, note = (in_state if in_state is not None else out_state), "at the in-state rate", ""
+    elif home:
+        tuition, rate, note = (out_state if out_state is not None else in_state), "at the out-of-state rate", ""
+    else:
+        tuition, rate, note = None, "", ""
+    if tuition is not None:
+        figure = f"${tuition:,} tuition a year {rate}"
+    elif in_state == out_state or out_state is None or in_state is None:
+        figure = f"${(in_state if in_state is not None else out_state):,} tuition a year"
+    else:
+        figure = f"${in_state:,} tuition a year in-state, ${out_state:,} out-of-state"
+    if row["level"] == 0:
+        row = {**row, "level": 0, "word": "Tuition only", "levels": ""}
+    return {**row, "figure": figure, "note": note, "tuition": tuition}
+
+
+def answers(school, who=NOBODY):
+    """The five questions a student asks, in their order, answered for this viewer."""
     rows = {row["key"]: row for row in profile(school)}
-    return [{**rows[key], "question": question} for key, question in QUESTIONS]
+    rest = [{**rows[key], "question": question} for key, question in QUESTIONS[2:]]
+    return [chances(school, who), cost(school, who), *rest]
 
 
 def shape_points(school):

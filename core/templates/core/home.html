@@ -12,10 +12,18 @@
     <p class="hero-label">{{ school_count|floatformat:"0g" }} U.S. colleges{% if demo %} · demo data{% endif %}</p>
     <h1 id="home-title" class="visually-hidden">Find a college by place, cost and how hard it is to get in</h1>
     {# The headline is the search: three blanks, one button. A plain GET form, no script needed. #}
-    <form class="sentence-form" method="get" action="{% url 'colleges' %}">
+    <form class="sentence-form" method="get" action="{% url 'find' %}">
+      <p class="sentence-line sentence-first">
+        I'm from
+        <span class="blank"><select name="home" aria-label="Where you live now">
+          <option value="">somewhere</option>
+          {% for abbr, name in home_states %}<option value="{{ abbr }}"{% if viewer.home == abbr %} selected{% endif %}>{{ name }}</option>{% endfor %}
+          <option value="{{ INTERNATIONAL }}"{% if viewer.international %} selected{% endif %}>outside the U.S.</option>
+        </select></span>.
+      </p>
       <p class="sentence-line">
         Find me a college in
-        <span class="blank"><select name="state" aria-label="State">
+        <span class="blank"><select name="state" aria-label="State the college is in">
           <option value="">any state</option>
           {% for state in states %}<option value="{{ state.abbr }}">{{ state.name }}</option>{% endfor %}
         </select></span>
@@ -25,12 +33,15 @@
           <option value="20000">under $20k</option>
           <option value="35000">under $35k</option>
           <option value="50000">under $50k</option>
+          <option value="70000">under $70k</option>
         </select></span>
         a year and admits
-        <span class="blank"><select name="min_admit" aria-label="Share of applicants admitted">
+        <span class="blank"><select name="admit" aria-label="Share of applicants admitted">
           <option value="">any share</option>
-          <option value="0.5">at least half</option>
-          <option value="0.75">most</option>
+          <option value="most">most</option>
+          <option value="half">at least half</option>
+          <option value="third">under a third</option>
+          <option value="tenth">under 1 in 10</option>
         </select></span>
         of its applicants.
       </p>
@@ -75,7 +86,7 @@
           {% endfor %}
         </div>
         {% for school in picks %}
-        <article class="reader-panel{% if forloop.first %} is-on{% endif %}" role="tabpanel" id="reader-panel-{{ forloop.counter }}" aria-labelledby="reader-tab-{{ forloop.counter }}">
+        <div class="reader-panel{% if forloop.first %} is-on{% endif %}" role="tabpanel" id="reader-panel-{{ forloop.counter }}" aria-labelledby="reader-tab-{{ forloop.counter }}">
           <h3>{{ school.name }}</h3>
           <p class="where">{% if school.city %}{{ school.city }}, {% endif %}{{ school.state }}{% if school.ownership %} · {{ school.get_ownership_display }}{% endif %}</p>
           {% school_answers school as rows %}
@@ -85,7 +96,7 @@
             {% endfor %}
           </ul>
           <a class="key" href="{% url 'college_detail' school.unitid %}">Open {{ school.name }}</a>
-        </article>
+        </div>
         {% endfor %}
       </div>
     </div>
@@ -99,15 +110,15 @@
       <h2 id="map-title">Or start with a place.</h2>
       <p>Pick a state to see its colleges. Colour is the region, and it means the same thing on every school you'll see.</p>
     </div>
-    <div class="usmap" role="list" aria-label="Colleges by state">
+    <nav class="usmap" aria-label="Colleges by state">
       {% for tile in tiles %}
         {% if tile.count %}
-        <a class="state region-{{ tile.region }}" role="listitem" style="grid-column: {{ tile.col }}; grid-row: {{ tile.row }}" href="{% url 'colleges' %}?state={{ tile.abbr }}" title="{{ tile.name }}: {{ tile.count }} college{{ tile.count|pluralize }}"><b>{{ tile.abbr }}</b><small>{{ tile.count }}</small><span class="visually-hidden"> {{ tile.name }}, {{ tile.count }} college{{ tile.count|pluralize }}</span></a>
+        <a class="state region-{{ tile.region }}" style="grid-column: {{ tile.col }}; grid-row: {{ tile.row }}" href="{% url 'colleges' %}?state={{ tile.abbr }}" title="{{ tile.name }}: {{ tile.count }} college{{ tile.count|pluralize }}"><b>{{ tile.abbr }}</b><small>{{ tile.count }}</small><span class="visually-hidden"> {{ tile.name }}, {{ tile.count }} college{{ tile.count|pluralize }}</span></a>
         {% else %}
-        <span class="state region-0" role="listitem" style="grid-column: {{ tile.col }}; grid-row: {{ tile.row }}" title="{{ tile.name }}: no colleges loaded"><b>{{ tile.abbr }}</b></span>
+        <span class="state region-0" style="grid-column: {{ tile.col }}; grid-row: {{ tile.row }}" title="{{ tile.name }}: no colleges loaded"><b>{{ tile.abbr }}</b></span>
         {% endif %}
       {% endfor %}
-    </div>
+    </nav>
     <ul class="legend" aria-label="Region colours">
       {% for code, name in regions %}<li class="region-{{ code }}"><i></i>{{ name }}</li>{% endfor %}
     </ul>
@@ -170,12 +181,20 @@
         <p>We line up every college by that figure and say where this one falls. If a school admits a smaller share of applicants than 9 in 10 other colleges, it's harder to get into than 90% of them.</p>
       </details>
       <details>
+        <summary>How do you decide reach, target or likely?</summary>
+        <p>If your profile has an SAT or ACT score, we compare it with the school's average and with how many applicants it admits. It's a rough guide, not a prediction: grades, essays and activities count too, and we can't see those for any school. We never show a percentage chance.</p>
+      </details>
+      <details>
+        <summary>I'm an international student. What changes?</summary>
+        <p>Costs are shown at the out-of-state rate, which is what most colleges charge international students. The federal data has no separate admission rate or aid figures for international applicants, so those stay the same as for everyone.</p>
+      </details>
+      <details>
         <summary>What if a school doesn't report a figure?</summary>
         <p>It says “Not reported”. We never show a zero or a guess in its place.</p>
       </details>
       <details>
         <summary>What does the AI do, and not do?</summary>
-        <p>It reads one sentence and sets search filters. It does not rank schools, predict your chances or write essays.</p>
+        <p>It reads one sentence and sets search filters. It does not rank schools or write essays, and “reach, target, likely” comes from plain arithmetic on test scores, not from the AI.</p>
       </details>
       <details>
         <summary>Does it cost anything?</summary>

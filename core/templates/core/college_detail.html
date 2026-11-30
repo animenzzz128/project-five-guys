@@ -1,10 +1,70 @@
-{% extends "core/college_base.html" %}
+{% extends "core/college_base.html" %}{% load compass %}
 {% block title %}{{ school.name }} · Admit Compass{% endblock %}
 {% block content %}
 <a class="back-link" href="{% url 'colleges' %}"><span aria-hidden="true">←</span> All colleges</a>
-<header class="page-head"><h1>{{ school.name }}</h1><p>{{ school.city }}{% if school.city and school.state %}, {% endif %}{{ school.state }} · {{ school.get_ownership_display|default:"School type not reported" }}</p></header>
-{% include "core/college_metrics.html" %}
-{% include "core/shortlist_control.html" with item_id=school.saved_item_id %}
-{% include "core/find_similar_link.html" %}
-<p>Source: {% if school.is_sample %}Demo dataset{% else %}<a href="{{ school.scorecard_url }}">{{ school.data_release }}</a>{% endif %}</p>
+
+<div class="school">
+  <div class="school-stage reader-shape {{ school|region_class }}">
+    <div class="shape-box">
+      {% school_shape school %}
+      <div class="shape-labels" aria-hidden="true">
+        <span style="left: 50%; top: -7%">Hard to get in</span>
+        <span style="left: 100%; top: 28%">Pay after</span>
+        <span style="left: 84%; top: 104%">Graduation</span>
+        <span style="left: 16%; top: 104%">Size</span>
+        <span style="left: 0%; top: 28%">Cost</span>
+      </div>
+    </div>
+    <p class="reader-place">{{ school|region_name|default:"United States" }}</p>
+  </div>
+
+  <div class="school-main">
+    <header class="page-head school-head">
+      <div>
+        <h1>{{ school.name }}</h1>
+        <p>{{ school.city }}{% if school.city and school.state %}, {% endif %}{{ school.state }} · {{ school.get_ownership_display|default:"School type not reported" }}</p>
+      </div>
+      {% include "core/shortlist_control.html" with item_id=school.saved_item_id %}
+    </header>
+
+    {% school_answers school as rows %}
+    <ul class="answers">
+      {% for row in rows %}<li><span class="q">{{ row.question }}</span>{% include "partials/meter.html" %}</li>{% endfor %}
+    </ul>
+
+    <div class="school-actions">
+      <a class="key key-primary" href="{% url 'similar_colleges' school.unitid %}">Find colleges like this<span class="visually-hidden">: {{ school.name }}</span></a>
+      {% if school.school_url %}<a class="key" href="{% if 'http' not in school.school_url %}https://{% endif %}{{ school.school_url }}" rel="noopener">College website</a>{% endif %}
+    </div>
+  </div>
+</div>
+
+<section class="school-more" aria-labelledby="more-title">
+  <h2 id="more-title">The figures behind it</h2>
+  <dl class="college-metrics figure-list">
+    <div><dt>Undergraduates</dt><dd>{{ school.enrollment_undergrad|floatformat:"0g"|default:"Not reported" }}</dd></div>
+    <div><dt>Admission rate</dt><dd>{% if school.admission_rate != None %}{% widthratio school.admission_rate 1 100 %}%{% else %}Not reported{% endif %}</dd></div>
+    <div><dt>Average SAT</dt><dd>{{ school.sat_average|default_if_none:"Not reported" }}</dd></div>
+    <div><dt>In-state tuition</dt><dd>{% if school.tuition_in_state != None %}${{ school.tuition_in_state|floatformat:"0g" }}{% else %}Not reported{% endif %}</dd></div>
+    <div><dt>Out-of-state tuition</dt><dd>{% if school.tuition_out_of_state != None %}${{ school.tuition_out_of_state|floatformat:"0g" }}{% else %}Not reported{% endif %}</dd></div>
+    <div><dt>Cost of attendance</dt><dd>{% if school.cost_attendance != None %}${{ school.cost_attendance|floatformat:"0g" }}{% else %}Not reported{% endif %}</dd></div>
+    <div><dt>Graduate within 6 years</dt><dd>{% if school.completion_rate_150 != None %}{% widthratio school.completion_rate_150 1 100 %}%{% else %}Not reported{% endif %}</dd></div>
+    <div><dt>Return after first year</dt><dd>{% if school.retention_rate != None %}{% widthratio school.retention_rate 1 100 %}%{% else %}Not reported{% endif %}</dd></div>
+    <div><dt>Median earnings, 10 years on</dt><dd>{% if school.median_earnings_10yr != None %}${{ school.median_earnings_10yr|floatformat:"0g" }}{% else %}Not reported{% endif %}</dd></div>
+    <div><dt>Median debt at graduation</dt><dd>{% if school.median_debt != None %}${{ school.median_debt|floatformat:"0g" }}{% else %}Not reported{% endif %}</dd></div>
+  </dl>
+  <p class="source-line">Source: {% if school.is_sample %}Demo dataset{% else %}<a href="{{ school.scorecard_url }}" rel="noopener">{{ school.data_release }}</a>, U.S. Department of Education{% endif %}</p>
+</section>
+
+{% with programs=school.programs.all %}{% if programs %}
+<section class="school-more" aria-labelledby="study-title">
+  <h2 id="study-title">What you can study here</h2>
+  <p class="section-note">{{ programs|length }} bachelor's field{{ programs|length|pluralize }} on record.</p>
+  <ul class="study-list">
+    {% for program in programs %}
+    <li>{% if program.catalog_url %}<a href="{{ program.catalog_url }}" rel="noopener">{{ program.name }}</a>{% else %}{{ program.name }}{% endif %}</li>
+    {% endfor %}
+  </ul>
+</section>
+{% endif %}{% endwith %}
 {% endblock %}

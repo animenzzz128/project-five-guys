@@ -9,6 +9,7 @@ from django.shortcuts import redirect, render
 from django.urls import reverse
 from django.utils.http import url_has_allowed_host_and_scheme
 
+from core import compass
 from core.models import ShortlistItem
 
 from .forms import EmailAuthenticationForm, SignupForm
@@ -88,25 +89,30 @@ DASHBOARD_LEDES = {
 DEFAULT_LEDE = "Here's where your college search stands, and what to do next."
 
 
-def _journey(school_count):
-    """The five steps of the product, each marked done from the user's own data.
-
-    A step has a URL when its page exists. Otherwise the template
-    then says "Coming soon" instead of linking to a page that does not exist.
-    """
-    steps = [
-        {"key": "priorities", "title": "Set your priorities", "text": "Budget, region, size and major.", "done": False},
-        {"key": "search", "title": "Search colleges", "text": "Start from what matters, not a name.", "done": school_count > 0},
-        {"key": "shortlist", "title": "Build your shortlist", "text": "Save the schools worth a closer look.", "done": school_count > 0},
-        {"key": "compare", "title": "Compare side by side", "text": "Cost, outcomes and selectivity in one table.", "done": False},
-        {"key": "ask", "title": "Ask the AI", "text": "Questions about your list, with sources.", "done": False},
-    ]
-    next_step = next((step for step in steps if not step["done"]), None)
-    urls = {"search": reverse("colleges"), "shortlist": reverse("shortlist")}
-    for step in steps:
-        step["url"] = urls.get(step["key"], "")
-        step["is_next"] = step is next_step
-    return steps
+def _next_step(school_count, who, tiers, first_school):
+    """The one thing worth doing next. Every button leads to a page that exists."""
+    colleges, shortlist, scores = reverse("colleges"), reverse("shortlist"), reverse("profile_edit") + "#section-tests"
+    if not school_count:
+        actions = [("Search colleges", colleges)]
+        if not who["sat"]:
+            actions.append(("Add my scores first", scores))
+        return {"title": "Find your first college.",
+                "text": "Search by place, cost and how hard it is to get in, then bookmark the ones worth a closer look.",
+                "actions": actions}
+    plural = "s" if school_count != 1 else ""
+    if not who["sat"]:
+        return {"title": "Add your SAT or ACT.",
+                "text": f"Then each of your {school_count} saved school{plural} shows as a reach, a target or likely for you.",
+                "actions": [("Add my scores", scores), ("Open my shortlist", shortlist)]}
+    counted = ", ".join(f"{tiers[tier]} {label}" for tier, label in (("reach", "reach"), ("target", "target"), ("likely", "likely")) if tiers.get(tier))
+    actions = [("Open my shortlist", shortlist)]
+    if first_school:
+        actions.append((f"Find more like {first_school.name}", reverse("similar_colleges", args=[first_school.unitid])))
+    balance = ""
+    if tiers.get("reach") and not tiers.get("likely"):
+        balance = " A balanced list has at least one school you're likely to get into."
+    return {"title": f"Your list so far: {counted}." if counted else f"You've saved {school_count} school{plural}.",
+            "text": "From your test score and each school's admit rate." + balance, "actions": actions}
 
 
 @login_required
@@ -115,26 +121,29 @@ def dashboard(request):
     profile = Profile.for_user(user)
     items = ShortlistItem.objects.filter(shortlist__user=user)
     school_count = items.values("institution").distinct().count()
-    steps = _journey(school_count)
-    done = sum(step["done"] for step in steps)
     email = user.email or user.get_username()
     academic = AcademicProfile.for_user(user)
+    who = compass.viewer(request)
+
+    recent = list(items.select_related("institution", "shortlist").order_by("-shortlist__updated_at", "position", "added_at")[:6])
+    tiers = {}
+    for item in recent:
+        item.chance = compass.chances(item.institution, who)
+        tier = item.chance.get("tier")
+        if tier:
+            tiers[tier] = tiers.get(tier, 0) + 1
 
     return render(
         request,
         "accounts/dashboard.html",
         {
-            "display_name": email.split("@")[0],
+            "display_name": (academic.preferred_name if academic and academic.preferred_name else email.split("@")[0]),
             "profile": profile,
             "profile_percent": round(academic.completeness * 100) if academic else 0,
             "lede": DASHBOARD_LEDES.get(profile.applicant_type, DEFAULT_LEDE) if profile else DEFAULT_LEDE,
-            "steps": steps,
-            "steps_done": done,
-            "progress": round(done / len(steps), 2),
+            "next": _next_step(school_count, who, tiers, recent[0].institution if recent else None),
             "school_count": school_count,
             "shortlist_count": user.shortlists.count(),
-            "recent_items": items.select_related("institution", "shortlist").order_by(
-                "-shortlist__updated_at", "position", "added_at"
-            )[:4],
+            "recent_items": recent,
         },
     )
