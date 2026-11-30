@@ -1,0 +1,13 @@
+{# One activity or honor in the edit form. Also used inside <template> as the blank row JavaScript copies. #}
+<li class="formset-row" data-row>
+  {% for hidden in row.hidden_fields %}{{ hidden }}{% endfor %}
+  {% if row.non_field_errors %}<p class="form-alert">{{ row.non_field_errors|join:" " }}</p>{% endif %}
+  <div class="field-grid field-grid-{{ kind }}">
+    {% for field in row.visible_fields %}
+      {% if field.name != "DELETE" %}{% include "partials/form_field.html" with field=field %}{% endif %}
+    {% endfor %}
+  </div>
+  {% if row.DELETE %}
+    <div class="check-field row-remove">{{ row.DELETE }}<label for="{{ row.DELETE.id_for_label }}">Remove this {{ kind }}</label></div>
+  {% endif %}
+</li>

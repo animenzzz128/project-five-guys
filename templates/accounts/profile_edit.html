@@ -1,0 +1,66 @@
+{% extends "base.html" %}
+{% load static %}
+{# Edit the academic profile (#55). Owner: E. Styles: accounts/static/accounts/profile.css #}
+
+{% block title %}Edit profile · Admit Compass{% endblock %}
+{% block extra_head %}<link rel="stylesheet" href="{% static 'accounts/profile.css' %}">{% endblock %}
+{% block main_class %}profile-page{% endblock %}
+
+{% block content %}
+<header class="page-head profile-head">
+  <div>
+    <p class="eyebrow"><span class="spectrum">Your profile</span></p>
+    <h1>Edit your profile</h1>
+    <p>Fill in what you know. Every field is optional, and you can come back any time.</p>
+  </div>
+</header>
+
+<form method="post" action="{% url 'profile_edit' %}" class="profile-form" novalidate>
+  {% csrf_token %}
+  {% if has_errors %}<p class="form-alert" role="alert">Some answers need a fix. They're marked below, and nothing you typed was lost.</p>{% endif %}
+  {% if form.non_field_errors %}<p class="form-alert">{{ form.non_field_errors|join:" " }}</p>{% endif %}
+
+  {% for section in form.sections %}
+    <fieldset class="profile-section glass" id="section-{{ section.key }}">
+      <legend class="profile-section-title">{{ section.title }}</legend>
+      {% if section.key == "goals" %}<p class="profile-section-help">Up to three majors, in your own words, e.g. Computer Science or Economics. We use them to search colleges for you.</p>{% endif %}
+      {% if section.key == "rigor" %}<p class="profile-section-help">How many of each you have taken or are taking, across all of high school.</p>{% endif %}
+      <div class="field-grid">
+        {% for field in section.fields %}{% include "partials/form_field.html" with field=field %}{% endfor %}
+      </div>
+      {% if section.check %}{% include "accounts/_check_field.html" with field=section.check %}{% endif %}
+    </fieldset>
+  {% endfor %}
+
+  <fieldset class="profile-section glass" id="section-activities" data-formset data-prefix="activities" data-max="{{ max_activities }}">
+    <legend class="profile-section-title">Activities</legend>
+    <p class="profile-section-help">Clubs, sports, jobs, research, family responsibilities. Up to {{ max_activities }}, most important first.</p>
+    {{ activities.management_form }}
+    {% if activities.non_form_errors %}<p class="form-alert">{{ activities.non_form_errors|join:" " }}</p>{% endif %}
+    <ol class="formset-rows" data-rows>
+      {% for row in activities %}{% include "accounts/_profile_row.html" with row=row kind="activity" %}{% endfor %}
+    </ol>
+    <template data-empty-row>{% include "accounts/_profile_row.html" with row=activities.empty_form kind="activity" %}</template>
+    <button type="button" class="key key-sm" data-add-row hidden>Add another activity</button>
+  </fieldset>
+
+  <fieldset class="profile-section glass" id="section-honors" data-formset data-prefix="honors" data-max="{{ max_honors }}">
+    <legend class="profile-section-title">Honors and awards</legend>
+    <p class="profile-section-help">Up to {{ max_honors }}, from your school to international competitions.</p>
+    {{ honors.management_form }}
+    {% if honors.non_form_errors %}<p class="form-alert">{{ honors.non_form_errors|join:" " }}</p>{% endif %}
+    <ol class="formset-rows" data-rows>
+      {% for row in honors %}{% include "accounts/_profile_row.html" with row=row kind="honor" %}{% endfor %}
+    </ol>
+    <template data-empty-row>{% include "accounts/_profile_row.html" with row=honors.empty_form kind="honor" %}</template>
+    <button type="button" class="key key-sm" data-add-row hidden>Add another honor</button>
+  </fieldset>
+
+  <div class="profile-actions">
+    <button type="submit" class="key key-primary">Save profile</button>
+    <a class="key" href="{% url 'profile' %}">Cancel</a>
+  </div>
+</form>
+{% endblock %}
+
+{% block extra_js %}<script src="{% static 'accounts/profile.js' %}" defer></script>{% endblock %}

@@ -1,0 +1,96 @@
+/* Academic profile pages (#55). Owner: E. Builds on the tokens and glass
+   surfaces in static/css/app.css; adds only what these two pages need. */
+
+.profile-head { display: flex; align-items: flex-end; justify-content: space-between; gap: 20px; flex-wrap: wrap; }
+.profile-page .muted { color: var(--ink-3); }
+
+/* ----- Read page ----- */
+.profile-empty { display: grid; justify-items: start; gap: 12px; padding: clamp(24px, 4vw, 40px); max-width: 640px; }
+.profile-empty h2 { font-size: 24px; }
+.profile-empty p { color: var(--ink-2); }
+
+.profile-progress { display: flex; align-items: center; gap: clamp(16px, 3vw, 32px); padding: 22px clamp(20px, 3vw, 32px); margin-bottom: 20px; flex-wrap: wrap; }
+.profile-meter { position: relative; flex: 1 1 220px; height: 12px; border-radius: 999px; background: var(--fill); overflow: hidden; }
+.profile-meter-fill { position: absolute; inset: 0 auto 0 0; width: calc(var(--p, 0) * 100%); border-radius: inherit;
+  background: linear-gradient(90deg, var(--tint), var(--tint-2) 60%, var(--tint-3)); }
+.profile-progress-text { flex: 2 1 320px; min-width: 0; }
+.profile-progress-text .card-label { margin: 0 0 8px; }
+.section-checks { display: flex; flex-wrap: wrap; gap: 8px; margin: 0; padding: 0; list-style: none; }
+.section-checks li { display: inline-flex; align-items: center; gap: 5px; padding: 4px 11px; border-radius: 999px;
+  font-size: 13px; font-weight: 600; color: var(--ink-3); background: var(--fill); }
+.section-checks li.is-done { color: var(--ok); background: color-mix(in srgb, var(--ok) 13%, transparent); }
+.section-checks svg { width: 14px; height: 14px; }
+
+.profile-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 20px; }
+.profile-card { padding: clamp(20px, 3vw, 28px); min-width: 0; display: grid; align-content: start; gap: 12px; }
+.profile-card-wide { grid-column: 1 / -1; }
+.profile-card-head { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
+.profile-card-title { font-size: 20px; }
+.profile-card .card-label { margin: 6px 0 0; }
+.profile-card .account-list { grid-template-columns: repeat(2, minmax(0, 1fr)); margin: 0; }
+.profile-card .soon-inline { justify-self: start; }
+.profile-note { color: var(--ink-2); overflow-wrap: anywhere; }
+
+.stat-list { display: grid; gap: 10px; margin: 0; }
+.stat-list > div { display: flex; align-items: baseline; justify-content: space-between; gap: 12px;
+  padding-bottom: 10px; border-bottom: 0.5px solid var(--separator); }
+.stat-list > div:last-child { border-bottom: 0; padding-bottom: 0; }
+.stat-list dt { color: var(--ink-2); font-size: 15px; }
+.stat-list dd { margin: 0; text-align: right; }
+.stat-list b { font-size: 22px; }
+.stat-list small { display: block; color: var(--ink-3); font-size: 13px; }
+
+.rigor-list { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 8px; margin: 0; padding: 0; list-style: none; }
+.rigor-list li { display: grid; justify-items: center; gap: 2px; padding: 10px 4px; border-radius: var(--radius-md); background: var(--fill); text-align: center; }
+.rigor-list b { font-size: 22px; }
+.rigor-list span { font-size: 12px; color: var(--ink-2); line-height: 1.2; }
+
+.major-chips { display: flex; flex-wrap: wrap; gap: 8px; margin: 0; padding: 0; list-style: none; }
+.major-chips .chip { display: inline-block; color: var(--tint-ink); text-decoration: none; }
+.major-chips .chip:hover { color: #fff; background: var(--tint); }
+.profile-card > .key { justify-self: start; }
+
+.entry-list { display: grid; gap: 12px; margin: 0; padding: 0; list-style: none; counter-reset: entry; }
+.entry-list li { padding: 12px 14px 12px 48px; position: relative; border-radius: var(--radius-md); background: var(--fill); counter-increment: entry; }
+.entry-list li::before { content: counter(entry); position: absolute; left: 14px; top: 12px; width: 24px; height: 24px; display: grid; place-items: center;
+  border-radius: 50%; font-size: 12px; font-weight: 700; color: var(--tint-ink); background: color-mix(in srgb, var(--tint) 14%, transparent); }
+.entry-list small { display: block; color: var(--ink-3); font-size: 13px; margin-top: 2px; }
+.entry-list p { margin-top: 6px; color: var(--ink-2); font-size: 15px; overflow-wrap: anywhere; }
+.entry-role { color: var(--ink-2); }
+
+/* ----- Edit page ----- */
+.profile-form { display: grid; gap: 20px; }
+.profile-section { margin: 0; padding: clamp(20px, 3vw, 28px); border: 0; min-width: 0; }
+.profile-section-title { float: left; width: 100%; padding: 0; margin-bottom: 14px; font-size: 20px; font-weight: 700; }
+.profile-section-title + * { clear: both; }
+.profile-section-help { margin: 0 0 14px; color: var(--ink-3); font-size: 14px; }
+.field-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 210px), 1fr)); gap: 14px 16px; }
+.field-grid .field { align-content: start; }
+.field-grid .field textarea { min-height: 0; resize: vertical; font: inherit; }
+.field select:focus, .field textarea:focus { outline: none; background: var(--surface);
+  box-shadow: 0 0 0 1px var(--tint), 0 0 0 4px color-mix(in srgb, var(--tint) 25%, transparent); }
+.field-invalid select, .field-invalid textarea { box-shadow: 0 0 0 1px var(--danger); }
+#section-goals .field:has(textarea) { grid-column: 1 / -1; }
+
+.check-field { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; margin-top: 14px; font-size: 15px; font-weight: 500; }
+.check-field input { width: 20px; height: 20px; margin: 0; accent-color: var(--tint); flex: none; }
+.check-field .field-errors { flex-basis: 100%; }
+
+.formset-rows { display: grid; gap: 12px; margin: 0 0 14px; padding: 0; list-style: none; }
+.formset-row { padding: 16px; border-radius: 18px; background: var(--fill); }
+.formset-row .field input, .formset-row .field select { background: var(--surface); min-height: 46px; }
+.field-grid-activity .field:last-child { grid-column: 1 / -1; }
+.row-remove { margin-top: 10px; font-size: 14px; color: var(--ink-2); }
+.formset-row:has(.row-remove input:checked) .field-grid { opacity: 0.45; }
+
+/* Save stays in reach on a long form: a glass bar pinned to the bottom edge. */
+.profile-actions { display: flex; gap: 12px; flex-wrap: wrap; align-items: center; position: sticky; z-index: 5;
+  bottom: calc(12px + env(safe-area-inset-bottom, 0px)); padding: 10px; border-radius: 999px; justify-self: start;
+  background: var(--glass-strong); backdrop-filter: blur(20px) saturate(180%);
+  box-shadow: inset 0 1px 0 var(--glass-edge), 0 0 0 1px var(--glass-rim), var(--shadow-card); }
+
+@media (max-width: 760px) {
+  .profile-grid { grid-template-columns: minmax(0, 1fr); }
+  .profile-card .account-list { grid-template-columns: minmax(0, 1fr); }
+  .rigor-list { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+}
