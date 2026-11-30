@@ -1,9 +1,9 @@
 """The visual identity of a school: its shape and its colour.
 
-Every school gets a five-armed shape drawn from its own Scorecard figures: one
-arm per question, longer when the school stands higher among all schools. A
-dashed ring marks where a typical school reaches, so "above or below most" can
-be read at a glance. Two schools that look alike are alike in the data. The colour is the school's region, so colour always
+Every school gets a five-cornered outline drawn from its own Scorecard figures:
+one corner per question, further out when the school stands higher among all
+schools. Fine rings mark each fifth, and a dashed ring marks where a typical
+school reaches. Two schools that look alike are alike in the data. The colour is the school's region, so colour always
 means "where".
 
     shape  = selectivity, earnings, graduation, size, cost  (clockwise from top),
@@ -321,21 +321,20 @@ def answers(school, who=NOBODY):
 
 
 def shape_points(school):
-    """Where each of the five bars ends, as [(x, y)], plus which figures are missing.
+    """The five corners of a school's outline, as [(x, y)], plus which figures are missing.
 
-    A missing figure has no bar at all: its point is the centre.
+    A missing figure sits on the innermost ring and is drawn hollow, so it is
+    never mistaken for "the lowest of all schools".
     """
     values = axis_values(school)
     points, missing = [], []
     for i, (key, _label) in enumerate(AXES):
         value = values[key]
-        if value is None:
-            points.append((0.0, 0.0))
-            missing.append(key)
-            continue
-        radius = R_MIN + (R_MAX - R_MIN) * value
+        radius = R_MIN if value is None else R_MIN + (R_MAX - R_MIN) * value
         angle = math.radians(-90 + i * 72)
         points.append((round(radius * math.cos(angle), 1), round(radius * math.sin(angle), 1)))
+        if value is None:
+            missing.append(key)
     return points, missing
 
 

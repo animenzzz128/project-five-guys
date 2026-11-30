@@ -8,23 +8,34 @@ from core import compass
 
 register = template.Library()
 
-# The five tracks (full-length arms) are the same for every school, so build them once.
-_TRACKS = "".join(f'<line x1="0" y1="0" x2="{x}" y2="{y}"/>' for x, y in [(0.0, -46.0), (43.7, -14.2), (27.0, 37.2), (-27.0, 37.2), (-43.7, -14.2)])
+# The dial behind every school is the same, so build it once: a ring for each
+# fifth of all schools, and five fine spokes.
+_DIAL = "".join(f'<circle r="{r}"/>' for r in [17.2, 24.4, 31.6, 38.8, 46.0]) + "".join(
+    f'<line x1="0" y1="0" x2="{x}" y2="{y}"/>' for x, y in [(0.0, -46.0), (43.7, -14.2), (27.0, 37.2), (-27.0, 37.2), (-43.7, -14.2)]
+)
 
 
 @register.simple_tag
 def school_shape(school, css_class="shape"):
-    """Inline SVG of the school's five arms. Decorative: the same figures are in the text beside it."""
-    points, _missing = compass.shape_points(school)
-    bars = "".join(f'<line class="shape-bar" x1="0" y1="0" x2="{x}" y2="{y}"/>' for x, y in points)
+    """Inline SVG of the school's outline on its dial. Decorative: the same figures are in the text beside it."""
+    points, missing = compass.shape_points(school)
+    keys = [key for key, _label in compass.AXES]
+    # Each corner: a wide invisible target (easy to point at) and the visible dot.
+    dots = "".join(
+        f'<circle class="shape-hit" data-axis="{keys[i]}" cx="{x}" cy="{y}" r="9"/>'
+        f'<circle class="shape-dot{" shape-dot-none" if keys[i] in missing else ""}" data-axis="{keys[i]}" '
+        f'style="--i: {i}" cx="{x}" cy="{y}" r="2.6"/>'
+        for i, (x, y) in enumerate(points)
+    )
     return format_html(
         '<svg class="{}" viewBox="-50 -50 100 100" aria-hidden="true" focusable="false">'
-        '<g class="shape-tracks">{}</g><circle class="shape-typical" r="{}"/>'
-        '<g class="shape-bars">{}</g><circle class="shape-hub" r="4.5"/></svg>',
+        '<g class="shape-dial">{}</g><circle class="shape-typical" r="{}"/>'
+        '<polygon class="shape-area" points="{}"/><g class="shape-dots">{}</g></svg>',
         css_class,
-        mark_safe(_TRACKS),  # noqa: S308 - constant built above, no user data
+        mark_safe(_DIAL),  # noqa: S308 - constant built above, no user data
         compass.R_TYPICAL,
-        mark_safe(bars),  # noqa: S308 - numbers computed in compass.shape_points
+        " ".join(f"{x},{y}" for x, y in points),
+        mark_safe(dots),  # noqa: S308 - numbers computed in compass.shape_points
     )
 
 

@@ -61,17 +61,17 @@
       <p>So every school answers the five questions you'd actually ask, measured against all {{ school_count|floatformat:"0g" }} colleges. The shape is the same five answers, drawn.</p>
     </div>
 
-    <div class="reader" data-reader>
+    <div class="reader" data-reader data-shape-scope>
       <div>
         <div class="reader-shape {{ picks.0|region_class }}" data-reader-shape>
           <div class="shape-box">
             {% school_shape picks.0 %}
             <div class="shape-labels" aria-hidden="true">
-              <span style="left: 50%; top: -7%">Hard to get in</span>
-              <span style="left: 100%; top: 28%">Pay after</span>
-              <span style="left: 84%; top: 104%">Graduation</span>
-              <span style="left: 16%; top: 104%">Size</span>
-              <span style="left: 0%; top: 28%">Cost</span>
+              <span data-axis="selective" style="left: 50%; top: -7%">Hard to get in</span>
+              <span data-axis="earnings" style="left: 100%; top: 28%">Pay after</span>
+              <span data-axis="graduation" style="left: 84%; top: 104%">Graduation</span>
+              <span data-axis="size" style="left: 16%; top: 104%">Size</span>
+              <span data-axis="cost" style="left: 0%; top: 28%">Cost</span>
             </div>
           </div>
           <p class="reader-place" data-reader-place>{{ picks.0|region_name|default:"United States" }}</p>
@@ -93,7 +93,7 @@
           {% school_answers school as rows %}
           <ul class="answers">
             {% for row in rows %}
-            <li><span class="q">{{ row.question }}</span>{% include "partials/meter.html" %}</li>
+            <li data-axis="{{ row.key }}" tabindex="0"><span class="q">{{ row.question }}</span>{% include "partials/meter.html" %}</li>
             {% endfor %}
           </ul>
           <a class="key" href="{% url 'college_detail' school.unitid %}">Open {{ school.name }}</a>

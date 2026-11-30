@@ -177,13 +177,34 @@ button, input, select, textarea { font: inherit; color: inherit; }
 .region-8 { --region: var(--region-8); }
 
 /* ---------- A school's shape ----------
-   Five arms from one hub, one per question. A faint track shows how far an arm
-   could reach; the dashed ring is where a typical school reaches. */
-.shape { width: 100%; height: 100%; overflow: visible; }
-.shape-tracks line { stroke: currentColor; stroke-opacity: .13; stroke-width: 9; stroke-linecap: round; }
-.shape-typical { fill: none; stroke: currentColor; stroke-opacity: .5; stroke-width: 1.2; stroke-dasharray: 2.5 3.5; stroke-linecap: round; }
-.shape-bar { stroke: currentColor; stroke-width: 9; stroke-linecap: round; }
-.shape-hub { fill: currentColor; }
+   Drawn like an instrument dial: hairline rings for each fifth of all schools,
+   a dashed ring for a typical school, and the school's own outline in the
+   brand colour with a light tint inside. Thin lines only. */
+.shape { width: 100%; height: 100%; overflow: visible; color: var(--tint); }
+.shape-dial circle, .shape-dial line { fill: none; stroke: var(--ink); stroke-opacity: .14; stroke-width: .5; vector-effect: non-scaling-stroke; stroke-width: 1px; }
+.shape-typical { fill: none; stroke: var(--ink); stroke-opacity: .55; stroke-width: 1px; stroke-dasharray: 3 4; vector-effect: non-scaling-stroke; }
+.shape-area { fill: currentColor; fill-opacity: .13; stroke: currentColor; stroke-width: 2px; stroke-linejoin: round; vector-effect: non-scaling-stroke; }
+.shape-dot { fill: currentColor; stroke: var(--card); stroke-width: 1.5px; vector-effect: non-scaling-stroke; }
+.shape-dot-none { fill: var(--card); stroke: var(--ink-3); }
+.shape-hit { fill: transparent; cursor: pointer; }
+.shape-dot { transform-box: fill-box; transform-origin: center; transition: transform .18s cubic-bezier(.2, 1.4, .4, 1), opacity .18s ease; pointer-events: none; }
+
+/* Entrance: the outline opens from the centre, then each corner lands in turn. */
+.shape-area { transform-origin: 0 0; animation: shape-open .8s cubic-bezier(.2, .9, .25, 1) both; transition: fill-opacity .18s ease; }
+.shape-dot { animation: shape-dot-in .45s cubic-bezier(.2, 1.6, .4, 1) both; animation-delay: calc(.45s + var(--i, 0) * 80ms); }
+@keyframes shape-open { from { transform: scale(.12); opacity: 0; } to { transform: scale(1); opacity: 1; } }
+@keyframes shape-dot-in { from { transform: scale(0); } to { transform: scale(1); } }
+
+/* Linked highlight: point at an answer and its corner lights up, and the other way round. */
+[data-shape-scope] [data-axis] { cursor: pointer; }
+.shape-labels span { padding: 2px 6px; border-radius: 6px; transition: background-color .15s ease, color .15s ease; }
+.has-lit .shape-dot:not(.is-lit) { opacity: .3; }
+.has-lit .shape-area { fill-opacity: .06; }
+.shape-dot.is-lit { transform: scale(2.1); }
+.shape-labels span.is-lit { background: var(--signal); color: var(--on-signal); }
+.answers > li { transition: background-color .15s ease, box-shadow .15s ease; }
+.answers > li.is-lit { background: var(--card); box-shadow: inset 4px 0 0 var(--tint); padding-left: 12px; }
+.answers > li:focus-visible { outline-offset: -3px; }
 
 /* In lists a school's tile says where it is: state code on its region's colour.
    The shape itself only appears where its five corners are labelled. */
@@ -360,8 +381,9 @@ a.chip:hover { border-color: var(--line); }
   position: relative; overflow: hidden; display: flex; flex-direction: column; justify-content: center;
   padding: clamp(32px, 6vw, 88px) clamp(20px, 5vw, 72px); background: var(--brand); color: var(--on-brand);
 }
-.auth-shape { position: absolute; right: -9%; bottom: -14%; width: min(62%, 420px); opacity: .16; }
-.auth-shape line { stroke: #fff; stroke-width: 11; stroke-linecap: round; }
+.auth-shape { position: absolute; right: -9%; bottom: -14%; width: min(62%, 420px); opacity: .32; }
+.auth-shape polygon { fill: none; stroke: #fff; stroke-width: 1.5; stroke-linejoin: round; }
+.auth-shape circle { fill: none; stroke: #fff; stroke-width: .6; }
 .auth-intro h1 { position: relative; font-size: clamp(2.5rem, 5.4vw, 4.75rem); max-width: 9em; }
 .auth-points { position: relative; list-style: none; margin: clamp(24px, 4vw, 44px) 0 0; padding: 0; max-width: 30rem; border-top: 2px solid rgb(255 255 255 / .35); }
 .auth-points li { padding: 14px 0; border-bottom: 1px solid rgb(255 255 255 / .25); line-height: 1.4; }
@@ -418,17 +440,20 @@ a.chip:hover { border-color: var(--line); }
 .reader-tab[aria-selected="true"] { background: var(--ink); border-color: var(--ink); color: var(--bg); }
 
 .reader-shape {
-  display: grid; place-items: center; align-content: center; gap: 18px;
-  padding: clamp(24px, 4vw, 44px); border-radius: var(--radius);
-  background: var(--region, var(--region-0)); color: var(--on-region);
-  transition: background-color .35s ease;
+  display: grid; place-items: center; align-content: center; gap: 14px;
+  padding: clamp(24px, 4vw, 44px); border: 1px solid var(--hair); border-radius: var(--radius);
+  background: var(--card); color: var(--ink);
 }
-.reader-shape .shape-box { position: relative; width: min(78%, 300px); aspect-ratio: 1; margin: 26px 0; }
-.shape-labels { position: absolute; inset: 0; font: 600 .8125rem/1.1 var(--sans); }
+.reader-shape .shape-box { position: relative; width: min(80%, 330px); aspect-ratio: 1; margin: 30px 0 34px; }
+.shape-labels { position: absolute; inset: 0; font: 600 .75rem/1.1 var(--sans); color: var(--ink-2); letter-spacing: .01em; }
 .shape-labels span { position: absolute; transform: translate(-50%, -50%); white-space: nowrap; }
-.reader-place { font-weight: 650; text-align: center; }
-.shape-key { display: flex; align-items: center; gap: 8px; font-size: .8125rem; font-weight: 500; opacity: .8; }
-.shape-key::before { content: ""; width: 22px; border-top: 2px dashed currentColor; }
+.reader-place {
+  display: inline-flex; align-items: center; gap: 8px; padding: 5px 12px 5px 8px; border-radius: 999px;
+  background: var(--wash); font-size: .875rem; font-weight: 600;
+}
+.reader-place::before { content: ""; width: 12px; height: 12px; border-radius: 4px; background: var(--region, var(--region-0)); }
+.shape-key { display: flex; align-items: center; gap: 8px; font-size: .8125rem; color: var(--ink-3); }
+.shape-key::before { content: ""; width: 22px; border-top: 1px dashed var(--ink-2); }
 
 .reader-panel { display: none; }
 .reader-panel.is-on { display: block; }

@@ -3,16 +3,16 @@
 {% block content %}
 <a class="back-link" href="{% url 'colleges' %}"><span aria-hidden="true">←</span> All colleges</a>
 
-<div class="school">
+<div class="school" data-shape-scope>
   <div class="school-stage reader-shape {{ school|region_class }}">
     <div class="shape-box">
       {% school_shape school %}
       <div class="shape-labels" aria-hidden="true">
-        <span style="left: 50%; top: -7%">Hard to get in</span>
-        <span style="left: 100%; top: 28%">Pay after</span>
-        <span style="left: 84%; top: 104%">Graduation</span>
-        <span style="left: 16%; top: 104%">Size</span>
-        <span style="left: 0%; top: 28%">Cost</span>
+        <span data-axis="selective" style="left: 50%; top: -7%">Hard to get in</span>
+        <span data-axis="earnings" style="left: 100%; top: 28%">Pay after</span>
+        <span data-axis="graduation" style="left: 84%; top: 104%">Graduation</span>
+        <span data-axis="size" style="left: 16%; top: 104%">Size</span>
+        <span data-axis="cost" style="left: 0%; top: 28%">Cost</span>
       </div>
     </div>
     <p class="reader-place">{{ school|region_name|default:"United States" }}</p>
@@ -30,7 +30,7 @@
 
     {% school_answers school as rows %}
     <ul class="answers">
-      {% for row in rows %}<li><span class="q">{{ row.question }}</span>{% include "partials/meter.html" %}</li>{% endfor %}
+      {% for row in rows %}<li data-axis="{{ row.key }}" tabindex="0"><span class="q">{{ row.question }}</span>{% include "partials/meter.html" %}</li>{% endfor %}
     </ul>
 
     <div class="school-actions">

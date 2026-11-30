@@ -60,7 +60,8 @@
   var panels = Array.prototype.slice.call(reader.querySelectorAll('[role="tabpanel"]'));
   var stage = reader.querySelector("[data-reader-shape]");
   var place = reader.querySelector("[data-reader-place]");
-  var bars = stage ? Array.prototype.slice.call(stage.querySelectorAll(".shape-bar")) : [];
+  var area = stage && stage.querySelector(".shape-area");
+  var dots = stage ? Array.prototype.slice.call(stage.querySelectorAll(".shape-dot")) : [];
   var still = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
   var frame = null;
 
@@ -69,17 +70,18 @@
   }
 
   function current() {
-    return bars.map(function (bar) { return [Number(bar.getAttribute("x2")), Number(bar.getAttribute("y2"))]; });
+    return parse(area.getAttribute("points"));
   }
 
   function draw(points) {
-    bars.forEach(function (bar, i) {
-      bar.setAttribute("x2", points[i][0].toFixed(1));
-      bar.setAttribute("y2", points[i][1].toFixed(1));
+    area.setAttribute("points", points.map(function (p) { return p[0].toFixed(1) + "," + p[1].toFixed(1); }).join(" "));
+    dots.forEach(function (dot, i) {
+      dot.setAttribute("cx", points[i][0].toFixed(1));
+      dot.setAttribute("cy", points[i][1].toFixed(1));
     });
   }
 
-  // Each arm grows or shrinks to the next school's length, one after another.
+  // Each corner slides to the next school's position, one just after another.
   function morph(to) {
     var from = current();
     if (still || from.length !== to.length) { draw(to); return; }
@@ -143,5 +145,43 @@
     window.addEventListener("resize", fit);
     if (document.fonts && document.fonts.ready) document.fonts.ready.then(fit);
     fit();
+  });
+})();
+
+// A school's chart and its answers are linked: point at (or tap, or tab to) an
+// answer and its corner lights up, and the other way round.
+(function () {
+  "use strict";
+  document.querySelectorAll("[data-shape-scope]").forEach(function (scope) {
+    var pinned = null;
+
+    function light(key) {
+      scope.querySelectorAll("[data-axis]").forEach(function (el) {
+        el.classList.toggle("is-lit", key !== null && el.getAttribute("data-axis") === key);
+      });
+      scope.classList.toggle("has-lit", key !== null);
+    }
+
+    scope.addEventListener("pointerover", function (event) {
+      var el = event.target.closest("[data-axis]");
+      if (el && scope.contains(el)) light(el.getAttribute("data-axis"));
+    });
+    scope.addEventListener("pointerout", function (event) {
+      var el = event.target.closest("[data-axis]");
+      if (el && !el.contains(event.relatedTarget)) light(pinned);
+    });
+    scope.addEventListener("focusin", function (event) {
+      var el = event.target.closest("[data-axis]");
+      if (el) light(el.getAttribute("data-axis"));
+    });
+    scope.addEventListener("focusout", function () { light(pinned); });
+    // Tap to keep one lit (touch screens have no hover); tap it again to clear.
+    scope.addEventListener("click", function (event) {
+      var el = event.target.closest("[data-axis]");
+      if (!el || event.target.closest("a, button")) return;
+      var key = el.getAttribute("data-axis");
+      pinned = pinned === key ? null : key;
+      light(pinned);
+    });
   });
 })();

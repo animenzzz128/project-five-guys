@@ -341,6 +341,17 @@ class BaseLayoutTests(TestCase):
         self.assertNotIn("fonts.googleapis.com", html)
         self.assertNotIn("<script src=\"http", html)
 
+    def test_every_static_file_the_layout_asks_for_exists(self):
+        import re
+
+        from django.conf import settings
+
+        html = self.render()
+        paths = re.findall(rf'(?:href|src)="{re.escape(settings.STATIC_URL)}([^"]+)"', html)
+        self.assertIn("fonts/bricolage-grotesque.woff2", paths)
+        for path in paths:
+            self.assertIsNotNone(finders.find(path), path)
+
     def test_static_assets_exist(self):
         for path in ("css/app.css", "js/app.js", "img/compass.svg", "fonts/bricolage-grotesque.woff2"):
             self.assertIsNotNone(finders.find(path), path)
