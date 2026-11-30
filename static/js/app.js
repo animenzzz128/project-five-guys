@@ -1,12 +1,10 @@
-// Site-wide behaviour: the light/dark switch, the rotating "typewriter" word,
-// and the home page's scroll reveal and AI answer replay. Nothing here changes
-// server-rendered content outside those widgets, so text such as the A/B
-// button is never touched.
+// Site-wide behaviour. Two small things only: the light/dark switch, and
+// bringing a form error into view. Nothing here writes page text, so
+// server-rendered content such as the A/B button is never touched.
 (function () {
   "use strict";
 
   var root = document.documentElement;
-  var reducedMotion = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
 
   /* ---------- Theme switch ---------- */
   function currentTheme() {
@@ -49,166 +47,89 @@
     if (document.readyState === "complete") reveal();
     else window.addEventListener("load", function () { setTimeout(reveal, 0); });
   }
+})();
 
-  /* ---------- Rotating word ----------
-     Markup (the server renders the first word, so it reads fine without JS):
+// Home page: switch the example school. The first school is fully rendered by
+// the server; this only swaps which panel shows and redraws the shape.
+(function () {
+  "use strict";
+  var reader = document.querySelector("[data-reader]");
+  if (!reader) return;
 
-       <span class="rotate" data-rotate="who you are|your budget|your story">
-         <span class="rotate-word" aria-hidden="true">who you are</span><span
-               class="rotate-caret" aria-hidden="true"></span>
-         <span class="visually-hidden">who you are</span>
-       </span>
+  var tabs = Array.prototype.slice.call(reader.querySelectorAll('[role="tab"]'));
+  var panels = Array.prototype.slice.call(reader.querySelectorAll('[role="tabpanel"]'));
+  var stage = reader.querySelector("[data-reader-shape]");
+  var place = reader.querySelector("[data-reader-place]");
+  var polygon = stage && stage.querySelector(".shape-fill");
+  var still = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+  var frame = null;
 
-     Screen readers only ever hear the hidden copy, never the letter-by-letter
-     changes. With reduced motion the first word just stays put. */
-  function startRotator(el) {
-    var words = (el.getAttribute("data-rotate") || "").split("|").filter(Boolean);
-    var target = el.querySelector(".rotate-word");
-    if (!target || words.length < 2 || reducedMotion) return;
+  function parse(points) {
+    return points.trim().split(/\s+/).map(function (pair) { return pair.split(",").map(Number); });
+  }
 
-    // Reserve the widest word's width so the line never reflows while typing.
-    var widest = 0;
-    words.forEach(function (w) {
-      target.textContent = w;
-      widest = Math.max(widest, target.getBoundingClientRect().width);
+  function draw(points) {
+    polygon.setAttribute("points", points.map(function (p) { return p[0].toFixed(1) + "," + p[1].toFixed(1); }).join(" "));
+  }
+
+  function morph(to) {
+    var from = parse(polygon.getAttribute("points"));
+    if (still || from.length !== to.length) { draw(to); return; }
+    var start = null;
+    cancelAnimationFrame(frame);
+    frame = requestAnimationFrame(function step(now) {
+      if (start === null) start = now;
+      var t = Math.min(1, (now - start) / 420);
+      var e = 1 - Math.pow(1 - t, 3);
+      draw(from.map(function (p, i) { return [p[0] + (to[i][0] - p[0]) * e, p[1] + (to[i][1] - p[1]) * e]; }));
+      if (t < 1) frame = requestAnimationFrame(step);
     });
-    target.textContent = words[0];
-    // In em, so it still fits when the headline's font size changes (resize, rotation).
-    var fontSize = parseFloat(getComputedStyle(el).fontSize) || 16;
-    el.style.display = "inline-block";
-    el.style.minWidth = ((widest + 4) / fontSize).toFixed(3) + "em";
-    el.style.maxWidth = "100%";
-    el.style.textAlign = "left";
-    el.classList.add("is-typing");
-
-    var i = 0;
-    var text = words[0];
-    var deleting = true;
-
-    function tick() {
-      if (document.hidden) return setTimeout(tick, 600);
-      var word = words[i];
-      if (deleting) {
-        text = text.slice(0, -1);
-        target.textContent = text;
-        if (!text) {
-          deleting = false;
-          i = (i + 1) % words.length;
-          return setTimeout(tick, 280);
-        }
-        return setTimeout(tick, 34);
-      }
-      text = word.slice(0, text.length + 1);
-      target.textContent = text;
-      if (text === word) {
-        deleting = true;
-        return setTimeout(tick, 2200);
-      }
-      return setTimeout(tick, 68);
-    }
-
-    setTimeout(tick, 2200);
   }
 
-  function initRotators() {
-    document.querySelectorAll("[data-rotate]").forEach(startRotator);
+  function select(index) {
+    tabs.forEach(function (tab, i) {
+      tab.setAttribute("aria-selected", i === index ? "true" : "false");
+      tab.tabIndex = i === index ? 0 : -1;
+      panels[i].classList.toggle("is-on", i === index);
+    });
+    var tab = tabs[index];
+    stage.className = "reader-shape " + tab.getAttribute("data-region");
+    place.textContent = tab.getAttribute("data-place");
+    morph(parse(tab.getAttribute("data-points")));
   }
 
-  // Measure after web/system fonts settle so the reserved width is right.
-  if (document.fonts && document.fonts.ready) {
-    document.fonts.ready.then(initRotators);
-  } else {
-    window.addEventListener("load", initRotators);
-  }
-
-  /* ---------- Home page: scroll reveal and AI answer streaming ----------
-     Both are decoration on top of server-rendered content: without JS, or with
-     reduced motion, everything is simply shown in its final state.
-
-     [data-reveal]  fades up the first time it scrolls into view. Elements
-                    already on screen at load are left alone (no flash).
-     [data-stream]  replays an AI answer while visible: "thinking" dots, then
-                    the [data-stream-text] words one by one, then the citations. */
-  if (reducedMotion || !("IntersectionObserver" in window)) return;
-
-  var revealer = new IntersectionObserver(
-    function (entries) {
-      entries.forEach(function (entry) {
-        if (!entry.isIntersecting) return;
-        entry.target.classList.remove("reveal-wait");
-        revealer.unobserve(entry.target);
-      });
-    },
-    { rootMargin: "0px 0px -12% 0px" }
-  );
-
-  document.querySelectorAll("[data-reveal]").forEach(function (el) {
-    if (el.getBoundingClientRect().top < window.innerHeight * 0.88) return;
-    el.classList.add("reveal-wait");
-    revealer.observe(el);
+  tabs.forEach(function (tab, index) {
+    tab.addEventListener("click", function () { select(index); });
+    tab.addEventListener("keydown", function (event) {
+      var move = event.key === "ArrowRight" ? 1 : event.key === "ArrowLeft" ? -1 : 0;
+      if (!move) return;
+      var next = (index + move + tabs.length) % tabs.length;
+      select(next);
+      tabs[next].focus();
+    });
   });
+})();
 
-  function streamer(el) {
-    var textEl = el.querySelector("[data-stream-text]");
-    if (!textEl) return null;
-    // Wrap every word once. The full answer stays laid out at its final size;
-    // replaying only fades words in, so the card never grows or jumps.
-    var words = textEl.textContent.trim().split(/\s+/);
-    textEl.textContent = "";
-    var toks = words.map(function (word, i) {
-      if (i) textEl.appendChild(document.createTextNode(" "));
-      var tok = document.createElement("span");
-      tok.className = "tok";
-      tok.textContent = word;
-      textEl.appendChild(tok);
-      return tok;
-    });
-    var visible = false;
-    var running = false;
-
-    function play() {
-      if (!visible || document.hidden) {
-        running = false;
-        return;
-      }
-      running = true;
-      toks.forEach(function (tok) {
-        tok.classList.remove("on", "last");
-      });
-      el.classList.add("is-replaying", "is-thinking");
-      setTimeout(function () {
-        el.classList.remove("is-thinking");
-        el.classList.add("is-streaming");
-        var i = 0;
-        (function next() {
-          if (i < toks.length) {
-            if (i) toks[i - 1].classList.remove("last");
-            toks[i++].classList.add("on", "last");
-            return setTimeout(next, 45 + Math.random() * 70);
-          }
-          el.classList.remove("is-streaming");
-          setTimeout(play, 6500);
-        })();
-      }, 1500);
+// Home page: each blank in the sentence is only as wide as the words in it.
+// Browsers with CSS field-sizing do this themselves; this covers the rest.
+(function () {
+  "use strict";
+  if (window.CSS && CSS.supports && CSS.supports("field-sizing", "content")) return;
+  var ruler = document.createElement("span");
+  ruler.style.cssText = "position:absolute;visibility:hidden;white-space:nowrap;left:-9999px";
+  document.querySelectorAll(".blank select").forEach(function (select) {
+    function fit() {
+      var style = getComputedStyle(select);
+      ruler.style.font = style.font;
+      ruler.style.letterSpacing = style.letterSpacing;
+      ruler.textContent = select.options[select.selectedIndex].text;
+      document.body.appendChild(ruler);
+      select.style.width = Math.ceil(ruler.getBoundingClientRect().width + parseFloat(style.paddingLeft) + parseFloat(style.paddingRight) + 2) + "px";
+      ruler.remove();
     }
-
-    return function (isVisible) {
-      visible = isVisible;
-      if (visible && !running) play();
-    };
-  }
-
-  var streamWatch = new IntersectionObserver(
-    function (entries) {
-      entries.forEach(function (entry) {
-        if (entry.target._stream) entry.target._stream(entry.isIntersecting);
-      });
-    },
-    { threshold: 0.4 }
-  );
-
-  document.querySelectorAll("[data-stream]").forEach(function (el) {
-    el._stream = streamer(el);
-    if (el._stream) streamWatch.observe(el);
+    select.addEventListener("change", fit);
+    window.addEventListener("resize", fit);
+    if (document.fonts && document.fonts.ready) document.fonts.ready.then(fit);
+    fit();
   });
 })();

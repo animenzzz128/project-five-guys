@@ -1,0 +1,6 @@
+{# Five steps and a word for one figure. Usage: {% include "partials/meter.html" with row=row %} where row comes from {% school_profile %}. #}
+<div class="meter{% if not row.level %} meter-none{% endif %}">
+  <span class="meter-bars" aria-hidden="true">{% if row.level %}{% for step in row.levels %}<i{% if step == "1" %} class="on"{% endif %}></i>{% endfor %}{% else %}<i></i><i></i><i></i><i></i><i></i>{% endif %}</span>
+  <span class="meter-word">{{ row.word }}</span>
+  {% if row.level and detail != False %}<span class="meter-more">{{ row.compare }} · {{ row.figure }}</span>{% endif %}
+</div>

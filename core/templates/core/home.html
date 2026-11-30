@@ -1,260 +1,202 @@
 {% extends "base.html" %}
-{# Landing page. Layout, styles and motion: B (static/css/app.css "Home page", static/js/app.js "Home page"). #}
-{% load static %}
+{# Landing page. Layout and styles: B (static/css/app.css "Home"). #}
+{# Rule for this page: it only describes things a visitor can do today. #}
+{% load compass %}
 
-{% block title %}Admit Compass · Build a college shortlist you can explain{% endblock %}
-{% block body_class %}home{% endblock %}
-{% block main_class %}home-page{% endblock %}
+{% block title %}Admit Compass · Find a college you can get into and pay for{% endblock %}
+{% block main_class %}page-full{% endblock %}
 
 {% block content %}
-<section class="home-hero" aria-labelledby="home-title">
-  <div class="home-copy">
-    <p class="ai-badge glass rise" style="--d: 0">
-      <svg class="sparkle" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 2.5c.6 4.6 3.3 7.4 8 8-4.7.6-7.4 3.4-8 8-.6-4.6-3.3-7.4-8-8 4.7-.6 7.4-3.4 8-8z"/></svg>
-      <span>AI college research, grounded in federal data</span>
-    </p>
-    <h1 id="home-title" class="home-title rise" style="--d: 1">
-      A college shortlist<br>
-      <span class="spectrum shimmer">you can explain</span>
-    </h1>
-    <p class="home-lede rise" style="--d: 2">Start from what matters to you, not from a name you already know. Search every U.S. college in the College Scorecard, keep the ones that fit, and ask our AI anything about your list. Every answer shows the data behind it.</p>
-
-    {% if user.is_authenticated %}
-      <p class="home-welcome glass rise" style="--d: 3">
-        <span class="jewel" aria-hidden="true"></span>
-        <span>Welcome back, <strong>{{ user.email|default:user.get_username }}</strong>. Pick up where you left off.</span>
+<section class="hero" aria-labelledby="home-title">
+  <div class="wrap">
+    <p class="hero-label">{{ school_count|floatformat:"0g" }} U.S. colleges{% if demo %} · demo data{% endif %}</p>
+    <h1 id="home-title" class="visually-hidden">Find a college by place, cost and how hard it is to get in</h1>
+    {# The headline is the search: three blanks, one button. A plain GET form, no script needed. #}
+    <form class="sentence-form" method="get" action="{% url 'colleges' %}">
+      <p class="sentence-line">
+        Find me a college in
+        <span class="blank"><select name="state" aria-label="State">
+          <option value="">any state</option>
+          {% for state in states %}<option value="{{ state.abbr }}">{{ state.name }}</option>{% endfor %}
+        </select></span>
+        that costs
+        <span class="blank"><select name="max_cost" aria-label="Yearly cost before aid">
+          <option value="">any amount</option>
+          <option value="20000">under $20k</option>
+          <option value="35000">under $35k</option>
+          <option value="50000">under $50k</option>
+        </select></span>
+        a year and admits
+        <span class="blank"><select name="min_admit" aria-label="Share of applicants admitted">
+          <option value="">any share</option>
+          <option value="0.5">at least half</option>
+          <option value="0.75">most</option>
+        </select></span>
+        of its applicants.
       </p>
-      <div class="home-actions rise" style="--d: 4">
-        <a class="key key-primary key-lg" href="{% url 'dashboard' %}">Open your dashboard</a>
+      <div class="sentence-actions">
+        <button class="key key-signal key-lg" type="submit">Show me colleges</button>
+        <p class="aside">Know the name already? <a href="{% url 'colleges' %}">Search by name</a></p>
       </div>
-    {% else %}
-      <div class="home-actions rise" style="--d: 3">
-        <a class="key key-primary key-lg" href="{% url 'signup' %}">Get started, it's free</a>
-        <a class="key key-lg" href="{% url 'login' %}">Log in</a>
-      </div>
-      <p class="home-fineprint rise" style="--d: 4">Free for students, parents, and counselors.</p>
-    {% endif %}
-  </div>
-
-  {# Decorative: a search driven by the student's priorities (not a name), Yale saved, and the AI explaining why. #}
-  <div class="hero-stage rise" style="--d: 2" aria-hidden="true">
-    <div class="preview-shadow"></div>
-    <div class="preview glass">
-      <div class="preview-bar">
-        <span class="lights"><i></i><i></i><i></i></span>
-        <span class="preview-url">admitcompass · Search</span>
-      </div>
-      <div class="preview-body">
-        <div class="well well-smart">
-          <svg class="sparkle" viewBox="0 0 24 24"><path d="M12 2.5c.6 4.6 3.3 7.4 8 8-4.7.6-7.4 3.4-8 8-.6-4.6-3.3-7.4-8-8 4.7-.6 7.4-3.4 8-8z"/></svg>
-          <span>Filtered by your priorities</span>
-        </div>
-        <div class="chips"><span class="chip chip-on">Private</span><span class="chip chip-on">New England</span><span class="chip chip-on">Under 8,000 students</span><span class="chip">+ Add</span></div>
-        <ul class="results">
-          <li class="result is-saved">
-            <span class="mono mono-yale">Y</span>
-            <span class="result-text"><b>Yale University</b><small>New Haven, CT · Private</small></span>
-            <span class="save"><svg viewBox="0 0 24 24"><path d="M7 3.5h10a1 1 0 0 1 1 1v16l-6-3.6-6 3.6v-16a1 1 0 0 1 1-1z"/></svg></span>
-          </li>
-          <li class="result">
-            <span class="mono mono-b">B</span>
-            <span class="result-text"><b>Brown University</b><small>Providence, RI · Private</small></span>
-            <span class="save"><svg viewBox="0 0 24 24"><path d="M7 3.5h10a1 1 0 0 1 1 1v16l-6-3.6-6 3.6v-16a1 1 0 0 1 1-1z"/></svg></span>
-          </li>
-          <li class="result">
-            <span class="mono mono-c">D</span>
-            <span class="result-text"><b>Dartmouth College</b><small>Hanover, NH · Private</small></span>
-            <span class="save"><svg viewBox="0 0 24 24"><path d="M7 3.5h10a1 1 0 0 1 1 1v16l-6-3.6-6 3.6v-16a1 1 0 0 1 1-1z"/></svg></span>
-          </li>
-        </ul>
-      </div>
-    </div>
-
-    <div class="ai-card ai-glow glass" data-stream>
-      <p class="ai-q"><svg class="sparkle" viewBox="0 0 24 24"><path d="M12 2.5c.6 4.6 3.3 7.4 8 8-4.7.6-7.4 3.4-8 8-.6-4.6-3.3-7.4-8-8 4.7-.6 7.4-3.4 8-8z"/></svg>Why is Yale on my list?</p>
-      <div class="answer">
-        <span class="thinking"><i></i><i></i><i></i></span>
-        <p class="ai-a" data-stream-text>It matches 3 of your 4 priorities: private, in New England, and under 8,000 students. Its cost is above your budget, so I flagged it.</p>
-      </div>
-      <p class="ai-cites"><span class="cite">Scorecard · cost</span><span class="cite">Your priorities</span></p>
-    </div>
+    </form>
   </div>
 </section>
 
-<section class="home-section" aria-labelledby="features-title">
-  <div class="section-head" data-reveal>
-    <p class="eyebrow"><span class="spectrum">How it works</span></p>
-    <h2 id="features-title" class="home-section-title">From thousands of schools to a few you can defend.</h2>
-  </div>
+{% if picks %}
+<section class="band" aria-labelledby="reader-title">
+  <div class="wrap">
+    <div class="band-head">
+      <h2 id="reader-title">A number means nothing until you compare it.</h2>
+      <p>So every school answers the five questions you'd actually ask, measured against all {{ school_count|floatformat:"0g" }} colleges. The shape is the same five answers, drawn.</p>
+    </div>
 
-  <ul class="bento">
-    <li class="feature glass feature-wide" data-reveal>
-      <div class="feature-copy">
-        <span class="tile tile-search" aria-hidden="true">
-          <svg viewBox="0 0 24 24"><circle cx="10.5" cy="10.5" r="6" fill="none" stroke="currentColor" stroke-width="2.2"/><path d="m15 15 5 5" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"/></svg>
-        </span>
-        <h3 class="feature-title">Search</h3>
-        <p class="feature-text">Start from your priorities: region, cost, size, public or private. Or type a name you already know.</p>
-      </div>
-      <div class="demo demo-search" aria-hidden="true">
-        <div class="well">
-          <svg viewBox="0 0 24 24"><circle cx="10.5" cy="10.5" r="6" fill="none" stroke="currentColor" stroke-width="2.2"/><path d="m15 15 5 5" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"/></svg>
-          <span class="well-hint">A name, if you have one</span>
-        </div>
-        <div class="chips"><span class="chip chip-on">Private</span><span class="chip chip-on">Northeast</span><span class="chip">Under $30k</span><span class="chip">Any size</span></div>
-        <div class="rows"><span></span><span></span><span></span></div>
-      </div>
-    </li>
-
-    <li class="feature glass" data-reveal style="--d: 1">
-      <div class="feature-copy">
-        <span class="tile tile-shortlist" aria-hidden="true">
-          <svg viewBox="0 0 24 24"><path d="M7 3.5h10a1 1 0 0 1 1 1v16l-6-3.6-6 3.6v-16a1 1 0 0 1 1-1z" fill="currentColor"/></svg>
-        </span>
-        <h3 class="feature-title">Shortlist</h3>
-        <p class="feature-text">Save the schools worth a closer look, and drop them when they no longer fit.</p>
-      </div>
-      <div class="demo demo-stack" aria-hidden="true">
-        <span class="stack-card"></span><span class="stack-card"></span>
-        <span class="stack-card stack-top"><span class="ribbon"></span><span class="mini-lines"><span></span><span></span></span></span>
-      </div>
-    </li>
-
-    <li class="feature glass feature-full" data-reveal>
-      <div class="feature-copy">
-        <span class="tile tile-compare" aria-hidden="true">
-          <svg viewBox="0 0 24 24"><rect x="3.5" y="5" width="7" height="14" rx="1.6" fill="currentColor"/><rect x="13.5" y="5" width="7" height="14" rx="1.6" fill="currentColor" opacity=".65"/></svg>
-        </span>
-        <h3 class="feature-title">Compare</h3>
-        <p class="feature-text">See your shortlist in one table: admission rate, cost, graduation rate, and earnings after college. Sort by what matters to you, not by someone else's ranking.</p>
-      </div>
-      <div class="demo demo-bars" aria-hidden="true">
-        <span class="bar" style="--h: 58%"></span>
-        <span class="bar bar-hi" style="--h: 88%"></span>
-        <span class="bar" style="--h: 42%"></span>
-        <span class="bar" style="--h: 70%"></span>
-        <span class="bar" style="--h: 50%"></span>
-      </div>
-    </li>
-  </ul>
-</section>
-
-<section class="home-section ai-section" aria-labelledby="ai-title">
-  <div class="ai-orb" aria-hidden="true"></div>
-  <div class="section-head" data-reveal>
-    <p class="eyebrow"><span class="spectrum">Built-in AI</span></p>
-    <h2 id="ai-title" class="home-section-title">An advisor that shows its work.</h2>
-    <p class="section-lede">Ask about your shortlist the way you'd ask a counselor. The AI answers from real data and your own priorities, and tells you where each fact came from.</p>
-  </div>
-
-  <div class="ai-grid">
-    <ul class="ai-points">
-      <li data-reveal>
-        <span class="tile tile-ask" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M4 5.5a2 2 0 0 1 2-2h12a2 2 0 0 1 2 2v9a2 2 0 0 1-2 2h-7l-4.5 3.8V16.5H6a2 2 0 0 1-2-2z" fill="currentColor"/></svg></span>
-        <span><h3 class="ai-point-title">Ask in plain language</h3><span class="ai-point-text">“Is Yale a reach for me?” No filters or spreadsheets needed.</span></span>
-      </li>
-      <li data-reveal style="--d: 1">
-        <span class="tile tile-ground" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M5 4.5h14v15H5z" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"/><path d="M8.5 9h7M8.5 12.5h7M8.5 16h4" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg></span>
-        <span><h3 class="ai-point-title">Grounded in real data</h3><span class="ai-point-text">Answers cite the College Scorecard fields they used, so you can check every number.</span></span>
-      </li>
-      <li data-reveal style="--d: 2">
-        <span class="tile tile-priorities" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M4 7h10M18 7h2M4 17h2M10 17h10" stroke="currentColor" stroke-width="2" stroke-linecap="round"/><circle cx="16" cy="7" r="2.4" fill="none" stroke="currentColor" stroke-width="2"/><circle cx="8" cy="17" r="2.4" fill="none" stroke="currentColor" stroke-width="2"/></svg></span>
-        <span><h3 class="ai-point-title">Knows your priorities</h3><span class="ai-point-text">Tell it your budget, region, size and major. It flags schools that fall outside them.</span></span>
-      </li>
-      <li data-reveal style="--d: 3">
-        <span class="tile tile-private" aria-hidden="true"><svg viewBox="0 0 24 24"><rect x="5" y="10.5" width="14" height="10" rx="2.4" fill="currentColor"/><path d="M8.5 10.5V8a3.5 3.5 0 0 1 7 0v2.5" fill="none" stroke="currentColor" stroke-width="2"/></svg></span>
-        <span><h3 class="ai-point-title">Private by design</h3><span class="ai-point-text">Only your own shortlist is sent to the model. Never anyone else's.</span></span>
-      </li>
-    </ul>
-
-    <div class="chat ai-glow glass" data-reveal data-stream aria-hidden="true">
-      <div class="chat-head">
-        <span class="chat-avatar"><svg class="sparkle" viewBox="0 0 24 24"><path d="M12 2.5c.6 4.6 3.3 7.4 8 8-4.7.6-7.4 3.4-8 8-.6-4.6-3.3-7.4-8-8 4.7-.6 7.4-3.4 8-8z"/></svg></span>
-        <span><b>Ask Admit Compass</b><small>About your shortlist · 5 schools</small></span>
-      </div>
-      <div class="chat-body">
-        <span class="bubble bubble-me">Is Yale a reach for me?</span>
-        <div class="bubble bubble-ai">
-          <div class="answer">
-            <span class="thinking"><i></i><i></i><i></i></span>
-            <p data-stream-text>Yes. Yale admits fewer than 1 in 10 applicants, so treat it as a reach for anyone. Two schools on your list admit more than half of their applicants; those are your likelier picks, so keep them.</p>
+    <div class="reader" data-reader>
+      <div>
+        <div class="reader-shape {{ picks.0|region_class }}" data-reader-shape>
+          <div class="shape-box">
+            {% school_shape picks.0 %}
+            <div class="shape-labels" aria-hidden="true">
+              <span style="left: 50%; top: -7%">Hard to get in</span>
+              <span style="left: 100%; top: 28%">Pay after</span>
+              <span style="left: 84%; top: 104%">Graduation</span>
+              <span style="left: 16%; top: 104%">Size</span>
+              <span style="left: 0%; top: 28%">Cost</span>
+            </div>
           </div>
-          <p class="ai-cites"><span class="cite">Scorecard · admission rate</span><span class="cite">Your shortlist</span></p>
+          <p class="reader-place" data-reader-place>{{ picks.0|region_name|default:"United States" }}</p>
         </div>
       </div>
-      <div class="chat-input">
-        <span>Ask a follow-up…</span>
-        <span class="send"><svg viewBox="0 0 16 16"><path d="M8 13V3M3.5 7.5 8 3l4.5 4.5" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg></span>
+
+      <div>
+        <div class="reader-tabs" role="tablist" aria-label="Example colleges">
+          {% for school in picks %}
+          <button class="reader-tab" type="button" role="tab" id="reader-tab-{{ forloop.counter }}" aria-controls="reader-panel-{{ forloop.counter }}" aria-selected="{% if forloop.first %}true{% else %}false{% endif %}"
+                  data-points="{{ school|shape_data }}" data-region="{{ school|region_class }}" data-place="{{ school|region_name|default:'United States' }}">{{ school.name }}</button>
+          {% endfor %}
+        </div>
+        {% for school in picks %}
+        <article class="reader-panel{% if forloop.first %} is-on{% endif %}" role="tabpanel" id="reader-panel-{{ forloop.counter }}" aria-labelledby="reader-tab-{{ forloop.counter }}">
+          <h3>{{ school.name }}</h3>
+          <p class="where">{% if school.city %}{{ school.city }}, {% endif %}{{ school.state }}{% if school.ownership %} · {{ school.get_ownership_display }}{% endif %}</p>
+          {% school_answers school as rows %}
+          <ul class="answers">
+            {% for row in rows %}
+            <li><span class="q">{{ row.question }}</span>{% include "partials/meter.html" %}</li>
+            {% endfor %}
+          </ul>
+          <a class="key" href="{% url 'college_detail' school.unitid %}">Open {{ school.name }}</a>
+        </article>
+        {% endfor %}
       </div>
     </div>
   </div>
-  <p class="home-source">School data comes from the U.S. Department of Education's College Scorecard. AI answers can be wrong; check the cited numbers.</p>
-</section>
-
-<section class="home-section" aria-labelledby="next-title">
-  <div class="section-head" data-reveal>
-    <p class="eyebrow"><span class="spectrum">After your shortlist</span></p>
-    <h2 id="next-title" class="home-section-title">Then the part that takes the longest: applying.</h2>
-    <p class="section-lede">Once your list is set, Admit Compass helps you spend your effort where it counts. These are coming next.</p>
-  </div>
-
-  <ul class="bento next-grid">
-    <li class="feature glass feature-wide" data-reveal>
-      <div class="feature-copy">
-        <span class="soon">Coming next</span>
-        <span class="tile tile-essay" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M6 3.5h8.5L19 8v12.5H6z" fill="currentColor"/><path d="M14.5 3.5V8H19" fill="none" stroke="#fff" stroke-opacity=".6" stroke-width="1.4"/><path d="M9 12h7M9 15h7M9 18h4" stroke="#fff" stroke-width="1.6" stroke-linecap="round"/></svg></span>
-        <h3 class="feature-title">Essay planner</h3>
-        <p class="feature-text">The AI sorts every supplemental prompt on your list by type, so you can see which ones one strong draft can answer, and write fewer essays from scratch.</p>
-      </div>
-      <div class="demo demo-essays" aria-hidden="true">
-        <div class="prompt-group">
-          <p class="group-head"><span class="group-tag tag-why">“Why us?”</span><span class="group-count">1 draft · 3 schools</span></p>
-          <p class="group-schools"><span class="mono mono-yale">Y</span><span class="mono mono-b">B</span><span class="mono mono-c">D</span></p>
-        </div>
-        <div class="prompt-group">
-          <p class="group-head"><span class="group-tag tag-community">Community</span><span class="group-count">1 draft · 2 schools</span></p>
-          <p class="group-schools"><span class="mono mono-yale">Y</span><span class="mono mono-c">D</span></p>
-        </div>
-        <div class="prompt-group">
-          <p class="group-head"><span class="group-tag tag-curious">Curiosity</span><span class="group-count">1 draft · 1 school</span></p>
-          <p class="group-schools"><span class="mono mono-b">B</span></p>
-        </div>
-      </div>
-    </li>
-
-    <li class="feature glass" data-reveal style="--d: 1">
-      <div class="feature-copy">
-        <span class="soon">Coming next</span>
-        <span class="tile tile-similar" aria-hidden="true"><svg viewBox="0 0 24 24"><circle cx="9" cy="12" r="5.5" fill="currentColor" opacity=".75"/><circle cx="15" cy="12" r="5.5" fill="currentColor"/></svg></span>
-        <h3 class="feature-title">Schools like Yale</h3>
-        <p class="feature-text">Pick a school you love and find others with similar size, cost, selectivity and outcomes, including ones you'd never have searched for.</p>
-      </div>
-      <div class="demo demo-similar" aria-hidden="true">
-        <span class="mono mono-yale">Y</span>
-        <span class="similar-traits"><span class="chip">Similar size</span><span class="chip">Similar cost</span><span class="chip">Similar outcomes</span></span>
-      </div>
-    </li>
-
-    <li class="feature glass feature-full" data-reveal>
-      <div class="feature-copy">
-        <span class="soon">Coming next</span>
-        <span class="tile tile-worked" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M12 3.5 14.6 9l6 .7-4.4 4.1 1.2 5.9L12 16.8l-5.4 2.9 1.2-5.9L3.4 9.7l6-.7z" fill="currentColor"/></svg></span>
-        <h3 class="feature-title">Essays that worked</h3>
-        <p class="feature-text">For each prompt type, links to the sample essays colleges publish themselves, so you learn what a strong answer looks like. We point you to the source; we never write your essays for you.</p>
-      </div>
-      <div class="demo demo-links" aria-hidden="true">
-        <span class="link-row"><span class="group-tag tag-why">“Why us?”</span><span class="mini-lines"><span></span><span></span></span><span class="ext">↗</span></span>
-        <span class="link-row"><span class="group-tag tag-community">Community</span><span class="mini-lines"><span></span><span></span></span><span class="ext">↗</span></span>
-      </div>
-    </li>
-  </ul>
-</section>
-
-{% if not user.is_authenticated %}
-<section class="cta-panel ai-glow glass" aria-labelledby="cta-title" data-reveal>
-  <h2 id="cta-title" class="cta-title">Start with what matters to you.</h2>
-  <p class="cta-text">Make an account in under a minute. No credit card, no email verification.</p>
-  <a class="key key-primary key-lg" href="{% url 'signup' %}">Create your account</a>
 </section>
 {% endif %}
+
+<section class="band" aria-labelledby="map-title">
+  <div class="wrap">
+    <div class="band-head">
+      <h2 id="map-title">Or start with a place.</h2>
+      <p>Pick a state to see its colleges. Colour is the region, and it means the same thing on every school you'll see.</p>
+    </div>
+    <div class="usmap" role="list" aria-label="Colleges by state">
+      {% for tile in tiles %}
+        {% if tile.count %}
+        <a class="state region-{{ tile.region }}" role="listitem" style="grid-column: {{ tile.col }}; grid-row: {{ tile.row }}" href="{% url 'colleges' %}?state={{ tile.abbr }}" title="{{ tile.name }}: {{ tile.count }} college{{ tile.count|pluralize }}"><b>{{ tile.abbr }}</b><small>{{ tile.count }}</small><span class="visually-hidden"> {{ tile.name }}, {{ tile.count }} college{{ tile.count|pluralize }}</span></a>
+        {% else %}
+        <span class="state region-0" role="listitem" style="grid-column: {{ tile.col }}; grid-row: {{ tile.row }}" title="{{ tile.name }}: no colleges loaded"><b>{{ tile.abbr }}</b></span>
+        {% endif %}
+      {% endfor %}
+    </div>
+    <ul class="legend" aria-label="Region colours">
+      {% for code, name in regions %}<li class="region-{{ code }}"><i></i>{{ name }}</li>{% endfor %}
+    </ul>
+  </div>
+</section>
+
+<section class="band" aria-labelledby="do-title">
+  <div class="wrap">
+    <div class="band-head">
+      <h2 id="do-title">Then keep the ones you like.</h2>
+    </div>
+    <div class="do-grid">
+      <div class="do">
+        <p class="do-n">1</p>
+        <h3>Search</h3>
+        <p>By state, cost, size, public or private. Every search has its own link, so you can send it to a parent.</p>
+      </div>
+      <div class="do">
+        <p class="do-n">2</p>
+        <h3>Save</h3>
+        <p>Bookmark a school and it stays on your shortlist. That part needs a free account.</p>
+      </div>
+      <div class="do">
+        <p class="do-n">3</p>
+        <h3>Find more like it</h3>
+        <p>From any school, get ten others with a similar shape, and the reason each one made the list.</p>
+      </div>
+    </div>
+  </div>
+</section>
+
+<section class="band" aria-labelledby="ai-title">
+  <div class="wrap ai-demo">
+    <div class="band-head" style="margin-bottom: 0">
+      <h2 id="ai-title">Or just say it.</h2>
+      <p>With an account, describe the college you have in mind in English or Chinese. The AI turns your words into filters you can see and remove. It never makes up a school or a number.</p>
+    </div>
+    <div class="card ai-demo-card">
+      <p class="ai-demo-quote">“A small public college in Massachusetts.”</p>
+      <p class="ai-demo-arrow">turns into</p>
+      <ul class="chips" aria-label="Filters set from the sentence">
+        <li class="chip">Massachusetts</li>
+        <li class="chip">Public</li>
+        <li class="chip">Under 5,000 students</li>
+      </ul>
+    </div>
+  </div>
+</section>
+
+<section class="band" aria-labelledby="faq-title">
+  <div class="wrap">
+    <div class="band-head"><h2 id="faq-title">Fair questions.</h2></div>
+    <div class="faq">
+      <details>
+        <summary>Where do the numbers come from?</summary>
+        <p>The U.S. Department of Education's College Scorecard. Each school page links to its official Scorecard page so you can check any figure yourself.</p>
+      </details>
+      <details>
+        <summary>What does “harder than 90% of colleges” mean?</summary>
+        <p>We line up every college by that figure and say where this one falls. If a school admits a smaller share of applicants than 9 in 10 other colleges, it's harder to get into than 90% of them.</p>
+      </details>
+      <details>
+        <summary>What if a school doesn't report a figure?</summary>
+        <p>It says “Not reported”. We never show a zero or a guess in its place.</p>
+      </details>
+      <details>
+        <summary>What does the AI do, and not do?</summary>
+        <p>It reads one sentence and sets search filters. It does not rank schools, predict your chances or write essays.</p>
+      </details>
+      <details>
+        <summary>Does it cost anything?</summary>
+        <p>No. Searching needs no account. Saving a shortlist needs a free one.</p>
+      </details>
+    </div>
+  </div>
+</section>
+
+<section class="closing" aria-labelledby="cta-title">
+  <div class="wrap">
+    {% if user.is_authenticated %}
+      <h2 id="cta-title">Welcome back.</h2>
+      <p>Signed in as {{ user.email|default:user.get_username }}.</p>
+      <a class="key key-signal key-lg" href="{% url 'dashboard' %}">Open your dashboard</a>
+    {% else %}
+      <h2 id="cta-title">Keep the schools you like.</h2>
+      <p>A free account saves your shortlist and lets you search in one sentence.</p>
+      <a class="key key-signal key-lg" href="{% url 'signup' %}">Create a free account</a>
+      <p class="after">Already have one? <a href="{% url 'login' %}">Log in</a></p>
+    {% endif %}
+  </div>
+</section>
 {% endblock %}

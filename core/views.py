@@ -2,18 +2,35 @@ import logging
 
 from django.core.paginator import Paginator
 from django.db import connection
-from django.db.models import Q
+from django.db.models import Count, Q
 from django.http import JsonResponse
 from django.shortcuts import render
 
-from .models import Program
+from . import compass
+from .models import Institution, Program
 
 logger = logging.getLogger(__name__)
 
 
+# Schools shown on the landing page when the federal data is loaded: Yale,
+# Michigan, UC Berkeley and Arizona State. Without them (demo seed) the first
+# four schools by name stand in.
+HOME_PICKS = (130794, 170976, 110635, 104151)
+
+
 def home(request):
     # Landing page. The template extends templates/base.html; its layout is B's.
-    return render(request, "core/home.html")
+    real = Institution.objects.exclude(data_release=Institution.SAMPLE)
+    demo = not real.exists()
+    schools = Institution.objects.all() if demo else real
+    picks = list(schools.filter(unitid__in=HOME_PICKS).order_by("name")) or list(schools.order_by("name")[:4])
+    counts = dict(schools.exclude(state="").values_list("state").annotate(n=Count("pk")))
+    tiles = compass.state_tiles(counts)
+    return render(request, "core/home.html", {
+        "states": sorted((tile for tile in tiles if tile["count"]), key=lambda tile: tile["name"]),
+        "school_count": schools.count(), "picks": picks, "demo": demo,
+        "tiles": tiles, "regions": compass.REGION_NAMES.items(),
+    })
 
 
 def healthz(request):
