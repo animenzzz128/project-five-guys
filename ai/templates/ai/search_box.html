@@ -18,12 +18,27 @@
   {% if interp %}
   <div class="ai-result" aria-live="polite">
     <p class="ai-asked">You asked: <q>{{ interp.text }}</q>. The filters it set are shown as chips above the results; remove any chip to undo that part.</p>
-    {% if interp.notes %}
-    <p class="ai-cant">Can't filter by:</p>
+    {% with relaxed=interp.relaxed_notes others=interp.other_notes clarify=interp.raw_json.clarify %}
+    {% if relaxed %}
+    <p class="ai-relaxed">No college matched everything you asked for, so we loosened:</p>
     <ul class="ai-cant-list">
-      {% for note in interp.notes %}<li><b>{{ note.phrase }}</b> — {{ note.reason }}</li>{% endfor %}
+      {% for note in relaxed %}<li><b>{{ note.phrase }}</b> — {{ note.reason }}</li>{% endfor %}
     </ul>
     {% endif %}
+    {% if others %}
+    <p class="ai-cant">Can't filter by:</p>
+    <ul class="ai-cant-list">
+      {% for note in others %}<li><b>{{ note.phrase }}</b> — {{ note.reason }}</li>{% endfor %}
+    </ul>
+    {% endif %}
+    {% if clarify and not interp.params %}
+    <form method="post" action="{% url 'ai_search' %}" class="ai-clarify">
+      {% csrf_token %}
+      <p class="ai-cant">{{ clarify.question }}</p>
+      <p class="ai-search-examples">{% for suggestion in clarify.suggestions %}<button type="submit" name="example" value="{{ suggestion }}">{{ suggestion }}</button>{% endfor %}</p>
+    </form>
+    {% endif %}
+    {% endwith %}
   </div>
   {% endif %}
   <p class="ai-search-note">AI only turns your words into the filters below; every result and figure comes from College Scorecard data.</p>

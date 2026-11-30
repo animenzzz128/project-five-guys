@@ -6,9 +6,11 @@ from django.shortcuts import redirect
 from django.urls import reverse
 from django.views.decorators.http import require_POST
 
+from core.colleges import count_matches
+
 from .client import AIBadOutput, AILimitReached, AIUnavailable
 from .models import SearchInterpretation
-from .search import MAX_NAME, MAX_TEXT, available_states, normalize, parse_sentence
+from .search import MAX_NAME, MAX_TEXT, _shown_schools, available_states, normalize, parse_sentence, relax
 
 SESSION_TEXT = "ai_search_text"  # keeps the box filled after any outcome
 UNAVAILABLE = "AI search is unavailable right now, showing a plain name search."
@@ -47,6 +49,10 @@ def ask(request):
         return _colleges()
 
     params, notes = normalize(raw, available_states())
+    if params:
+        schools = _shown_schools()
+        params, relaxed = relax(params, lambda candidate: count_matches(candidate, schools))
+        notes = relaxed + notes
     interpretation = SearchInterpretation.objects.create(
         user=request.user, text=text, raw_json=raw, params=params, notes=notes,
     )

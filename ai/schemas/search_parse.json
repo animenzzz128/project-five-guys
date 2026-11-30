@@ -188,6 +188,31 @@
           }
         }
       }
+    },
+    "clarify": {
+      "type": [
+        "object",
+        "null"
+      ],
+      "additionalProperties": false,
+      "required": [
+        "question",
+        "suggestions"
+      ],
+      "properties": {
+        "question": {
+          "type": "string",
+          "maxLength": 200
+        },
+        "suggestions": {
+          "type": "array",
+          "maxItems": 3,
+          "items": {
+            "type": "string",
+            "maxLength": 200
+          }
+        }
+      }
     }
   }
 }

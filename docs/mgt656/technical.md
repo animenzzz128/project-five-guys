@@ -239,8 +239,21 @@ filter by**. The LLM never names a school or a number the student sees.
    name. Each row shows its two strongest reasons built from our figures
    ("Cost $26,000 · lower than 100% of matches"). Re-ranking is left for later;
    it would take `rank()`'s output as input.
-6. **When nothing matches**, the page offers the hard requirements whose
-   removal alone would bring results back, with counts.
+6. **When nothing matches.** After a sentence, `ai/search.py: relax()` counts
+   the matches first (`core/colleges.py: count_matches()`); at 0 it loosens
+   the hard requirements one group at a time (size → admission rate → price →
+   outcomes → states widened to their region) until something matches. A
+   loosened limit becomes the matching preference at full weight, so "under
+   $40k" turns into "lower cost first" and the closest schools still lead.
+   Name, school type, majors and "like X" never relax. The search box lists
+   what was loosened and why. On a plain filter search the page still offers
+   the requirements whose removal alone would bring results back, with counts.
+   Every result also lists how it meets each hard requirement ("✓ In CA",
+   "✓ Cost $32,000 ≤ $40,000", `core/colleges.py: must_reasons()`), before the
+   preference reasons.
+   When the sentence is too vague to set anything, the LLM may return
+   `clarify` (a question and up to three rewrites); they show as buttons that
+   run that sentence.
 7. **Display.** Chips labelled **AI understood:** — solid for requirements,
    dashed "Prefers: …" for preferences; each removes only itself. The search
    box shows the sentence and **Can't filter by**. `{% ai_interpretation %}`

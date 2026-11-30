@@ -22,3 +22,13 @@ class SearchInterpretation(models.Model):
 
     def __str__(self):
         return f"{self.user}: {self.text[:60]}"
+
+    @property
+    def relaxed_notes(self):
+        """Requirements loosened because nothing matched them all."""
+        return [note for note in self.notes if note.get("relaxed")]
+
+    @property
+    def other_notes(self):
+        """Wishes that could not become filters."""
+        return [note for note in self.notes if not note.get("relaxed")]

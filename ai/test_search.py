@@ -1,7 +1,7 @@
 import jsonschema
 from django.test import SimpleTestCase
 
-from ai.search import MAX_SIZE, MAX_TUITION, SCHEMA, normalize
+from ai.search import MAX_SIZE, MAX_TUITION, SCHEMA, normalize, relax
 
 ALL = {"CT", "MA", "NY", "CA", "MI"}
 NO_SCHOOL = {"find_school": lambda name: [], "find_majors": lambda keyword: []}
@@ -137,3 +137,60 @@ class SchemaTests(SimpleTestCase):
 
         enum = SCHEMA["properties"]["prefer"]["items"]["properties"]["factor"]["enum"]
         self.assertEqual(set(enum), set(FACTORS))
+
+
+class RelaxTests(SimpleTestCase):
+    """Zero-result relaxation: loosen in a fixed order until something matches."""
+
+    def counter(self, matches_when):
+        seen = []
+
+        def count(params):
+            seen.append(params)
+            return 1 if matches_when(params) else 0
+        return count, seen
+
+    def test_params_with_results_are_untouched(self):
+        params = {"state": ["CA"], "max_cost": "40000"}
+        self.assertEqual(relax(params, lambda p: 3), (params, []))
+
+    def test_size_relaxes_first_and_becomes_a_preference(self):
+        count, _ = self.counter(lambda p: "size_max" not in p)
+        params, notes = relax({"state": ["CA"], "size_max": "5000", "max_cost": "40000"}, count)
+        self.assertEqual(params, {"state": ["CA"], "max_cost": "40000", "prefer": ["small:3"]})
+        self.assertEqual(len(notes), 1)
+        self.assertTrue(notes[0]["relaxed"])
+        self.assertEqual(notes[0]["phrase"], "at most 5,000 students")
+
+    def test_a_range_is_dropped_without_a_preference(self):
+        count, _ = self.counter(lambda p: "size_min" not in p)
+        params, notes = relax({"size_min": "5000", "size_max": "15000"}, count)
+        self.assertEqual(params, {})
+        self.assertEqual(len(notes), 2)
+
+    def test_cost_becomes_low_cost_and_keeps_existing_preferences(self):
+        count, seen = self.counter(lambda p: "max_cost" not in p)
+        params, notes = relax({"max_cost": "40000", "prefer": ["high_earnings:2"]}, count)
+        self.assertEqual(params["prefer"], ["high_earnings:2", "low_cost:3"])
+        self.assertIn("total cost under $40,000", notes[0]["phrase"])
+        self.assertIn("lower cost", notes[0]["reason"])
+
+    def test_states_widen_to_their_region_last(self):
+        count, _ = self.counter(lambda p: "MA" in p.get("state", []))
+        params, notes = relax({"state": ["VT"], "max_admit": "0.1"}, count)
+        self.assertEqual(params["prefer"], ["selective:3"])
+        self.assertEqual(params["state"], ["CT", "MA", "ME", "NH", "RI", "VT"])
+        self.assertIn("New England", notes[-1]["reason"])
+
+    def test_name_type_and_majors_never_relax(self):
+        params = {"q": "Nowhere", "ownership": "1", "major": ["nursing"]}
+        self.assertEqual(relax(params, lambda p: 0), (params, []))
+
+
+class ClarifySchemaTests(SimpleTestCase):
+    def test_clarify_is_optional_and_bounded(self):
+        jsonschema.validate({"intent": "search", "clarify": None}, SCHEMA)
+        jsonschema.validate({"intent": "search", "clarify": {"question": "What matters most?",
+                                                              "suggestions": ["a", "b"]}}, SCHEMA)
+        with self.assertRaises(jsonschema.ValidationError):
+            jsonschema.validate({"clarify": {"question": "?", "suggestions": ["a", "b", "c", "d"]}}, SCHEMA)

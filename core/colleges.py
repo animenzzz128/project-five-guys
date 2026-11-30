@@ -166,6 +166,55 @@ def _relaxations(form, schools):
     return sorted(suggestions, key=lambda suggestion: -suggestion["count"])[:MAX_RELAX]
 
 
+def filter_form(params, schools):
+    """A bound CollegeFilters for {name: str | list[str]} params, with `schools`' states as choices."""
+    data = QueryDict(mutable=True)
+    for key, value in params.items():
+        data.setlist(key, value if isinstance(value, list) else [value])
+    form = CollegeFilters(data)
+    form.fields["state"].choices = [(state, state) for state in
+                                    schools.exclude(state="").values_list("state", flat=True).distinct()]
+    return form
+
+
+def count_matches(params, schools):
+    """How many of `schools` pass the hard requirements in `params` (None if the params are invalid)."""
+    form = filter_form(params, schools)
+    if not form.is_valid():
+        return None
+    return _candidates(schools, form.cleaned_data)[0].count()
+
+
+MAX_MUST_REASONS = 4
+
+
+def must_reasons(school, values):
+    """Short "✓" lines saying how `school` meets each hard requirement in `values` (cleaned filters).
+
+    Only called for schools that passed the filters, so every compared figure is reported.
+    """
+    reasons = []
+    if values["state"]:
+        reasons.append(f"In {school.state}")
+    if values["ownership"]:
+        reasons.append(school.get_ownership_display())
+    if values["max_cost"] is not None:
+        reasons.append(f"Cost ${school.cost_attendance:,} ≤ ${values['max_cost']:,}")
+    if values["tuition_max"] is not None:
+        reasons.append(f"In-state tuition ${school.tuition_in_state:,} ≤ ${values['tuition_max']:,}")
+    if values["size_min"] is not None or values["size_max"] is not None:
+        reasons.append(f"{school.enrollment_undergrad:,} undergraduates")
+    if values["min_admit"] is not None or values["max_admit"] is not None:
+        reasons.append(f"Admission rate {float(school.admission_rate):.0%}")
+    if values["min_earnings"] is not None:
+        reasons.append(f"Earnings ${school.median_earnings_10yr:,} ≥ ${values['min_earnings']:,}")
+    if values["min_completion"] is not None:
+        reasons.append(f"Graduation rate {float(school.completion_rate_150):.0%}")
+    if values["major"]:
+        reasons.append("Offers " + " / ".join(values["major"]))
+    return reasons[:MAX_MUST_REASONS]
+
+
 def colleges(request):
     schools = Institution.objects.all()
     # Staging can start with only the demo seed. Once imported, show real schools.
@@ -199,7 +248,7 @@ def colleges(request):
         found = {school.pk: school for school in
                  with_saved_item(Institution.objects.filter(pk__in=list(reasons)), request.user)}
         for school in found.values():
-            school.match_reasons = reasons[school.pk]
+            school.match_reasons = must_reasons(school, values) + reasons[school.pk]
         page.object_list = [found[result.pk] for result in page.object_list]
     else:
         order = ["name", "unitid"]
@@ -211,6 +260,9 @@ def colleges(request):
         if sort in SORT_ORDER:
             order = [SORT_ORDER[sort], *order]
         page = Paginator(with_saved_item(candidates, request.user).order_by(*order), PAGE_SIZE).get_page(page_number)
+        page.object_list = list(page.object_list)
+        for school in page.object_list:
+            school.match_reasons = must_reasons(school, values)
     if not page.paginator.count:
         relax = _relaxations(form, schools)
     return render(request, "core/colleges.html", {"form": form, "page": page, "demo": demo, "relax": relax})

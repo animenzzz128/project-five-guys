@@ -23,7 +23,7 @@ from core.models import Institution
 from core.ranking import FACTORS, MAX_WEIGHT, match_majors, prefer_param
 
 from .client import complete_json
-from .regions import REGIONS
+from .regions import LABELS, REGIONS
 
 SCHEMA = json.loads((Path(__file__).parent / "schemas" / "search_parse.json").read_text())
 MAX_TEXT = 300
@@ -70,6 +70,10 @@ Do not also turn a preference into a must number.
 
 majors: fields of study the student wants, in plain English as they would appear in a U.S. catalog
 ("computer science", "nursing", "mechanical engineering"); translate Chinese ("计算机" -> "computer science").
+
+clarify: only when the sentence asks for colleges but is too vague to set any requirement, preference or major
+("a good school", "帮我找学校"): a short question asking what matters most, and 2-3 complete example sentences the
+student could send instead, in the student's language, built from their own words. Otherwise null.
 
 unsupported: every wish none of the above can express (campus vibe, weather, sports, dorms, safety, religion,
 specific clubs, ...), as {"phrase": the student's own words, "reason": a short reason}. Never squeeze these into
@@ -188,4 +192,66 @@ def normalize(raw, states_with_colleges, find_school=find_school, find_majors=ma
 
     for wish in raw.get("unsupported") or []:
         notes.append({"phrase": wish["phrase"], "reason": wish["reason"]})
+    return params, notes
+
+
+# Zero-result relaxation (Sprint 3). When the hard requirements leave no college, they are loosened in this
+# order, one group at a time, until something matches: size, then admission rate, then price, then outcomes,
+# then the states (widened to their whole region). A loosened limit becomes the matching soft preference at
+# full weight, so the closest colleges still rank first. Name, school type, majors and "like X" never relax.
+RELAX_GROUPS = (("size_min", "size_max"), ("min_admit", "max_admit"), ("tuition_max", "max_cost"),
+                ("min_earnings", "min_completion"))
+RANGES = {("size_min", "size_max"), ("min_admit", "max_admit")}
+RELAX_INTO = {"size_min": "large", "size_max": "small", "min_admit": "accessible", "max_admit": "selective",
+              "tuition_max": "low_tuition", "max_cost": "low_cost", "min_earnings": "high_earnings",
+              "min_completion": "high_completion"}
+RELAX_LABEL = {"size_min": "at least {:,.0f} students", "size_max": "at most {:,.0f} students",
+               "min_admit": "admission rate at least {:.0%}", "max_admit": "admission rate at most {:.0%}",
+               "tuition_max": "in-state tuition under ${:,.0f}", "max_cost": "total cost under ${:,.0f}",
+               "min_earnings": "earnings at least ${:,.0f}", "min_completion": "graduation rate at least {:.0%}"}
+
+
+def _relaxed(phrase, reason):
+    return {"phrase": phrase, "reason": reason, "relaxed": True}
+
+
+def relax(params, count):
+    """Loosen hard requirements until `count(params)` is above 0.
+
+    `count` maps params to a number of matching colleges. Returns (params, notes): the params actually used,
+    and one note per loosened requirement (each marked "relaxed": True). Unchanged when something matches.
+    """
+    if count(params) != 0:
+        return params, []
+    params = {key: (list(value) if isinstance(value, list) else value) for key, value in params.items()}
+    notes = []
+    weights = dict(wish.partition(":")[::2] for wish in params.get("prefer", []))
+    for group in RELAX_GROUPS:
+        present = [key for key in group if key in params]
+        if not present:
+            continue
+        is_range = group in RANGES  # both ends of one range: no single preference says what was meant
+        for key in present:
+            label = RELAX_LABEL[key].format(float(params.pop(key)))
+            if is_range and len(present) == 2:
+                notes.append(_relaxed(label, "No college matched every requirement, so this range was dropped"))
+                continue
+            factor = RELAX_INTO[key]
+            weights[factor] = str(MAX_WEIGHT)
+            notes.append(_relaxed(label, f"No college matched every requirement, so this now ranks results "
+                                         f"({FACTORS[factor].label} first) instead of excluding them"))
+        if weights:
+            params["prefer"] = [prefer_param(factor, weight) for factor, weight in weights.items()]
+        if count(params):
+            return params, notes
+    states = params.get("state") or []
+    if states:
+        regions = [name for name, codes in REGIONS.items() if set(codes) & set(states)]
+        wider = sorted({code for name in regions for code in REGIONS[name]} | set(states))
+        if wider != sorted(states):
+            params["state"] = wider
+            where = ", ".join(LABELS[name] for name in regions)
+            notes.append(_relaxed(", ".join(states), f"No college matched there, so the search now covers {where}"))
+            if count(params):
+                return params, notes
     return params, notes
