@@ -8,26 +8,23 @@ from core import compass
 
 register = template.Library()
 
-# The five spokes are the same for every school, so build them once.
-_SPOKES = "".join(
-    f'<line x1="0" y1="0" x2="{x}" y2="{y}"/>'
-    for x, y in (
-        (0, -46), (43.7, -14.2), (27, 37.2), (-27, 37.2), (-43.7, -14.2),
-    )
-)
+# The five tracks (full-length arms) are the same for every school, so build them once.
+_TRACKS = "".join(f'<line x1="0" y1="0" x2="{x}" y2="{y}"/>' for x, y in [(0.0, -46.0), (43.7, -14.2), (27.0, 37.2), (-27.0, 37.2), (-43.7, -14.2)])
 
 
 @register.simple_tag
 def school_shape(school, css_class="shape"):
-    """Inline SVG of the school's five-point shape. Decorative: figures are in the text."""
+    """Inline SVG of the school's five arms. Decorative: the same figures are in the text beside it."""
     points, _missing = compass.shape_points(school)
+    bars = "".join(f'<line class="shape-bar" x1="0" y1="0" x2="{x}" y2="{y}"/>' for x, y in points)
     return format_html(
         '<svg class="{}" viewBox="-50 -50 100 100" aria-hidden="true" focusable="false">'
-        '<circle class="shape-ring" r="46"/><g class="shape-spokes">{}</g>'
-        '<polygon class="shape-fill" points="{}"/></svg>',
+        '<g class="shape-tracks">{}</g><circle class="shape-typical" r="{}"/>'
+        '<g class="shape-bars">{}</g><circle class="shape-hub" r="4.5"/></svg>',
         css_class,
-        mark_safe(_SPOKES),  # noqa: S308 - constant built above, no user data
-        " ".join(f"{x},{y}" for x, y in points),
+        mark_safe(_TRACKS),  # noqa: S308 - constant built above, no user data
+        compass.R_TYPICAL,
+        mark_safe(bars),  # noqa: S308 - numbers computed in compass.shape_points
     )
 
 

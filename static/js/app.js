@@ -60,7 +60,7 @@
   var panels = Array.prototype.slice.call(reader.querySelectorAll('[role="tabpanel"]'));
   var stage = reader.querySelector("[data-reader-shape]");
   var place = reader.querySelector("[data-reader-place]");
-  var polygon = stage && stage.querySelector(".shape-fill");
+  var bars = stage ? Array.prototype.slice.call(stage.querySelectorAll(".shape-bar")) : [];
   var still = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
   var frame = null;
 
@@ -68,21 +68,33 @@
     return points.trim().split(/\s+/).map(function (pair) { return pair.split(",").map(Number); });
   }
 
-  function draw(points) {
-    polygon.setAttribute("points", points.map(function (p) { return p[0].toFixed(1) + "," + p[1].toFixed(1); }).join(" "));
+  function current() {
+    return bars.map(function (bar) { return [Number(bar.getAttribute("x2")), Number(bar.getAttribute("y2"))]; });
   }
 
+  function draw(points) {
+    bars.forEach(function (bar, i) {
+      bar.setAttribute("x2", points[i][0].toFixed(1));
+      bar.setAttribute("y2", points[i][1].toFixed(1));
+    });
+  }
+
+  // Each arm grows or shrinks to the next school's length, one after another.
   function morph(to) {
-    var from = parse(polygon.getAttribute("points"));
+    var from = current();
     if (still || from.length !== to.length) { draw(to); return; }
     var start = null;
     cancelAnimationFrame(frame);
     frame = requestAnimationFrame(function step(now) {
       if (start === null) start = now;
-      var t = Math.min(1, (now - start) / 420);
-      var e = 1 - Math.pow(1 - t, 3);
-      draw(from.map(function (p, i) { return [p[0] + (to[i][0] - p[0]) * e, p[1] + (to[i][1] - p[1]) * e]; }));
-      if (t < 1) frame = requestAnimationFrame(step);
+      var done = true;
+      draw(from.map(function (p, i) {
+        var t = Math.max(0, Math.min(1, (now - start - i * 60) / 420));
+        if (t < 1) done = false;
+        var e = 1 - Math.pow(1 - t, 3);
+        return [p[0] + (to[i][0] - p[0]) * e, p[1] + (to[i][1] - p[1]) * e];
+      }));
+      if (!done) frame = requestAnimationFrame(step);
     });
   }
 

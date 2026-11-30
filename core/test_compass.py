@@ -50,7 +50,8 @@ class StandingTests(TestCase):
         points, missing = compass.shape_points(self.schools[0])
         self.assertEqual(len(points), 5)
         self.assertEqual(missing, ["earnings", "graduation"])
-        self.assertEqual(points[0], (0.0, -46.0))  # most selective: the top corner is fully out
+        self.assertEqual(points[0], (0.0, -46.0))  # most selective: the top arm is fully out
+        self.assertEqual(points[1], (0.0, 0.0))  # no earnings figure: no arm at all
 
     def test_benchmarks_follow_the_data(self):
         self.assertEqual(compass.standing(self.schools[2], "selective"), 0.5)
@@ -150,7 +151,7 @@ class PageTests(TestCase):
             self.assertContains(response, question)
         self.assertContains(response, "Very few get in")
         self.assertContains(response, "Add your scores to see where you stand")
-        self.assertContains(response, 'class="shape-fill"')
+        self.assertContains(response, 'class="shape-bar"', count=5)
 
     def test_college_page_answers_for_the_signed_in_student(self):
         user = get_user_model().objects.create_user("a@example.com", "a@example.com", "pw-not-used-elsewhere")
@@ -165,4 +166,4 @@ class PageTests(TestCase):
         response = self.client.get(reverse("colleges"))
         self.assertContains(response, '<span class="tile-school region-1" aria-hidden="true">CT</span>', html=True)
         self.assertContains(response, '<span class="tile-school region-6" aria-hidden="true">TX</span>', html=True)
-        self.assertNotContains(response, 'class="shape-fill"')
+        self.assertNotContains(response, 'class="shape-bar"')

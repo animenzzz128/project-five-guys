@@ -1,8 +1,9 @@
 """The visual identity of a school: its shape and its colour.
 
-Every school gets a five-point shape drawn from its own Scorecard figures, so
-two schools that look alike on screen are alike in the data, and no school is
-ever a grey placeholder. The colour is the school's region, so colour always
+Every school gets a five-armed shape drawn from its own Scorecard figures: one
+arm per question, longer when the school stands higher among all schools. A
+dashed ring marks where a typical school reaches, so "above or below most" can
+be read at a glance. Two schools that look alike are alike in the data. The colour is the school's region, so colour always
 means "where".
 
     shape  = selectivity, earnings, graduation, size, cost  (clockwise from top),
@@ -24,7 +25,8 @@ AXES = (
     ("cost", "Cost"),
 )
 
-R_MIN, R_MAX = 13.0, 46.0  # in a -50..50 viewBox
+R_MIN, R_MAX = 10.0, 46.0  # in a -50..50 viewBox
+R_TYPICAL = (R_MIN + R_MAX) / 2  # where a school right in the middle of all schools would reach
 
 # College Scorecard REGION codes, by state, for schools that have no code.
 STATE_REGION = {
@@ -319,16 +321,21 @@ def answers(school, who=NOBODY):
 
 
 def shape_points(school):
-    """The five corners of a school's shape, as [(x, y)], plus which are missing."""
+    """Where each of the five bars ends, as [(x, y)], plus which figures are missing.
+
+    A missing figure has no bar at all: its point is the centre.
+    """
     values = axis_values(school)
     points, missing = [], []
     for i, (key, _label) in enumerate(AXES):
         value = values[key]
-        radius = R_MIN if value is None else R_MIN + (R_MAX - R_MIN) * value
+        if value is None:
+            points.append((0.0, 0.0))
+            missing.append(key)
+            continue
+        radius = R_MIN + (R_MAX - R_MIN) * value
         angle = math.radians(-90 + i * 72)
         points.append((round(radius * math.cos(angle), 1), round(radius * math.sin(angle), 1)))
-        if value is None:
-            missing.append(key)
     return points, missing
 
 
