@@ -71,9 +71,9 @@ class CollegeFilters(forms.Form):
                                         widget=forms.HiddenInput)
     major = TextListField(required=False)
     prefer = TextListField(required=False)
-    similar_to = forms.IntegerField(required=False, min_value=0, max_value=2147483647, widget=forms.HiddenInput)
     # Web-search fallback (#70): the viewer's own SearchInterpretation whose web results limit the list.
     web = forms.IntegerField(required=False, min_value=1, max_value=2**63 - 1, widget=forms.HiddenInput)
+    similar_to = forms.IntegerField(required=False, min_value=0, max_value=2147483647, widget=forms.HiddenInput)
     sort = forms.ChoiceField(label="Sort by", required=False, choices=SORT_CHOICES)
 
     web_interp = None  # set by the view: the viewer's SearchInterpretation named by `web`
@@ -166,15 +166,16 @@ def _web_rows(schools, interp):
     return rows
 
 
-def _candidates(schools, values, web=None):
+def _candidates(schools, values):
     """Apply the hard requirements. Returns (queryset, similarity-ordered pks or None).
 
-    `web` ({pk: ...} from `_web_rows`) limits the list to the colleges the web search found (#70).
+    `values["web_rows"]` ({pk: ...} from `_web_rows`, set by the view) limits the list to the colleges
+    the web search found (#70).
     """
+    if values.get("web_rows") is not None:
+        schools = schools.filter(pk__in=list(values["web_rows"]))
     schools = schools.filter(**{lookup: values[key] for key, lookup in LOOKUPS.items()
                                 if values[key] not in (None, "", [])})
-    if web is not None:
-        schools = schools.filter(pk__in=list(web))
     if values["major"]:  # any of the named fields, as a federal bachelor's program
         codes = {code for keyword in values["major"] for code, _ in match_majors(keyword)}
         offering = Program.objects.filter(credential_level=3, cip_code__in=codes).values("institution")
@@ -186,7 +187,7 @@ def _candidates(schools, values, web=None):
     return schools, similar
 
 
-def _relaxations(form, schools, web_rows=None):
+def _relaxations(form, schools):
     """When nothing matches: the hard requirements whose removal alone would bring results back."""
     suggestions = []
     for chip in form.active_filters():
@@ -195,8 +196,9 @@ def _relaxations(form, schools, web_rows=None):
         relaxed = CollegeFilters(QueryDict(chip["query"]))
         relaxed.fields["state"].choices = form.fields["state"].choices
         if relaxed.is_valid():
-            web = web_rows if relaxed.cleaned_data["web"] is not None else None
-            count = _candidates(schools, relaxed.cleaned_data, web)[0].count()
+            if relaxed.cleaned_data["web"] is not None:  # keep the web limit unless this chip removes it
+                relaxed.cleaned_data["web_rows"] = form.cleaned_data.get("web_rows")
+            count = _candidates(schools, relaxed.cleaned_data)[0].count()
             if count:
                 suggestions.append({"label": chip["label"], "query": chip["query"], "count": count})
     return sorted(suggestions, key=lambda suggestion: -suggestion["count"])[:MAX_RELAX]
@@ -218,10 +220,10 @@ def colleges(request):
         page = Paginator(schools.none(), PAGE_SIZE).get_page(page_number)
         return render(request, "core/colleges.html", {"form": form, "page": page, "demo": demo, "relax": relax})
 
+    form.web_interp = _web_interpretation(request, form.cleaned_data)
+    web = form.cleaned_data["web_rows"] = _web_rows(schools, form.web_interp) if form.web_interp else None
     values = form.cleaned_data
-    form.web_interp = _web_interpretation(request, values)
-    web = _web_rows(schools, form.web_interp) if form.web_interp is not None else None
-    candidates, similar = _candidates(schools, values, web)
+    candidates, similar = _candidates(schools, values)
     prefer = parse_prefer(values["prefer"])
     sort = values["sort"] or ("match" if prefer else "")
     if sort == "match" and (prefer or similar):
@@ -257,12 +259,8 @@ def colleges(request):
         if sort in SORT_ORDER:
             order = [SORT_ORDER[sort], *order]
         page = Paginator(with_saved_item(candidates, request.user).order_by(*order), PAGE_SIZE).get_page(page_number)
-    if web:
-        page.object_list = list(page.object_list)
-        for school in page.object_list:
-            school.web = web.get(school.pk)
     if not page.paginator.count:
-        relax = _relaxations(form, schools, web)
+        relax = _relaxations(form, schools)
     return render(request, "core/colleges.html", {"form": form, "page": page, "demo": demo, "relax": relax})
 
 
