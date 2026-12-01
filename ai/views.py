@@ -53,7 +53,12 @@ def ask(request):
         user=request.user, text=text, raw_json=raw, params=params, notes=notes,
         web_status=web_status, web_results=web_results,
     )
-    return _colleges({**params, "interp": interpretation.pk})
+    query = {**params, "interp": interpretation.pk}
+    # Found colleges limit the list. With nothing else to filter by, an empty web result limits it too,
+    # so "colleges with great food" never falls back to every college (#70).
+    if web_status == "found" or (web_status and not params):
+        query["web"] = interpretation.pk
+    return _colleges(query)
 
 
 def _web_fallback(raw, params, user):

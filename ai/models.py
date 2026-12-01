@@ -43,6 +43,13 @@ class SearchInterpretation(models.Model):
     web_results = models.JSONField(default=list, blank=True, help_text="[{unitid, reason, source_url}] from #69.")
     created_at = models.DateTimeField(auto_now_add=True)
 
+    @property
+    def web_phrases(self):
+        """The English phrases the web-search fallback looked up (#69)."""
+        from .web_search import phrases_from  # web_search imports this module
+
+        return phrases_from(self.raw_json or {})
+
     class Meta:
         ordering = ("-created_at",)
 
