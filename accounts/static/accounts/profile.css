@@ -94,3 +94,20 @@
   .profile-card .account-list { grid-template-columns: minmax(0, 1fr); }
   .rigor-list { grid-template-columns: repeat(2, minmax(0, 1fr)); }
 }
+
+/* ----- Resume import (#56) ----- */
+.profile-head-actions { display: flex; gap: 10px; flex-wrap: wrap; }
+.import-card { padding: clamp(22px, 4vw, 36px); max-width: 720px; display: grid; gap: 22px; }
+.import-form { margin: 0; }
+.import-form .field input[type="file"] { padding: 12px 14px; font-size: 15px; }
+.import-busy { color: var(--ink-2); font-size: 15px; }
+.import-facts { display: grid; gap: 10px; margin: 0; padding: 16px 0 0; list-style: none; border-top: 0.5px solid var(--separator); }
+.import-facts li { color: var(--ink-2); font-size: 15px; }
+.import-facts b { color: var(--ink); }
+.import-alt { margin-top: 18px; font-size: 15px; }
+
+.import-summary { display: grid; gap: 6px; padding: 16px 20px; border-left: 4px solid var(--tint-2); }
+.import-list { color: var(--ink-2); font-size: 14px; }
+.import-list span { font-weight: 600; color: var(--ink); }
+.field [data-imported] { box-shadow: 0 0 0 2px color-mix(in srgb, var(--tint-2) 70%, transparent);
+  background: color-mix(in srgb, var(--tint-2) 8%, var(--surface)); }
