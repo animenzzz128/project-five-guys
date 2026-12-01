@@ -2,6 +2,27 @@ from django.conf import settings
 from django.db import models
 
 
+class WebSearchCache(models.Model):
+    """A web-search model's reply for one (phrases, filters) question, reused for a while (#69).  Owner: C.
+
+    Stores the raw validated reply and its cited URLs, not the resolved colleges, so matching against our
+    data runs again on every use and follows data updates. Shared across users: it holds no personal data.
+    """
+
+    phrase_key = models.CharField(max_length=300)
+    filters_key = models.CharField(max_length=1000)
+    raw = models.JSONField()
+    citations = models.JSONField(default=list)
+    created_at = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        ordering = ("-created_at",)
+        indexes = (models.Index(fields=["phrase_key", "filters_key", "created_at"]),)
+
+    def __str__(self):
+        return f"{self.phrase_key} {self.filters_key}"
+
+
 class SearchInterpretation(models.Model):
     """How one sentence typed into the AI search was understood (#38).  Owner: C.
 
@@ -27,24 +48,3 @@ class SearchInterpretation(models.Model):
 
     def __str__(self):
         return f"{self.user}: {self.text[:60]}"
-
-
-class WebSearchCache(models.Model):
-    """A web-search model's reply for one (phrases, filters) question, reused for a while (#69).  Owner: C.
-
-    Stores the raw validated reply and its cited URLs, not the resolved colleges, so matching against our
-    data runs again on every use and follows data updates. Shared across users: it holds no personal data.
-    """
-
-    phrase_key = models.CharField(max_length=300)
-    filters_key = models.CharField(max_length=1000)
-    raw = models.JSONField()
-    citations = models.JSONField(default=list)
-    created_at = models.DateTimeField(auto_now_add=True)
-
-    class Meta:
-        ordering = ("-created_at",)
-        indexes = (models.Index(fields=["phrase_key", "filters_key", "created_at"]),)
-
-    def __str__(self):
-        return f"{self.phrase_key} {self.filters_key}"

@@ -6,10 +6,10 @@ from django.shortcuts import redirect
 from django.urls import reverse
 from django.views.decorators.http import require_POST
 
-from . import web_search
 from .client import AIBadOutput, AILimitReached, AIUnavailable
 from .models import SearchInterpretation
 from .search import MAX_NAME, MAX_TEXT, available_states, normalize, parse_sentence
+from . import web_search
 
 SESSION_TEXT = "ai_search_text"  # keeps the box filled after any outcome
 UNAVAILABLE = "AI search is unavailable right now, showing a plain name search."
