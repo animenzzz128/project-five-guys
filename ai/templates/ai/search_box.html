@@ -20,14 +20,14 @@
     <p class="ai-asked">You asked: <q>{{ interp.text }}</q>. The filters it set are shown as chips above the results; remove any chip to undo that part.</p>
     {% include "ai/web_status.html" %}
     {% if interp.notes %}
-    <p class="ai-cant">{% if interp.web_status %}No filter for (wishes like these are looked up on the web, as above):{% else %}Can't filter by:{% endif %}</p>
+    <p class="ai-cant">Can't filter by:</p>
     <ul class="ai-cant-list">
       {% for note in interp.notes %}<li><b>{{ note.phrase }}</b> — {{ note.reason }}</li>{% endfor %}
     </ul>
     {% endif %}
   </div>
   {% endif %}
-  <p class="ai-search-note">AI turns your words into the filters below. Wishes no filter covers are looked up on the web, and only colleges a source names are kept. Every figure comes from College Scorecard data.</p>
+  <p class="ai-search-note">AI only turns your words into the filters below; every result and figure comes from College Scorecard data.</p>
   {% else %}
   <p><a href="{% url 'login' %}?next={% url 'colleges' %}">Log in</a> to describe your ideal college in one sentence and let AI set the filters.</p>
   {% endif %}

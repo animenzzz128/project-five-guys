@@ -1,0 +1,9 @@
+/* Web-search fallback (#70): status line and the per-college source. */
+.ai-web { margin: 10px 0 0; overflow-wrap: anywhere; }
+.web-badge {
+  display: inline-block; padding: 1px 8px; border-radius: 999px; font-size: .75rem; font-weight: 600;
+  color: var(--tint-ink); background: var(--fill); border: 1px solid var(--tint-ink); white-space: nowrap;
+}
+.web-source { margin: 8px 0 0 56px; font-size: .82rem; color: var(--ink-2); overflow-wrap: anywhere; }
+.web-source a { color: var(--tint-ink); }
+@media (max-width: 520px) { .web-source { margin-left: 0; } }

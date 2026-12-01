@@ -5,6 +5,12 @@ from ai.models import SearchInterpretation
 register = template.Library()
 
 
+@register.filter
+def web_row(rows, pk):
+    """The web-search row for college `pk` from `{pk: row}`, or None (#70)."""
+    return rows.get(pk) if rows else None
+
+
 @register.simple_tag(takes_context=True)
 def ai_interpretation(context):
     """The viewer's own SearchInterpretation named by ?interp=, else None.
@@ -19,9 +25,3 @@ def ai_interpretation(context):
     if not pk.isascii() or not pk.isdecimal() or len(pk) > 18:
         return None
     return SearchInterpretation.objects.filter(pk=int(pk), user=request.user).first()
-
-
-@register.filter
-def web_row(rows, pk):
-    """The web-search row for college `pk` from `{pk: row}`, or None (#70)."""
-    return rows.get(pk) if rows else None
