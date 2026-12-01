@@ -1,4 +1,5 @@
 import logging
+import re
 from urllib.parse import urlencode
 
 from django.db import connection
@@ -56,7 +57,7 @@ def find(request):
     query = QueryDict(mutable=True)
     if request.GET.get("state") in compass.STATE_NAMES:
         query["state"] = request.GET["state"]
-    if request.GET.get("max_cost", "").isdigit():
+    if re.fullmatch(r"[0-9]{1,7}", request.GET.get("max_cost", "")):
         query["max_cost"] = request.GET["max_cost"]
     if request.GET.get("admit") in ADMIT_BANDS:
         name, value = ADMIT_BANDS[request.GET["admit"]]

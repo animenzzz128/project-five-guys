@@ -15,7 +15,8 @@ from .shortlists import with_saved_item
 # have heard of rather than whatever comes first in the alphabet.
 SORT_CHOICES = [("", "Most students"), ("match", "Best match"), ("cost", "Lowest cost"),
                 ("admit_high", "Easiest to get in"), ("admit_rate", "Hardest to get in"),
-                ("earnings", "Highest earnings"), ("completion", "Most graduate"), ("size", "Most students")]
+                ("earnings", "Highest earnings"), ("completion", "Most graduate"),
+                ("size", "Most undergraduates")]  # "" also puts your home state first; "size" keeps old links
 # What the sort bar above the results offers, in the order people reach for them.
 SORT_BAR = [("", "Most students"), ("cost", "Lowest cost"), ("admit_high", "Easiest to get in"),
             ("admit_rate", "Hardest to get in"), ("earnings", "Highest earnings"), ("completion", "Most graduate")]

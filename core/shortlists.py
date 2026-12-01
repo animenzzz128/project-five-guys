@@ -1,3 +1,5 @@
+import re
+
 from django.contrib.auth.decorators import login_required
 from django.contrib.auth.views import redirect_to_login
 from django.db import transaction
@@ -10,6 +12,14 @@ from django.views.decorators.http import require_POST
 
 from . import compass
 from .models import Institution, Shortlist, ShortlistItem
+
+
+_ID = re.compile(r"[0-9]{1,9}")  # ascii digits only, and small enough for an integer column
+
+
+def _ints(values):
+    """The values that are plain ids, as ints. "²" or a 20-digit number is skipped, not a crash."""
+    return [int(value) for value in values if _ID.fullmatch(value.strip())]
 
 
 def with_saved_item(schools, user):
@@ -130,7 +140,7 @@ def compare(request):
         if item.institution not in saved:
             saved.append(item.institution)
 
-    asked = [int(raw) for raw in request.GET.getlist("ids") if raw.isdigit()]
+    asked = _ints(request.GET.getlist("ids"))
     found = {school.unitid: school for school in Institution.objects.filter(unitid__in=asked)}
     wanted = []
     for unitid in asked:
@@ -167,7 +177,7 @@ def compare(request):
 @login_required
 def compare_lookup(request):
     """Colleges matching ?q=, as JSON, for the compare page's search box."""
-    exclude = [int(raw) for raw in request.GET.getlist("not") if raw.isdigit()]
+    exclude = _ints(request.GET.getlist("not"))
     return JsonResponse({"results": [
         {"unitid": school.unitid, "name": school.name,
          "place": ", ".join(part for part in (school.city, school.state) if part)}
@@ -183,7 +193,7 @@ def reorder(request):
     Ids that are not the user's, or belong to another of their lists, are
     ignored, so a tampered request can only ever reorder the user's own list.
     """
-    wanted = [int(value) for value in request.POST.get("order", "").split(",") if value.strip().isdigit()][:500]
+    wanted = _ints(request.POST.get("order", "").split(","))[:500]
     first = ShortlistItem.objects.filter(pk__in=wanted[:1], shortlist__user=request.user).first()
     if first is not None:
         current = _ranked(first.shortlist_id, request.user)

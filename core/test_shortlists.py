@@ -116,6 +116,12 @@ class RankingTests(TestCase):
         self.client.post(reverse("shortlist_reorder"), {"order": f"{beta.pk},999999,abc,{beta.pk}"})
         self.assertEqual(self.order(), ["Beta", "Alpha", "Gamma"])
 
+    def test_reorder_skips_odd_digits_and_huge_numbers(self):
+        alpha, beta, gamma = self.items
+        response = self.client.post(reverse("shortlist_reorder"), {"order": f"\u00b2,99999999999999999999,{gamma.pk}"})
+        self.assertEqual(response.status_code, 302)
+        self.assertEqual(self.order(), ["Gamma", "Alpha", "Beta"])
+
     def test_reorder_cannot_touch_another_users_list(self):
         theirs = Shortlist.objects.create(user=self.other, name="My shortlist")
         school = Institution.objects.create(unitid=50, name="Theirs A", data_release="2026")
@@ -234,6 +240,14 @@ class CompareTests(TestCase):
         self.assertEqual(self.chosen(response), ["Alpha", "Not Saved U"])
         self.assertContains(response, "Not on your shortlist", count=1)
         self.assertEqual(other.unitid, 50)
+
+    def test_hand_edited_ids_are_skipped_not_a_crash(self):
+        for odd in ("\u00b2", "99999999999999999999", "\u0663"):  # superscript two, too long, Arabic-Indic three
+            response = self.client.get(self.url, {"ids": [odd, "2", "3"]})
+            self.assertEqual(response.status_code, 200)
+            self.assertEqual(self.chosen(response), ["Beta", "Gamma"])
+            lookup = self.client.get(reverse("compare_lookup"), {"q": "Alpha", "not": [odd, "2"]})
+            self.assertEqual(lookup.status_code, 200)
 
     def test_one_pick_is_not_a_comparison(self):
         response = self.client.get(self.url, {"ids": ["2"]})
