@@ -98,6 +98,16 @@ class AskViewTests(TestCase):
         self.assertContains(response, "total cost under $20,000")
         self.assertNotContains(response, "Can&#x27;t filter by:")
 
+    def test_zero_results_after_loosening_keep_the_original_filters(self):
+        reply = {"intent": "search", "must": {"states": ["MA"], "max_cost": 20000}, "majors": ["nursing"]}
+        Program.objects.create(institution=Institution.objects.get(unitid=2), name="Registered Nursing",
+                               degree="Bachelor's degree", cip_code="5138", credential_level=3)  # only in MI
+        with fake_ai([reply]):
+            response = self.client.post(URL, {"text": "nursing in Massachusetts under $20k"}, follow=True)
+        interp = SearchInterpretation.objects.get()
+        self.assertEqual(interp.params, {"state": ["MA"], "max_cost": "20000", "major": ["nursing"]})
+        self.assertNotContains(response, "so we loosened")
+
     def test_results_show_why_each_college_matches(self):
         with fake_ai([{"must": {"control": "public", "size_max": 5000}}]):
             response = self.client.post(URL, {"text": "a small public college"}, follow=True)

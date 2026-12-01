@@ -85,7 +85,7 @@ def parse_sentence(text, user):
     return complete_json(task="search_parse", system=SYSTEM_PROMPT, user=text, schema=SCHEMA, user_obj=user)
 
 
-def _shown_schools():
+def shown_schools():
     """The rows `/colleges/` lists: real federal data once imported, else the demo seed."""
     schools = Institution.objects.exclude(data_release=Institution.SAMPLE)
     return schools if schools.exists() else Institution.objects.all()
@@ -93,12 +93,12 @@ def _shown_schools():
 
 def available_states():
     """States that actually have colleges in the list `/colleges/` shows."""
-    return set(_shown_schools().exclude(state="").values_list("state", flat=True).distinct())
+    return set(shown_schools().exclude(state="").values_list("state", flat=True).distinct())
 
 
 def find_school(name):
     """UNITIDs of the listed colleges whose name matches `name`, ignoring case (at most two)."""
-    return list(_shown_schools().filter(name__iexact=name.strip()).values_list("unitid", flat=True)[:2])
+    return list(shown_schools().filter(name__iexact=name.strip()).values_list("unitid", flat=True)[:2])
 
 
 def _whole(value, high):
@@ -218,11 +218,14 @@ def _relaxed(phrase, reason):
 def relax(params, count):
     """Loosen hard requirements until `count(params)` is above 0.
 
-    `count` maps params to a number of matching colleges. Returns (params, notes): the params actually used,
-    and one note per loosened requirement (each marked "relaxed": True). Unchanged when something matches.
+    `count` maps params to a number of matching colleges, or None when the params are invalid. Returns
+    (params, notes): the params to use, and one note per loosened requirement (each marked "relaxed": True).
+    The original params and no notes come back unchanged when they already match, when they are invalid, or
+    when even the loosest version still matches nothing (the list then offers its own "Without X" links).
     """
-    if count(params) != 0:
-        return params, []
+    original = params
+    if count(params) != 0:  # results, or invalid params the list will report itself
+        return original, []
     params = {key: (list(value) if isinstance(value, list) else value) for key, value in params.items()}
     notes = []
     weights = dict(wish.partition(":")[::2] for wish in params.get("prefer", []))
@@ -242,7 +245,10 @@ def relax(params, count):
                                          f"({FACTORS[factor].label} first) instead of excluding them"))
         if weights:
             params["prefer"] = [prefer_param(factor, weight) for factor, weight in weights.items()]
-        if count(params):
+        found = count(params)
+        if found is None:
+            return original, []
+        if found:
             return params, notes
     states = params.get("state") or []
     if states:
@@ -254,4 +260,4 @@ def relax(params, count):
             notes.append(_relaxed(", ".join(states), f"No college matched there, so the search now covers {where}"))
             if count(params):
                 return params, notes
-    return params, notes
+    return original, []

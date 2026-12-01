@@ -194,3 +194,17 @@ class ClarifySchemaTests(SimpleTestCase):
                                                               "suggestions": ["a", "b"]}}, SCHEMA)
         with self.assertRaises(jsonschema.ValidationError):
             jsonschema.validate({"clarify": {"question": "?", "suggestions": ["a", "b", "c", "d"]}}, SCHEMA)
+
+
+class RelaxGivesUpTests(SimpleTestCase):
+    def test_nothing_matches_even_loosened_returns_the_original(self):
+        params = {"size_min": "5000", "tuition_max": "20000", "state": ["CA"], "major": ["nursing"]}
+        self.assertEqual(relax(params, lambda p: 0), (params, []))
+
+    def test_invalid_params_are_left_to_the_list(self):
+        params = {"size_max": "abc"}
+        self.assertEqual(relax(params, lambda p: None), (params, []))
+
+    def test_invalid_after_loosening_returns_the_original(self):
+        params = {"max_cost": "40000"}
+        self.assertEqual(relax(params, lambda p: 0 if p is params else None), (params, []))

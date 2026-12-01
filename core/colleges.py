@@ -209,7 +209,7 @@ def must_reasons(school, values):
     if values["min_earnings"] is not None:
         reasons.append(f"Earnings ${school.median_earnings_10yr:,} ≥ ${values['min_earnings']:,}")
     if values["min_completion"] is not None:
-        reasons.append(f"Graduation rate {float(school.completion_rate_150):.0%}")
+        reasons.append(f"Graduation rate {float(school.completion_rate_150):.0%} ≥ {float(values['min_completion']):.0%}")
     if values["major"]:
         reasons.append("Offers " + " / ".join(values["major"]))
     return reasons[:MAX_MUST_REASONS]
