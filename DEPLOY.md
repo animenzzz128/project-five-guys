@@ -11,7 +11,7 @@ dashboard (and in your own untracked `.env`).
 - **Database:** Neon Postgres project, connected through `DATABASE_URL`.
 - **Build** (`build.sh`): install → `collectstatic` → `migrate` → `seed` (once
   D's seed command exists).
-- **Start:** `gunicorn config.wsgi:application --bind 0.0.0.0:$PORT`.
+- **Start:** `gunicorn config.wsgi:application --bind 0.0.0.0:$PORT --timeout 90`. The 90-second worker timeout leaves room for AI requests (resume import waits up to 30 s per attempt and retries once). The production service sets its start command in the Render dashboard, so change it there too.
 - **Health check:** `GET /healthz` returns `{"status": "ok"}` when the app can
   reach the database, `503` otherwise.
 
