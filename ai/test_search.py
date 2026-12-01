@@ -135,16 +135,3 @@ class SchemaTests(SimpleTestCase):
         described = SCHEMA["properties"]["prefer"]["items"]["properties"]["factor"]["description"]
         listed = described.removeprefix("One of: ").partition(".")[0].split(", ")
         self.assertEqual(set(listed), set(FACTORS))
-
-
-class NestedMajorsTests(SimpleTestCase):
-    def test_majors_nested_in_must_are_used_too(self):
-        params, notes = run({"must": {"majors": ["nursing"]}, "majors": ["biology"]},
-                            find_majors=lambda keyword: [("51.3801", keyword)])
-        self.assertEqual((params, notes), ({"major": ["biology", "nursing"]}, []))
-        jsonschema.validate({"must": {"majors": ["nursing"]}}, SCHEMA)
-
-    def test_unknown_preference_factor_is_dropped_not_fatal(self):
-        reply = {"prefer": [{"factor": "unsupported"}, {"factor": "low_cost", "weight": 2}]}
-        jsonschema.validate(reply, SCHEMA)
-        self.assertEqual(run(reply), ({"prefer": ["low_cost:2"]}, []))

@@ -59,8 +59,6 @@ must = hard requirements, things a college has to satisfy:
   15000; "fewer than 5,000 students" -> size_max 5000; "at least 20,000 students" -> size_min 20000;
   admission and graduation rates as fractions 0-1; "grads earn over $80,000" -> min_earnings 80000.
 - "mid-sized" is a range the student means literally: size_min 5000 and size_max 15000.
-- Size words without a number ("small", "big", "large", "not too many students", "学生人数不要太多") are
-  preferences (prefer small / large), never size_min or size_max. Only "mid-sized" or an explicit number is a must.
 
 prefer = soft preferences: vague or comparative wishes that should rank colleges, not exclude them. Use only these
 factors, weight 1 (nice to have), 2 (important) or 3 (the student stresses it, e.g. "most of all"):
@@ -68,6 +66,8 @@ factors, weight 1 (nice to have), 2 (important) or 3 (the student stresses it, e
   "good salaries"), high_completion ("people actually graduate"), high_retention, low_debt ("graduate without much
   debt"), selective ("prestigious", "hard to get into"), accessible ("not too hard to get into", "easy to get
   in"), small ("small", "close-knit"), large ("big school", "lots of students").
+Size words without a number ("small", "big", "not too many students", "学生人数不要太多") are only these
+preferences, never size_min or size_max; just "mid-sized" or an explicit number is a must.
 Do not also turn a preference into a must number.
 
 majors (a top-level field, never inside must): fields of study the student wants, in plain English as they would appear in a U.S. catalog

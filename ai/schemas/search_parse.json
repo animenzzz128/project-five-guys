@@ -21,6 +21,16 @@
       ],
       "additionalProperties": false,
       "properties": {
+        "majors": {
+          "type": [
+            "array",
+            "null"
+          ],
+          "items": {
+            "type": "string"
+          },
+          "description": "Tolerated: some replies nest majors here; normalize() merges them into the top-level majors."
+        },
         "regions": {
           "type": [
             "array",
@@ -108,16 +118,6 @@
           ],
           "minimum": 0,
           "maximum": 1
-        },
-        "majors": {
-          "type": [
-            "array",
-            "null"
-          ],
-          "items": {
-            "type": "string"
-          },
-          "description": "Tolerated: some replies nest majors here; normalize() merges them into the top-level majors."
         }
       }
     },
