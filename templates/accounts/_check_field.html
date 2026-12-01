@@ -1,0 +1,10 @@
+{# A single checkbox with its label to the right. Usage: {% include "accounts/_check_field.html" with field=form.undecided %} #}
+<div class="check-field{% if field.errors %} field-invalid{% endif %}">
+  {{ field }}
+  <label for="{{ field.id_for_label }}">{{ field.label }}</label>
+  {% if field.errors %}
+    <div class="field-errors" id="{{ field.auto_id }}_error">
+      {% for error in field.errors %}<p class="field-error">{{ error }}</p>{% endfor %}
+    </div>
+  {% endif %}
+</div>

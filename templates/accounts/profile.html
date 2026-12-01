@@ -1,0 +1,146 @@
+{% extends "base.html" %}
+{% load static %}
+{# Read the academic profile (#55). Owner: E. Styles: accounts/static/accounts/profile.css #}
+
+{% block title %}Your profile · Admit Compass{% endblock %}
+{% block extra_head %}<link rel="stylesheet" href="{% static 'accounts/profile.css' %}">{% endblock %}
+{% block main_class %}profile-page{% endblock %}
+
+{% block content %}
+<header class="page-head profile-head">
+  <div>
+    <p class="eyebrow"><span class="spectrum">Your profile</span></p>
+    <h1>{% if academic.preferred_name %}{{ academic.preferred_name }}{% else %}Your profile{% endif %}</h1>
+    <p>Your grades, tests, goals and activities in one place, so every search starts from you.</p>
+  </div>
+  {% if academic %}
+    <div class="profile-head-actions">
+      <a class="key" href="{% url 'profile_import' %}">Update from resume</a>
+      <a class="key key-primary" href="{% url 'profile_edit' %}">Edit profile</a>
+    </div>
+  {% endif %}
+</header>
+
+{% if not academic %}
+  <section class="profile-empty glass" aria-labelledby="empty-title">
+    <span class="tile tile-search" aria-hidden="true"><svg viewBox="0 0 24 24"><circle cx="12" cy="8" r="4" fill="currentColor"/><path d="M4.5 20a7.5 7.5 0 0 1 15 0z" fill="currentColor"/></svg></span>
+    <h2 id="empty-title">Start your profile</h2>
+    <p>Add your GPA, test scores and the majors you're curious about. It takes about five minutes, and every field is optional.</p>
+    <div class="profile-head-actions">
+      <a class="key key-primary" href="{% url 'profile_import' %}">Start from my resume</a>
+      <a class="key" href="{% url 'profile_edit' %}">Fill it in by hand</a>
+    </div>
+  </section>
+{% else %}
+  <section class="profile-progress glass" aria-labelledby="progress-title" style="--p: {{ completeness }}">
+    <div class="profile-meter" role="img" aria-label="{% widthratio completeness 1 100 %}% complete">
+      <span class="profile-meter-fill"></span>
+    </div>
+    <div class="profile-progress-text">
+      <h2 id="progress-title" class="card-label">{% widthratio completeness 1 100 %}% complete</h2>
+      <ul class="section-checks">
+        {% for key, title, done in sections %}
+          <li class="{% if done %}is-done{% endif %}">
+            {% if done %}<svg viewBox="0 0 16 16" aria-hidden="true"><path d="M4 8.4 6.8 11 12 5.4" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/></svg>{% endif %}
+            {{ title }}<span class="visually-hidden">{% if done %} (done){% else %} (not yet){% endif %}</span>
+          </li>
+        {% endfor %}
+      </ul>
+    </div>
+  </section>
+
+  <div class="profile-grid">
+    <section class="profile-card glass" aria-labelledby="academics-title">
+      <h2 id="academics-title" class="profile-card-title">Grades</h2>
+      <dl class="stat-list">
+        <div><dt>Unweighted GPA</dt><dd>{% if academic.gpa_unweighted is not None %}<b class="num">{{ academic.gpa_unweighted }}</b> <small>/ {{ academic.get_gpa_scale_display }}</small>{% else %}<span class="muted">Not added</span>{% endif %}</dd></div>
+        <div><dt>Weighted GPA</dt><dd>{% if academic.gpa_weighted is not None %}<b class="num">{{ academic.gpa_weighted }}</b>{% else %}<span class="muted">Not added</span>{% endif %}</dd></div>
+        <div><dt>Class rank</dt><dd>
+          {% if academic.school_does_not_rank %}School does not rank
+          {% elif academic.rank_top_percent %}<b class="num">{{ academic.class_rank }}</b> <small>of {{ academic.class_size }} · top {{ academic.rank_top_percent }}%</small>
+          {% else %}<span class="muted">Not added</span>{% endif %}
+        </dd></div>
+      </dl>
+      <p class="card-label">Course rigor</p>
+      <ul class="rigor-list">
+        <li><b class="num">{{ academic.ap_courses|default_if_none:"–" }}</b><span>AP</span></li>
+        <li><b class="num">{{ academic.ib_courses|default_if_none:"–" }}</b><span>IB</span></li>
+        <li><b class="num">{{ academic.honors_courses|default_if_none:"–" }}</b><span>Honors</span></li>
+        <li><b class="num">{{ academic.dual_enrollment_courses|default_if_none:"–" }}</b><span>Dual enrollment</span></li>
+      </ul>
+    </section>
+
+    <section class="profile-card glass" aria-labelledby="tests-title">
+      <h2 id="tests-title" class="profile-card-title">Tests</h2>
+      {% if academic.test_optional %}<p class="soon soon-inline">Not submitting scores</p>{% endif %}
+      <dl class="stat-list">
+        <div><dt>SAT</dt><dd>{% if academic.sat_total %}<b class="num">{{ academic.sat_total }}</b>{% if academic.sat_ebrw and academic.sat_math %} <small>Reading and Writing {{ academic.sat_ebrw }} · Math {{ academic.sat_math }}</small>{% endif %}{% else %}<span class="muted">Not added</span>{% endif %}</dd></div>
+        <div><dt>ACT</dt><dd>{% if academic.act_composite %}<b class="num">{{ academic.act_composite }}</b>{% else %}<span class="muted">Not added</span>{% endif %}</dd></div>
+        {% if academic.english_test %}<div><dt>{{ academic.get_english_test_display }}</dt><dd><b class="num">{{ academic.english_test_score|default_if_none:"–" }}</b></dd></div>{% endif %}
+      </dl>
+    </section>
+
+    <section class="profile-card glass" aria-labelledby="goals-title">
+      <h2 id="goals-title" class="profile-card-title">Goals</h2>
+      {% if majors %}
+        <p class="card-label">Intended majors</p>
+        <ul class="prompt-chips major-chips">
+          {% for major, url in majors %}<li><a class="chip" href="{{ url }}">{{ major }}</a></li>{% endfor %}
+        </ul>
+        <a class="key key-sm" href="{{ all_majors_url }}">Search colleges for my majors</a>
+      {% elif not academic.undecided %}
+        <p class="muted">No majors yet. <a href="{% url 'profile_edit' %}#section-goals">Add up to three.</a></p>
+      {% endif %}
+      {% if academic.undecided %}<p class="profile-note">Still undecided, and that's fine.</p>{% endif %}
+      {% if academic.career_interests %}<p class="card-label">Career interests</p><p class="profile-note">{{ academic.career_interests }}</p>{% endif %}
+    </section>
+
+    <section class="profile-card glass" aria-labelledby="about-title">
+      <h2 id="about-title" class="profile-card-title">About you</h2>
+      <dl class="account-list">
+        <div><dt>Graduating</dt><dd>{{ academic.graduation_year|default:"Not added" }}</dd></div>
+        <div><dt>High school</dt><dd>{% if academic.high_school_name %}{{ academic.high_school_name }}{% if academic.high_school_type %} · {{ academic.get_high_school_type_display }}{% endif %}{% else %}Not added{% endif %}</dd></div>
+        <div><dt>Location</dt><dd>{% if academic.state %}{{ academic.get_state_display }}{% if academic.country %}, {% endif %}{% endif %}{{ academic.country }}{% if not academic.state and not academic.country %}Not added{% endif %}</dd></div>
+        <div><dt>Citizenship</dt><dd>{{ academic.get_citizenship_display|default:"Not added" }}</dd></div>
+        <div><dt>First generation</dt><dd>{{ academic.get_first_generation_display|default:"Not added" }}</dd></div>
+      </dl>
+    </section>
+
+    <section class="profile-card profile-card-wide glass" aria-labelledby="activities-title">
+      <div class="profile-card-head">
+        <h2 id="activities-title" class="profile-card-title">Activities</h2>
+        <span class="count-pill num">{{ activities|length }} of 10</span>
+      </div>
+      {% if activities %}
+        <ol class="entry-list">
+          {% for activity in activities %}
+            <li>
+              <b>{{ activity.name }}</b>{% if activity.role %} <span class="entry-role">· {{ activity.role }}</span>{% endif %}
+              <small>{{ activity.get_category_display }}{% if activity.years %} · {{ activity.years }} yr{{ activity.years|pluralize }}{% endif %}{% if activity.hours_per_week is not None %} · {{ activity.hours_per_week }} hr/week{% endif %}</small>
+              {% if activity.description %}<p>{{ activity.description }}</p>{% endif %}
+            </li>
+          {% endfor %}
+        </ol>
+      {% else %}
+        <p class="muted">No activities yet. <a href="{% url 'profile_edit' %}#section-activities">Add your first one.</a></p>
+      {% endif %}
+    </section>
+
+    <section class="profile-card profile-card-wide glass" aria-labelledby="honors-title">
+      <div class="profile-card-head">
+        <h2 id="honors-title" class="profile-card-title">Honors and awards</h2>
+        <span class="count-pill num">{{ honors|length }} of 5</span>
+      </div>
+      {% if honors %}
+        <ol class="entry-list">
+          {% for honor in honors %}
+            <li><b>{{ honor.title }}</b><small>{{ honor.get_level_display }}{% if honor.grade_level %} · {{ honor.get_grade_level_display }}{% endif %}</small></li>
+          {% endfor %}
+        </ol>
+      {% else %}
+        <p class="muted">No honors yet. <a href="{% url 'profile_edit' %}#section-honors">Add one.</a></p>
+      {% endif %}
+    </section>
+  </div>
+{% endif %}
+{% endblock %}

@@ -1,0 +1,329 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "resume_extract",
+  "description": "Facts a high school student's resume states about them, for pre-filling their profile. null when the resume does not say.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "profile",
+    "activities",
+    "honors"
+  ],
+  "properties": {
+    "profile": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "preferred_name": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "maxLength": 60
+        },
+        "graduation_year": {
+          "type": [
+            "integer",
+            "null"
+          ]
+        },
+        "country": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "maxLength": 60
+        },
+        "state": {
+          "enum": [
+            "AL",
+            "AK",
+            "AZ",
+            "AR",
+            "CA",
+            "CO",
+            "CT",
+            "DE",
+            "DC",
+            "FL",
+            "GA",
+            "HI",
+            "ID",
+            "IL",
+            "IN",
+            "IA",
+            "KS",
+            "KY",
+            "LA",
+            "ME",
+            "MD",
+            "MA",
+            "MI",
+            "MN",
+            "MS",
+            "MO",
+            "MT",
+            "NE",
+            "NV",
+            "NH",
+            "NJ",
+            "NM",
+            "NY",
+            "NC",
+            "ND",
+            "OH",
+            "OK",
+            "OR",
+            "PA",
+            "RI",
+            "SC",
+            "SD",
+            "TN",
+            "TX",
+            "UT",
+            "VT",
+            "VA",
+            "WA",
+            "WV",
+            "WI",
+            "WY",
+            "PR",
+            "GU",
+            "VI",
+            null
+          ]
+        },
+        "high_school_name": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "maxLength": 150
+        },
+        "high_school_type": {
+          "enum": [
+            "public",
+            "private",
+            "charter",
+            "homeschool",
+            "international",
+            "other",
+            null
+          ]
+        },
+        "gpa_unweighted": {
+          "type": [
+            "number",
+            "null"
+          ]
+        },
+        "gpa_weighted": {
+          "type": [
+            "number",
+            "null"
+          ]
+        },
+        "gpa_scale": {
+          "enum": [
+            "4.0",
+            "4.3",
+            "5.0",
+            "100",
+            null
+          ]
+        },
+        "class_rank": {
+          "type": [
+            "integer",
+            "null"
+          ]
+        },
+        "class_size": {
+          "type": [
+            "integer",
+            "null"
+          ]
+        },
+        "ap_courses": {
+          "type": [
+            "integer",
+            "null"
+          ]
+        },
+        "ib_courses": {
+          "type": [
+            "integer",
+            "null"
+          ]
+        },
+        "honors_courses": {
+          "type": [
+            "integer",
+            "null"
+          ]
+        },
+        "dual_enrollment_courses": {
+          "type": [
+            "integer",
+            "null"
+          ]
+        },
+        "sat_total": {
+          "type": [
+            "integer",
+            "null"
+          ]
+        },
+        "sat_ebrw": {
+          "type": [
+            "integer",
+            "null"
+          ]
+        },
+        "sat_math": {
+          "type": [
+            "integer",
+            "null"
+          ]
+        },
+        "act_composite": {
+          "type": [
+            "integer",
+            "null"
+          ]
+        },
+        "english_test": {
+          "enum": [
+            "toefl",
+            "ielts",
+            "duolingo",
+            null
+          ]
+        },
+        "english_test_score": {
+          "type": [
+            "number",
+            "null"
+          ]
+        },
+        "intended_majors": {
+          "type": [
+            "array",
+            "null"
+          ],
+          "maxItems": 3,
+          "items": {
+            "type": "string",
+            "maxLength": 60
+          }
+        },
+        "career_interests": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "maxLength": 500
+        }
+      }
+    },
+    "activities": {
+      "type": "array",
+      "maxItems": 10,
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "name"
+        ],
+        "properties": {
+          "name": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 100
+          },
+          "role": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "maxLength": 100
+          },
+          "category": {
+            "enum": [
+              "academic",
+              "arts",
+              "athletics",
+              "service",
+              "leadership",
+              "research",
+              "work",
+              "computing",
+              "debate",
+              "media",
+              "family",
+              "other",
+              null
+            ]
+          },
+          "years": {
+            "type": [
+              "integer",
+              "null"
+            ]
+          },
+          "hours_per_week": {
+            "type": [
+              "integer",
+              "null"
+            ]
+          },
+          "description": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "maxLength": 150
+          }
+        }
+      }
+    },
+    "honors": {
+      "type": "array",
+      "maxItems": 5,
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "title"
+        ],
+        "properties": {
+          "title": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 100
+          },
+          "level": {
+            "enum": [
+              "school",
+              "regional",
+              "state",
+              "national",
+              "international",
+              null
+            ]
+          },
+          "grade_level": {
+            "enum": [
+              "9",
+              "10",
+              "11",
+              "12",
+              "post",
+              null
+            ]
+          }
+        }
+      }
+    }
+  }
+}
