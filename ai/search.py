@@ -53,12 +53,14 @@ intent:
 must = hard requirements, things a college has to satisfy:
 - places the student names: states (two-letter codes) or regions (northeast = New England, mid_atlantic, south,
   midwest, southwest, west = Mountain West, pacific). "The Northeast" / "the East Coast" in everyday speech means
-  both northeast and mid_atlantic.
+  both northeast and mid_atlantic. "The West Coast" means pacific, never west (west is only the Mountain West).
 - control: "public" or "private", only when stated.
 - explicit numbers or limits: "under $40k a year" -> max_cost 40000; "in-state tuition under $15k" -> max_tuition
   15000; "fewer than 5,000 students" -> size_max 5000; "at least 20,000 students" -> size_min 20000;
-  admission and graduation rates as fractions 0-1; min_earnings in US dollars.
+  admission and graduation rates as fractions 0-1; "grads earn over $80,000" -> min_earnings 80000.
 - "mid-sized" is a range the student means literally: size_min 5000 and size_max 15000.
+- Size words without a number ("small", "big", "large", "not too many students", "学生人数不要太多") are
+  preferences (prefer small / large), never size_min or size_max. Only "mid-sized" or an explicit number is a must.
 
 prefer = soft preferences: vague or comparative wishes that should rank colleges, not exclude them. Use only these
 factors, weight 1 (nice to have), 2 (important) or 3 (the student stresses it, e.g. "most of all"):
@@ -68,7 +70,7 @@ factors, weight 1 (nice to have), 2 (important) or 3 (the student stresses it, e
   in"), small ("small", "close-knit"), large ("big school", "lots of students").
 Do not also turn a preference into a must number.
 
-majors: fields of study the student wants, in plain English as they would appear in a U.S. catalog
+majors (a top-level field, never inside must): fields of study the student wants, in plain English as they would appear in a U.S. catalog
 ("computer science", "nursing", "mechanical engineering"); translate Chinese ("计算机" -> "computer science").
 
 unsupported: every wish none of the above can express (campus vibe, weather, sports, dorms, safety, religion,
@@ -169,7 +171,7 @@ def normalize(raw, states_with_colleges, find_school=find_school, find_majors=ma
         params["prefer"] = [prefer_param(factor, weight) for factor, weight in weights.items()]
 
     majors = []
-    for keyword in raw.get("majors") or []:
+    for keyword in [*(raw.get("majors") or []), *(must.get("majors") or [])]:  # the model sometimes nests them
         keyword = " ".join(keyword.split()).lower()[:60]
         if not keyword or keyword in majors or len(majors) == MAX_MAJORS:
             continue
