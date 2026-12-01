@@ -1,0 +1,2 @@
+{# The web-search source for one college row (#70); `school.web` is set by core.colleges.colleges. #}
+{% if school.web %}<p class="web-source"><span class="web-badge">Web source</span> {{ school.web.reason }} <a href="{{ school.web.source_url }}" rel="noopener nofollow ugc">{{ school.web.host }}<span class="visually-hidden"> (source for {{ school.name }})</span></a></p>{% endif %}

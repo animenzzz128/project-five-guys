@@ -6,8 +6,6 @@ from django.db.models import Case, F, IntegerField, Q, Value, When
 from django.http import QueryDict
 from django.shortcuts import get_object_or_404, render
 
-from ai.models import SearchInterpretation
-
 from .models import Institution, Program
 from .ranking import FACTORS, match_majors, parse_prefer, prefer_param, rank
 from .similarity import NotComparable, similar_institutions
@@ -149,6 +147,8 @@ def _similar_ids(unitid, schools):
 
 def _web_interpretation(request, values):
     """The viewer's own SearchInterpretation named by `web`, else None (another user's id is ignored)."""
+    from ai.models import SearchInterpretation
+
     if values.get("web") is None or not request.user.is_authenticated:
         return None
     return SearchInterpretation.objects.filter(pk=values["web"], user=request.user).first()

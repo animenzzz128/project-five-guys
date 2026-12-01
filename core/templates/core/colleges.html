@@ -39,7 +39,7 @@
       </div>
       {% include "core/college_metrics.html" %}
       {% if school.match_reasons %}<ul class="match-reasons" aria-label="Why it matches">{% for reason in school.match_reasons %}<li>{{ reason }}</li>{% endfor %}</ul>{% endif %}
-      {% if school.web %}<p class="web-source"><span class="web-badge">Web source</span> {{ school.web.reason }} <a href="{{ school.web.source_url }}" rel="noopener nofollow ugc">{{ school.web.host }}<span class="visually-hidden"> (source for {{ school.name }})</span></a></p>{% endif %}
+      {% include "core/web_source.html" %}
       {% include "core/find_similar_link.html" %}
     </article>
     {% empty %}<div class="no-results"><p>No colleges match these filters. <a href="{% url 'colleges' %}">Clear all filters</a></p>

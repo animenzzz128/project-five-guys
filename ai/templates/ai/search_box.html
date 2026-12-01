@@ -18,13 +18,7 @@
   {% if interp %}
   <div class="ai-result" aria-live="polite">
     <p class="ai-asked">You asked: <q>{{ interp.text }}</q>. The filters it set are shown as chips above the results; remove any chip to undo that part.</p>
-    {% if interp.web_status %}{% with phrases=interp.web_phrases|join:"; " %}
-    <p class="ai-web ai-web-{{ interp.web_status }}">
-      {% if interp.web_status == "found" %}Searched the web for <q>{{ phrases }}</q>: {{ interp.web_results|length }} college{{ interp.web_results|length|pluralize }} in our list {{ interp.web_results|length|pluralize:"was,were" }} named by a source that fits your filters. Each is marked <span class="web-badge">Web source</span> with its link; check the source before relying on it.
-      {% elif interp.web_status == "none" %}Searched the web for <q>{{ phrases }}</q>, but no source named a college in our list that fits. Try describing it with what we can filter by: place, public or private, size, cost, admission rate, graduation rate, earnings or a major.
-      {% elif interp.web_status == "limit" %}You've used today's AI searches, so <q>{{ phrases }}</q> wasn't looked up on the web.
-      {% else %}Web search is unavailable right now, so <q>{{ phrases }}</q> wasn't looked up; the other filters still apply.{% endif %}
-    </p>{% endwith %}{% endif %}
+    {% include "ai/web_status.html" %}
     {% if interp.notes %}
     <p class="ai-cant">{% if interp.web_status %}No filter for (wishes like these are looked up on the web, as above):{% else %}Can't filter by:{% endif %}</p>
     <ul class="ai-cant-list">
