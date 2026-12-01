@@ -1,0 +1,29 @@
+{% extends "base.html" %}
+{% load static %}
+{# The notes the AI chat cites as [D1], [D2]... Owner: C. #}
+
+{% block title %}How our data works · Admit Compass{% endblock %}
+{% block extra_head %}<link rel="stylesheet" href="{% static 'ai/chat.css' %}">{% endblock %}
+{% block main_class %}chat-page{% endblock %}
+
+{% block content %}
+<header class="page-head chat-head">
+  <div>
+    <p class="eyebrow"><span class="spectrum">Ask AI</span></p>
+    <h1>How our data works</h1>
+    <p>These notes are what the AI chat cites when it explains a figure or what Admit Compass can do.</p>
+  </div>
+</header>
+
+{% for page in notes %}
+<section class="notes-page glass" aria-labelledby="notes-{{ forloop.counter }}">
+  <h2 id="notes-{{ forloop.counter }}">{{ page.title }}</h2>
+  {% for section in page.sections %}
+  <h3 id="{{ section.slug }}">{{ section.heading }}</h3>
+  <p>{{ section.body }}</p>
+  {% endfor %}
+</section>
+{% endfor %}
+
+<p class="chat-back"><a href="{% url 'ai_chat' %}">Back to Ask AI</a></p>
+{% endblock %}

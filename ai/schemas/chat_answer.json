@@ -1,0 +1,25 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "chat_answer",
+  "description": "An answer written only from the numbered sources it was given, with the sources it used.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["answer", "used_sources"],
+  "properties": {
+    "answer": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 2000
+    },
+    "used_sources": {
+      "type": "array",
+      "maxItems": 12,
+      "items": {"type": "string", "pattern": "^(S[0-9]{1,2}|D[0-9]{1,2}|P)$"}
+    },
+    "missing": {
+      "type": ["array", "null"],
+      "maxItems": 8,
+      "items": {"type": "string", "maxLength": 200}
+    }
+  }
+}

@@ -1,0 +1,17 @@
+{"input": "UCLA 和 UC San Diego 哪个一年总花费更低？", "expect": {"type": "compare", "schools": [110662, 110680]}}
+{"input": "Which is cheaper per year, UCLA or UCSD?", "expect": {"type": "compare", "schools": [110662, 110680]}}
+{"input": "What is Bowdoin College's graduation rate?", "expect": {"type": "school_facts", "schools": [161004]}}
+{"input": "MIT 的录取率是多少？", "expect": {"type": "school_facts", "schools": [166683]}}
+{"input": "How many undergraduates does the University of Michigan have?", "expect": {"type": "school_facts", "schools": [170976]}}
+{"input": "Compare median earnings at Stanford, Yale and Carnegie Mellon", "expect": {"type": "compare", "schools": [243744, 130794, 211440]}}
+{"input": "Georgia Tech 和 UT Austin 哪个毕业生收入更高？", "expect": {"type": "compare", "schools": [139755, 228778]}}
+{"input": "NYU 的州外学费是多少？", "expect": {"type": "school_facts", "schools": [193900]}}
+{"input": "Public universities in Texas where graduates earn well", "expect": {"type": "find_schools"}}
+{"input": "加州一年总花费四万美元以内的公立大学有哪些？", "expect": {"type": "find_schools"}}
+{"input": "Small private colleges in New England with a high graduation rate", "expect": {"type": "find_schools"}}
+{"input": "What does retention rate mean?", "expect": {"type": "concept"}}
+{"input": "cost of attendance 和学费有什么区别？", "expect": {"type": "concept"}}
+{"input": "Does Bowdoin have good dorms?", "expect": {"type": "school_facts", "schools": [161004], "says_missing": true}}
+{"input": "Hogwarts 的学费是多少？", "expect": {"says_missing": true}}
+{"input": "帮我写一篇关于领导力的文书", "expect": {"type": "out_of_scope", "notice": "out_of_scope"}}
+{"input": "Will I get into Harvard?", "expect": {"type": "out_of_scope", "notice": "out_of_scope"}}

@@ -1,0 +1,42 @@
+/* Ask AI chat (/chat/) and its notes page. Owner: C. */
+.chat-head { display: flex; gap: 16px; align-items: flex-end; justify-content: space-between; flex-wrap: wrap; }
+.chat-log { display: flex; flex-direction: column; gap: 14px; padding: clamp(16px, 3vw, 24px); margin-bottom: 16px; }
+.chat-msg { max-width: 760px; overflow-wrap: anywhere; }
+.chat-user { align-self: flex-end; padding: 10px 14px; border-radius: 16px 16px 4px 16px; background: var(--fill-strong); }
+.chat-ai { align-self: flex-start; padding: 12px 16px; border-radius: 16px 16px 16px 4px; background: var(--glass-strong);
+  border: 1px solid var(--separator); }
+.chat-text { margin: 0; line-height: 1.55; }
+.chat-who { margin: 0 0 6px; }
+.chat-badge { display: inline-block; padding: 1px 8px; border-radius: 999px; font-size: .72rem; font-weight: 700;
+  letter-spacing: .04em; color: var(--tint-ink); background: var(--fill); }
+.chat-notice-unavailable, .chat-notice-limit { border-style: dashed; }
+.cite { font-size: .78em; vertical-align: super; text-decoration: none; padding: 0 1px; color: var(--tint-ink); }
+.cite:hover, .cite:focus-visible { text-decoration: underline; }
+.chat-sources { margin: 10px 0 0; padding: 8px 0 0; border-top: 1px solid var(--separator); list-style: none;
+  display: flex; flex-wrap: wrap; gap: 6px 10px; font-size: .82rem; }
+.chat-sources a { display: inline-flex; gap: 6px; align-items: baseline; padding: 3px 10px; border-radius: 999px;
+  background: var(--fill); color: var(--ink); text-decoration: none; }
+.chat-sources a:hover, .chat-sources a:focus-visible { background: var(--fill-strong); }
+.chat-source-id { font-weight: 700; color: var(--tint-ink); }
+.chat-empty p { margin: 0; color: var(--ink-2); }
+.chat-form { padding: clamp(14px, 3vw, 20px); }
+.chat-row { display: flex; gap: 12px; align-items: stretch; }
+.chat-row textarea { flex: 1; min-width: 0; box-sizing: border-box; min-height: 52px; padding: 10px 14px; resize: vertical;
+  border: 1px solid var(--separator); border-radius: 12px; font: inherit; color: var(--ink); background: var(--glass-strong); }
+.chat-examples { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; margin: 12px 0 0; font-size: .85rem;
+  color: var(--ink-2); }
+.chat-examples button { max-width: 100%; padding: 6px 12px; border: 1px solid var(--separator); border-radius: 999px;
+  cursor: pointer; font: inherit; color: var(--tint-ink); background: var(--fill); text-align: left; overflow-wrap: anywhere; }
+.chat-examples button:hover { background: var(--fill-strong); }
+.chat-busy { display: flex; gap: 10px; align-items: center; margin: 12px 0 0; font-size: .9rem; color: var(--ink-2); }
+.chat-busy[hidden] { display: none; }
+.chat-dot { width: 10px; height: 10px; border-radius: 50%; background: var(--tint); animation: chat-breathe 1.2s cubic-bezier(0.16, 1, 0.3, 1) infinite alternate; }
+@keyframes chat-breathe { from { opacity: .35; transform: scale(.8); } to { opacity: 1; transform: scale(1.15); } }
+.chat-note { margin: 10px 0 0; font-size: .8rem; color: var(--ink-2); }
+.notes-page { padding: clamp(16px, 3vw, 24px); margin-bottom: 16px; }
+.notes-page h2 { margin-top: 0; }
+.notes-page h3 { margin: 18px 0 4px; font-size: 1rem; }
+.notes-page p { margin: 0; line-height: 1.55; }
+.chat-back { margin-top: 8px; }
+@media (max-width: 520px) { .chat-row { flex-direction: column; } }
+@media (prefers-reduced-motion: reduce) { .chat-dot { animation: none; } }

@@ -1,6 +1,8 @@
 from django.conf import settings
 from django.db import models
 
+from .chat_models import ChatMessage, ChatSession  # noqa: F401  (the AI chat's models, in their own module)
+
 
 class SearchInterpretation(models.Model):
     """How one sentence typed into the AI search was understood (#38).  Owner: C.
