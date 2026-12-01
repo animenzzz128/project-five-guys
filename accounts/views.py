@@ -12,7 +12,7 @@ from django.utils.http import url_has_allowed_host_and_scheme
 from core.models import ShortlistItem
 
 from .forms import EmailAuthenticationForm, SignupForm
-from .models import ApplicantType, Profile
+from .models import AcademicProfile, ApplicantType, Profile
 
 AUTH_PAGE_NAMES = ("login", "logout", "signup")
 
@@ -118,6 +118,7 @@ def dashboard(request):
     steps = _journey(school_count)
     done = sum(step["done"] for step in steps)
     email = user.email or user.get_username()
+    academic = AcademicProfile.for_user(user)
 
     return render(
         request,
@@ -125,6 +126,7 @@ def dashboard(request):
         {
             "display_name": email.split("@")[0],
             "profile": profile,
+            "profile_percent": round(academic.completeness * 100) if academic else 0,
             "lede": DASHBOARD_LEDES.get(profile.applicant_type, DEFAULT_LEDE) if profile else DEFAULT_LEDE,
             "steps": steps,
             "steps_done": done,
