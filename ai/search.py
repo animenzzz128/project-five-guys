@@ -97,6 +97,9 @@ def shown_schools():
     return schools if schools.exists() else Institution.objects.all()
 
 
+_shown_schools = shown_schools  # old name, still imported by ai/web_search.py (#72)
+
+
 def available_states():
     """States that actually have colleges in the list `/colleges/` shows."""
     return set(shown_schools().exclude(state="").values_list("state", flat=True).distinct())

@@ -48,7 +48,7 @@ class HomePageTests(TestCase):
 
     def test_visitor_sees_sign_up_and_log_in(self):
         response = self.client.get(reverse("home"))
-        self.assertContains(response, "Get started, it's free")
+        self.assertContains(response, "Create a free account")
         self.assertContains(response, f'href="{reverse("signup")}"')
         self.assertContains(response, f'href="{reverse("login")}"')
 
@@ -60,26 +60,58 @@ class HomePageTests(TestCase):
 
         self.assertContains(response, "Welcome back")
         self.assertContains(response, "a@example.com")
-        self.assertNotContains(response, "Get started, it's free")
+        self.assertNotContains(response, "Create a free account")
 
-    def test_lists_the_features_and_the_ai_section(self):
+    def test_headline_is_a_working_search_form(self):
+        Institution.objects.create(unitid=1, name="Alpha College", state="CT", data_release="2026")
         response = self.client.get(reverse("home"))
-        for name in ("Search", "Shortlist", "Compare"):
-            self.assertContains(response, f'<h3 class="feature-title">{name}</h3>', html=True)
-        self.assertContains(response, "An advisor that shows its work.")
-        self.assertContains(response, '<h3 class="ai-point-title">Grounded in real data</h3>', html=True)
+        self.assertContains(response, f'<form class="sentence-form" method="get" action="{reverse("find")}">')
+        for name in ("home", "state", "max_cost", "admit"):
+            self.assertContains(response, f'<select name="{name}"')
+        self.assertContains(response, '<option value="CT">Connecticut</option>', html=True)
+        self.assertContains(response, "1 U.S. colleges")
 
-    def test_after_shortlist_features_are_marked_as_coming_next(self):
+    def test_page_only_describes_things_that_exist(self):
         response = self.client.get(reverse("home"))
-        for name in ("Essay planner", "Schools like Yale", "Essays that worked"):
-            self.assertContains(response, f'<h3 class="feature-title">{name}</h3>', html=True)
-        self.assertContains(response, '<span class="soon">Coming next</span>', count=3, html=True)
+        for gone in ("Coming next", "Coming soon", "Essay planner", "Essays that worked", "thinking"):
+            self.assertNotContains(response, gone)
 
-    def test_animated_answers_are_in_the_html_without_javascript(self):
-        # app.js only replays these; the full text must already be server-rendered.
+    def test_map_links_states_that_have_colleges(self):
+        Institution.objects.create(unitid=1, name="Alpha College", state="CT", data_release="2026")
         response = self.client.get(reverse("home"))
-        self.assertContains(response, "It matches 3 of your 4 priorities")
-        self.assertContains(response, "Yale admits fewer than 1 in 10 applicants")
+        self.assertContains(response, f'href="{reverse("colleges")}?state=CT"')
+        self.assertNotContains(response, f'href="{reverse("colleges")}?state=TX"')
+
+    def test_example_schools_answer_in_words_before_numbers(self):
+        Institution.objects.create(unitid=1, name="Alpha College", state="CT", data_release="2026", admission_rate="0.05")
+        Institution.objects.create(unitid=2, name="Beta College", state="TX", data_release="2026", admission_rate="0.90")
+        response = self.client.get(reverse("home"))
+        self.assertContains(response, "Can I get in?")
+        self.assertContains(response, "Very few get in")
+        self.assertContains(response, "admits 1 in 20")
+        self.assertContains(response, "Not reported")  # cost, graduation and the rest are missing, never 0
+
+
+class FindTests(TestCase):
+    """The home page sentence posts here; it turns friendly choices into search filters."""
+
+    def test_choices_become_filters(self):
+        response = self.client.get(reverse("find"), {"state": "CA", "max_cost": "35000", "admit": "tenth"})
+        self.assertRedirects(response, "/colleges/?state=CA&max_cost=35000&max_admit=0.1", fetch_redirect_response=False)
+        response = self.client.get(reverse("find"), {"admit": "half"})
+        self.assertRedirects(response, "/colleges/?min_admit=0.5", fetch_redirect_response=False)
+
+    def test_blank_or_junk_choices_are_dropped(self):
+        response = self.client.get(reverse("find"), {"state": "ZZ", "max_cost": "lots", "admit": "x", "home": "??"})
+        self.assertRedirects(response, "/colleges/", fetch_redirect_response=False)
+
+    def test_remembers_where_the_visitor_is_from(self):
+        self.client.get(reverse("find"), {"home": "CT"})
+        self.assertEqual(self.client.session["home_state"], "CT")
+        self.client.get(reverse("find"), {"home": "INTL"})
+        self.assertEqual(self.client.session["home_state"], "INTL")
+        self.client.get(reverse("find"), {"home": ""})
+        self.assertNotIn("home_state", self.client.session)
 
 
 class SeedCommandTests(SeedEnvMixin, TestCase):

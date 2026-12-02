@@ -214,13 +214,24 @@ class AskViewTests(TestCase):
         self.assertFalse(SearchInterpretation.objects.exists())
 
     def test_ai_unavailable_falls_back_to_a_name_search(self):
+        Institution.objects.create(unitid=9001, name="University of Michigan-Ann Arbor")
         with fake_ai([AIUnavailable("down")]):
             response = self.ask(text="Michigan")
         self.assertEqual(query(response), ("/colleges/", {"q": ["Michigan"]}))
         self.assertIn("AI search is unavailable right now", self.messages(response)[0])
         self.assertFalse(SearchInterpretation.objects.exists())
 
+    def test_a_sentence_is_not_searched_as_a_college_name(self):
+        # "A small public college in Massachusetts" is not part of any college's name; a name
+        # search for it would only come back empty, so no filter is set and the sentence stays in the box.
+        with fake_ai([AIUnavailable("down")]):
+            response = self.ask(text="A small public college in Massachusetts")
+        self.assertEqual(query(response), ("/colleges/", {}))
+        self.assertIn("the filters below work without it", self.messages(response)[0])
+        self.assertEqual(self.client.session["ai_search_text"], "A small public college in Massachusetts")
+
     def test_bad_output_falls_back_to_a_name_search(self):
+        Institution.objects.create(unitid=9001, name="University of Michigan-Ann Arbor")
         with fake_ai(["not json", {"must": {"control": "maybe"}}]):
             response = self.ask(text="Michigan")
         self.assertEqual(query(response), ("/colleges/", {"q": ["Michigan"]}))
