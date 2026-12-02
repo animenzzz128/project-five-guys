@@ -21,6 +21,16 @@
       ],
       "additionalProperties": false,
       "properties": {
+        "majors": {
+          "type": [
+            "array",
+            "null"
+          ],
+          "items": {
+            "type": "string"
+          },
+          "description": "Tolerated: some replies nest majors here; normalize() merges them into the top-level majors."
+        },
         "regions": {
           "type": [
             "array",
@@ -142,18 +152,8 @@
         ],
         "properties": {
           "factor": {
-            "enum": [
-              "low_cost",
-              "low_tuition",
-              "high_earnings",
-              "high_completion",
-              "high_retention",
-              "low_debt",
-              "selective",
-              "accessible",
-              "small",
-              "large"
-            ]
+            "type": "string",
+            "description": "One of: low_cost, low_tuition, high_earnings, high_completion, high_retention, low_debt, selective, accessible, small, large. Anything else is ignored by the server."
           },
           "weight": {
             "type": [

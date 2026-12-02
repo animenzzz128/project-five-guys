@@ -100,21 +100,24 @@ def _keys(phrases, params):
     return phrase_key, filters_key
 
 
-def lookup(phrases, params, user):
+def lookup(phrases, params, user, *, use_cache=True):
     """Colleges in our list that web sources say match `phrases`, as [{unitid, reason, source_url}].
 
     Raises ai.client.AIUnavailable / AIBadOutput / AILimitReached when the model is needed and fails.
+    `use_cache=False` (the evaluation set, #44) always asks the model and stores nothing.
     """
     phrase_key, filters_key = _keys(phrases, params)
-    cached = (WebSearchCache.objects
-              .filter(phrase_key=phrase_key, filters_key=filters_key, created_at__gte=timezone.now() - CACHE_TTL)
-              .first())
+    cached = use_cache and (
+        WebSearchCache.objects
+        .filter(phrase_key=phrase_key, filters_key=filters_key, created_at__gte=timezone.now() - CACHE_TTL)
+        .first())
     if cached:
         raw, cited = cached.raw, cached.citations
     else:
         raw, cited = complete_json_cited(task="web_search", system=SYSTEM_PROMPT, user=build_question(phrases, params),
                                          schema=SCHEMA, user_obj=user, model=_model())
-        WebSearchCache.objects.create(phrase_key=phrase_key, filters_key=filters_key, raw=raw, citations=cited)
+        if use_cache:
+            WebSearchCache.objects.create(phrase_key=phrase_key, filters_key=filters_key, raw=raw, citations=cited)
     schools = _shown_schools().values("unitid", "name", "school_url", "state", "ownership")
     return resolve(raw, cited, params, schools)
 
