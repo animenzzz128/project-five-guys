@@ -38,7 +38,7 @@ NUMERIC = (
     (1, "cost_attendance", None, "Similar cost", ("${:,.0f}", " a year")),
     (2, "admission_rate", None, "Similar admission rate", ("{:.0%}", " admitted")),
     (3, "completion_rate_150", None, "Similar graduation rate", ("{:.0%}", " graduate")),
-    (4, "median_earnings_10yr", None, "Similar earnings", ("${:,.0f}", " median earnings after 10 years")),
+    (4, "median_earnings_10yr", None, "Similar earnings", ("${:,.0f}", " a year, 10 years on")),
 )
 OWNERSHIP_BIT, REGION_BIT = 5, 6
 OWNERSHIP_CODES = (1, 2, 3)
@@ -169,7 +169,7 @@ def _reasons(source_school, school, gaps):
         if bit in gaps:
             number, unit = figure
             here, there = _number(getattr(school, name)), _number(getattr(source_school, name))
-            detail = f"{number.format(here)}{unit} ({source_school.name}: {number.format(there)})"
+            detail = f"{number.format(here)}{unit}, vs {number.format(there)}"
             candidates.append((gaps[bit], label, detail))
     if gaps.get(OWNERSHIP_BIT) == 0.0:
         candidates.append((CATEGORY_GAP, f"Also {school.get_ownership_display().lower()}", "Same type of school"))

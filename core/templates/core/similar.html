@@ -20,7 +20,8 @@
 </section>
 {% else %}
 <section class="college-results" aria-labelledby="similar-count">
-  <header class="result-head"><h2 id="similar-count">{{ results|length }} similar college{{ results|length|pluralize }}</h2></header>
+  <header class="result-head"><h2 id="similar-count">{{ results|length }} similar college{{ results|length|pluralize }}</h2>
+    <p class="similar-hint">“vs” is the figure at {{ school.name }}.</p></header>
   <ol class="similar-list">
   {% for result in results %}{% with school=result.institution %}
     <li class="college-row">
@@ -31,7 +32,7 @@
       <ul class="similar-reasons" aria-label="Why it is similar">
         {% for reason in result.reasons %}<li><b>{{ reason.label }}</b> {{ reason.detail }}</li>{% endfor %}
       </ul>
-      {% include "core/find_similar_link.html" %}
+      <a class="find-similar similar-more" href="{% url 'similar_colleges' school.unitid %}">More like this one <span aria-hidden="true">→</span><span class="visually-hidden"> ({{ school.name }})</span></a>
     </li>
   {% endwith %}{% endfor %}
   </ol>

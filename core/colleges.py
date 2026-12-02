@@ -120,7 +120,7 @@ class CollegeFilters(forms.Form):
         if values["q"]:
             add("q", values["q"])
         for state in values["state"]:
-            add("state", state, state)
+            add("state", compass.STATE_NAMES.get(state, state), state)
         if values["ownership"]:
             add("ownership", Institution.Ownership(values["ownership"]).label)
         for field, label in (("tuition_max", "Tuition ≤ ${:,}"), ("size_min", "Students ≥ {:,}"),
