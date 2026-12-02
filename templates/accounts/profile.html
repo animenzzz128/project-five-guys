@@ -9,7 +9,7 @@
 {% block content %}
 <header class="page-head profile-head">
   <div>
-    <p class="eyebrow"><span class="spectrum">Your profile</span></p>
+    <p class="label">Your profile</p>
     <h1>{% if academic.preferred_name %}{{ academic.preferred_name }}{% else %}Your profile{% endif %}</h1>
     <p>Your grades, tests, goals and activities in one place, so every search starts from you.</p>
   </div>
@@ -33,17 +33,16 @@
   </section>
 {% else %}
   <section class="profile-progress glass" aria-labelledby="progress-title" style="--p: {{ completeness }}">
-    <div class="profile-meter" role="img" aria-label="{% widthratio completeness 1 100 %}% complete">
-      <span class="profile-meter-fill"></span>
-    </div>
-    <div class="profile-progress-text">
-      <h2 id="progress-title" class="card-label">{% widthratio completeness 1 100 %}% complete</h2>
+    <h2 id="progress-title" class="profile-percent"><span aria-hidden="true"><b class="num">{% widthratio completeness 1 100 %}%</b> complete</span><span class="visually-hidden">{% widthratio completeness 1 100 %}% complete</span></h2>
+    <div class="profile-progress-body">
+      <div class="profile-meter" aria-hidden="true"><span class="profile-meter-fill"></span></div>
       <ul class="section-checks">
         {% for key, title, done in sections %}
-          <li class="{% if done %}is-done{% endif %}">
-            {% if done %}<svg viewBox="0 0 16 16" aria-hidden="true"><path d="M4 8.4 6.8 11 12 5.4" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/></svg>{% endif %}
-            {{ title }}<span class="visually-hidden">{% if done %} (done){% else %} (not yet){% endif %}</span>
-          </li>
+          {% if done %}
+          <li class="is-done"><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M4 8.4 6.8 11 12 5.4" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/></svg>{{ title }}<span class="visually-hidden"> (done)</span></li>
+          {% else %}
+          <li><a href="{% url 'profile_edit' %}#section-{{ key }}">Add {{ title|lower }}</a></li>
+          {% endif %}
         {% endfor %}
       </ul>
     </div>

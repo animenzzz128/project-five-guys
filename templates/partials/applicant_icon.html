@@ -1,16 +1,15 @@
-{# Illustrated icon tile for one "I am a…" option. Usage: {% include "partials/applicant_icon.html" with kind="high_school" %} #}
-<span class="tile tile-lg tile-{{ kind }}" aria-hidden="true">
+{# Line icon for one "I am a…" option. Usage: {% include "partials/applicant_icon.html" with kind="high_school" %} #}
+{# One style for every icon in the app: 24 grid, 2px stroke, round joins, no fills. #}
+<span class="tile tile-{{ kind }}" aria-hidden="true">
+  <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
   {% if kind == "high_school" %}
-    {# backpack #}
-    <svg viewBox="0 0 24 24"><path d="M9 5.5V5a3 3 0 0 1 6 0v.5" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/><rect x="4.5" y="6" width="15" height="15" rx="4.5" fill="currentColor"/><rect x="8" y="13.5" width="8" height="5" rx="1.6" fill="currentColor" opacity=".55"/><path d="M8 10.5h8" stroke="#ff8a3d" stroke-width="1.4" stroke-linecap="round" opacity=".7"/></svg>
+    <path d="M9 6V5a3 3 0 0 1 6 0v1"/><rect x="5" y="6" width="14" height="15" rx="4"/><path d="M9 14h6v3H9z"/>
   {% elif kind == "college" %}
-    {# graduation cap #}
-    <svg viewBox="0 0 24 24"><path d="M12 4 1.8 9 12 14l10.2-5z" fill="currentColor"/><path d="M6 11.3v4.2c0 1.8 2.7 3.3 6 3.3s6-1.5 6-3.3v-4.2L12 14.3z" fill="currentColor" opacity=".75"/><path d="M20.4 9.8v5.4" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/><circle cx="20.4" cy="16.2" r="1.3" fill="currentColor"/></svg>
+    <path d="M2.5 9.5 12 5l9.5 4.5L12 14z"/><path d="M6.5 11.5V16c0 1.4 2.5 2.5 5.5 2.5s5.5-1.1 5.5-2.5v-4.5"/><path d="M21.5 9.5V15"/>
   {% elif kind == "professional" %}
-    {# briefcase #}
-    <svg viewBox="0 0 24 24"><path d="M9 7.5V6a2 2 0 0 1 2-2h2a2 2 0 0 1 2 2v1.5" fill="none" stroke="currentColor" stroke-width="1.8"/><rect x="3" y="7.5" width="18" height="12.5" rx="3.2" fill="currentColor"/><path d="M3.4 12.6c2.6 1.2 5.5 1.8 8.6 1.8s6-.6 8.6-1.8" fill="none" stroke="#1d6fe0" stroke-width="1.3" opacity=".55"/><rect x="10.6" y="12.6" width="2.8" height="2.6" rx=".8" fill="#1d6fe0" opacity=".7"/></svg>
+    <rect x="3" y="8" width="18" height="12" rx="2.5"/><path d="M9 8V6.5A1.5 1.5 0 0 1 10.5 5h3A1.5 1.5 0 0 1 15 6.5V8"/><path d="M3 13h18"/>
   {% else %}
-    {# a grown-up and a kid #}
-    <svg viewBox="0 0 24 24"><circle cx="8.5" cy="7" r="3.2" fill="currentColor"/><path d="M2.5 20c0-3.6 2.7-6.2 6-6.2s6 2.6 6 6.2z" fill="currentColor"/><circle cx="17" cy="10" r="2.5" fill="currentColor" opacity=".8"/><path d="M13.6 20c.3-2.8 1.7-4.6 3.4-4.6 2 0 3.6 2 3.6 4.6z" fill="currentColor" opacity=".8"/></svg>
+    <circle cx="8.5" cy="8" r="3"/><path d="M3 20c0-3 2.5-5.5 5.5-5.5S14 17 14 20"/><circle cx="17.5" cy="11" r="2.2"/><path d="M15 20c.2-2.4 1.2-4 2.5-4 1.6 0 3 1.7 3 4"/>
   {% endif %}
+  </svg>
 </span>
