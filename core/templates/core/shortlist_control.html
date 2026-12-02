@@ -1,5 +1,5 @@
 {% if user.is_authenticated %}
-<form class="bookmark-form{% if item_id %} is-saved{% endif %}" method="post" action="{% if item_id %}{% url 'shortlist_remove' item_id %}{% else %}{% url 'shortlist_add' school.unitid %}{% endif %}">
+<form class="bookmark-form{% if item_id %} is-saved{% endif %}" method="post" action="{% if item_id %}{% url 'shortlist_remove' item_id %}{% else %}{% url 'shortlist_add' school.unitid %}{% endif %}"{% if item_id %} data-confirm-remove="{{ school.name }}"{% endif %}>
   {% csrf_token %}
   <input type="hidden" name="next" value="{{ request.get_full_path }}">
   <button class="save" type="submit" title="{% if item_id %}Remove from shortlist{% else %}Add to shortlist{% endif %}">

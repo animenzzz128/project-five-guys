@@ -1,15 +1,14 @@
 {% extends "base.html" %}
 
 {% block title %}Sign up · Admit Compass{% endblock %}
-{% block main_class %}auth-page{% endblock %}
+{% block main_class %}page-full auth-page{% endblock %}
 
 {% block content %}
 <div class="auth-grid">
-  {% include "registration/_auth_intro.html" with cta="Get started" %}
+  {% include "registration/_auth_intro.html" with cta="Create an account" title="Keep the schools you like." %}
 
-  <section id="account" class="auth-card card" aria-labelledby="signup-title">
-    <p class="card-label">Sign up</p>
-    <h2 id="signup-title" class="card-title">Create your account</h2>
+  <section id="account" class="auth-card" aria-labelledby="signup-title">
+        <h2 id="signup-title" class="card-title">Create your account</h2>
 
     <form method="post" action="{% url 'signup' %}" class="form" novalidate>
       {% csrf_token %}

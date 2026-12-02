@@ -8,7 +8,7 @@ from django.db import migrations, models
 class Migration(migrations.Migration):
 
     dependencies = [
-        ('ai', '0001_search_interpretation'),
+        ('ai', '0002_ai_usage'),
         migrations.swappable_dependency(settings.AUTH_USER_MODEL),
     ]
 

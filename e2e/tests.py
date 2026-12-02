@@ -22,7 +22,7 @@ from core.similarity import build_profiles
 
 # Pages every visitor can reach without logging in.
 PUBLIC_PAGES = [
-    "/", "/login/", "/signup/", "/fd986fa",
+    "/", "/login/", "/signup/", "/fd986fa", "/about/",
     # College search, a college, and "Find similar" (#7, #16). AccessibilityTests
     # creates the schools these need (see COLLEGES below).
     "/colleges/", "/colleges/1001/", "/colleges/1001/similar/",
@@ -43,21 +43,7 @@ BLOCKING_IMPACTS = {"critical", "serious"}
 # Known problems that already exist on main, as (path, axe rule id). Each one
 # has an issue; remove the entry when that issue is fixed. Anything new still
 # fails the build, so the list can only shrink.
-KNOWN_ISSUES = {
-    # Landing page pastel tags and grey text, #29. Exact elements only, so a
-    # NEW low-contrast element on "/" still fails. Delete entries as #29 is fixed.
-    ("/", "color-contrast"): {
-        ".feature-full.feature.glass > .feature-copy > .soon",
-        ".feature-wide.feature.glass > .feature-copy > .soon",
-        ".feature.glass:nth-child(2) > .feature-copy > .soon",
-        ".group-head > .tag-community.group-tag",
-        ".group-head > .tag-why.group-tag",
-        ".link-row:nth-child(1) > .tag-why.group-tag",
-        ".link-row:nth-child(2) > .tag-community.group-tag",
-        ".tag-curious",
-        ".well-hint",
-    },
-}
+KNOWN_ISSUES = {}
 
 
 @tag("e2e")

@@ -6,12 +6,16 @@ from django.shortcuts import redirect
 from django.urls import reverse
 from django.views.decorators.http import require_POST
 
+from core.models import Institution
+
 from .client import AIBadOutput, AILimitReached, AIUnavailable
 from .models import SearchInterpretation
 from .search import MAX_NAME, MAX_TEXT, available_states, normalize, parse_sentence
 
 SESSION_TEXT = "ai_search_text"  # keeps the box filled after any outcome
 UNAVAILABLE = "AI search is unavailable right now, showing a plain name search."
+UNAVAILABLE_SENTENCE = ("AI search is unavailable right now. Your sentence is still in the box; "
+                        "meanwhile the filters below work without it.")
 
 
 def _colleges(params=None):
@@ -36,11 +40,18 @@ def ask(request):
     try:
         raw = parse_sentence(text, request.user)
     except AILimitReached:
-        messages.warning(request, "You've used today's AI searches.")
+        messages.warning(request, "You've used today's AI searches. They reset at midnight UTC; the filters below still work.")
         return _colleges()
     except (AIUnavailable, AIBadOutput):
-        messages.info(request, UNAVAILABLE)
-        return _colleges({"q": text[:MAX_NAME]})
+        # Fall back to a name search only when the words really are part of a
+        # college's name ("Michigan"). A whole sentence is not a name, and
+        # searching for it would just come back empty.
+        name = text[:MAX_NAME]
+        if Institution.objects.filter(name__icontains=name).exists():
+            messages.info(request, UNAVAILABLE)
+            return _colleges({"q": name})
+        messages.info(request, UNAVAILABLE_SENTENCE)
+        return _colleges()
 
     if raw.get("intent") == "out_of_scope":
         messages.info(request, "That doesn't look like a college search. Describe the kind of college you want.")
