@@ -8,6 +8,7 @@ from django.views.decorators.http import require_POST
 
 from .client import AIBadOutput, AILimitReached, AIUnavailable
 from .models import SearchInterpretation
+from .usage import daily_limit
 from .search import MAX_NAME, MAX_TEXT, available_states, normalize, parse_sentence
 
 SESSION_TEXT = "ai_search_text"  # keeps the box filled after any outcome
@@ -36,7 +37,10 @@ def ask(request):
     try:
         raw = parse_sentence(text, request.user)
     except AILimitReached:
-        messages.warning(request, "You've used today's AI searches. They reset at midnight UTC; the filters below still work.")
+        if daily_limit("search_parse") == 0:
+            messages.info(request, "AI search is turned off right now; the filters below still work.")
+        else:
+            messages.warning(request, "You've used today's AI searches. They reset at midnight UTC; the filters below still work.")
         return _colleges()
     except (AIUnavailable, AIBadOutput):
         messages.info(request, UNAVAILABLE)
