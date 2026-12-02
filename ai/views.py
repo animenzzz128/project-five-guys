@@ -38,7 +38,7 @@ def ask(request):
     try:
         raw = parse_sentence(text, request.user)
     except AILimitReached:
-        messages.warning(request, "You've used today's AI searches.")
+        messages.warning(request, "You've used today's AI searches. They reset at midnight UTC; the filters below still work.")
         return _colleges()
     except (AIUnavailable, AIBadOutput):
         messages.info(request, UNAVAILABLE)

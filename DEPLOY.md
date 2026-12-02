@@ -31,6 +31,7 @@ request after that takes about a minute.
 | `ALLOWED_HOSTS`, `CSRF_TRUSTED_ORIGINS` | not needed | Render's own hostname is added automatically from `RENDER_EXTERNAL_HOSTNAME`; set these only for a custom domain |
 | `OPENROUTER_API_KEY` | team's OpenRouter key (secret) | Render dashboard → Environment; without it AI features fall back instead of calling the LLM |
 | `OPENROUTER_MODEL` | optional, e.g. `openai/gpt-4o-mini` (the default) | Render dashboard → Environment |
+| `AI_DAILY_LIMIT` | optional, AI requests per user per UTC day (default 30, 0 turns AI off); `AI_DAILY_LIMIT_<TASK>` gives one task its own limit | Render dashboard → Environment |
 
 Python version comes from `.python-version` (3.12).
 

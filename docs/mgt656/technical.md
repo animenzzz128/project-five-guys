@@ -15,8 +15,9 @@ requests that delivered it and how to see it working, then our testing strategy.
 | 6 | Retrieval over our own data with pgvector: "Find similar" (AI) | [#32](https://github.com/animenzzz128/project-five-guys/pull/32) | any college → **Find similar** |
 | 7 | Structured LLM output that drives app behavior: one-sentence search (AI) | [#39](https://github.com/animenzzz128/project-five-guys/pull/39), [#45](https://github.com/animenzzz128/project-five-guys/pull/45), [#46](https://github.com/animenzzz128/project-five-guys/pull/46) | `/colleges/` while logged in |
 
-Planned: an evaluation set run like tests ([#44](https://github.com/animenzzz128/project-five-guys/issues/44))
-and per-user AI usage limits ([#49](https://github.com/animenzzz128/project-five-guys/issues/49)).
+| 8 | Per-user daily AI usage limits (AI / Backend) | [#49](https://github.com/animenzzz128/project-five-guys/issues/49) | `/colleges/` while logged in: "N of 30 AI searches left today" |
+
+Planned: an evaluation set run like tests ([#44](https://github.com/animenzzz128/project-five-guys/issues/44)).
 
 ## 1. CI: every pull request is tested and linted
 
@@ -260,6 +261,16 @@ filter by**. The LLM never names a school or a number the student sees.
    (`ai/templatetags/ai_search.py`) reads `interp` only when it belongs to the
    viewer, so a shared link never shows someone else's sentence.
 
+**Searchable traits (tags).** `must.tags` lets the LLM name fixed traits —
+city, suburb, town, rural, liberal arts, religious, not religious, HBCU — and
+`core/tags.py` maps each to one query over a federal field (LOCALE, CCBASIC,
+RELAFFIL, HBCU from the same Scorecard institution release, file
+`traits.csv.gz`). The LLM never decides which school qualifies. A school that
+does not report the field never matches. Until the traits are imported, a tag
+shows under **Can't filter by** ("not loaded in our data yet") instead of
+emptying the list. Beaches, weather and scenery are still not data we have, and
+stay under **Can't filter by**.
+
 **Failure handling.** LLM unavailable or invalid twice → a plain name search
 with "AI search is unavailable right now"; daily limit (Package 2) → "You've
 used today's AI searches", text kept. Never a 500.
@@ -283,6 +294,27 @@ too-long input, both fallbacks, the limit, logged-out redirect, another user's
 `interp`, chip removal, pagination of ranked results, relax suggestions). Not
 tested automatically: the real model's choices; that is what the evaluation
 set (Sprint 4, `manage.py ai_eval search_parse`) is for.
+
+## 8. Per-user daily AI usage limits (#49)
+
+**What it is.** Every LLM request goes through `ai.client.complete_json`, which
+calls `ai.usage.check_and_record(user, task)` right before the request leaves
+the server. That function locks the user's row, counts the user's `AIUsage`
+rows since 00:00 UTC, and either records one more row or raises
+`AILimitReached`. All tasks share `AI_DAILY_LIMIT` (default 30); a task can get
+its own limit with `AI_DAILY_LIMIT_<TASK>` and is then counted on its own. A
+request that fails before reaching the model (no API key, empty or too-long
+input) records nothing. `/colleges/` shows how many AI searches are left, and
+once they are used up it says when they reset while the plain filters keep
+working. Staff see every request under **AI usage** in the Django admin.
+
+**Why.** It keeps the OpenRouter bill bounded and one runaway user (or script)
+from using everyone's capacity, and it gives the rest of the AI features (resume
+import, chat) the same guard for free.
+
+**Tests.** `ai/test_usage.py`: under, at and past the limit, per-user counts,
+the UTC daily reset, shared vs per-task limits, a missing key using nothing,
+and the messages on `/colleges/`.
 
 ## Testing strategy
 

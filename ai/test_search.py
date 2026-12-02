@@ -4,7 +4,7 @@ from django.test import SimpleTestCase
 from ai.search import MAX_SIZE, MAX_TUITION, SCHEMA, normalize, relax
 
 ALL = {"CT", "MA", "NY", "CA", "MI"}
-NO_SCHOOL = {"find_school": lambda name: [], "find_majors": lambda keyword: []}
+NO_SCHOOL = {"find_school": lambda name: [], "find_majors": lambda keyword: [], "traits_loaded": lambda: True}
 
 
 def reasons(notes):
@@ -208,3 +208,35 @@ class RelaxGivesUpTests(SimpleTestCase):
     def test_invalid_after_loosening_returns_the_original(self):
         params = {"max_cost": "40000"}
         self.assertEqual(relax(params, lambda p: 0 if p is params else None), (params, []))
+
+class TagTests(SimpleTestCase):
+    def test_tags_become_a_tag_filter(self):
+        params, notes = run(must(tags=["liberal_arts", "rural", "liberal_arts"]))
+        self.assertEqual((params, notes), ({"tag": ["liberal_arts", "rural"]}, []))
+
+    def test_tags_are_noted_when_traits_are_not_loaded(self):
+        params, notes = run(must(tags=["hbcu"]), traits_loaded=lambda: False)
+        self.assertEqual(params, {})
+        self.assertEqual(reasons(notes), {"HBCU": "This trait is not loaded in our data yet"})
+
+    def test_schema_rejects_unknown_tags(self):
+        jsonschema.validate(must(tags=["city", "hbcu"]), SCHEMA)
+        with self.assertRaises(jsonschema.ValidationError):
+            jsonschema.validate(must(tags=["beach"]), SCHEMA)
+
+
+class TagRelaxAndSyncTests(SimpleTestCase):
+    def test_schema_tags_match_core_tags(self):
+        from core.tags import TAGS
+        enum = SCHEMA["properties"]["must"]["properties"]["tags"]["items"]["enum"]
+        self.assertEqual(set(enum), set(TAGS))
+
+    def test_contradicting_religion_tags_are_dropped_with_a_note(self):
+        params, notes = run(must(tags=["religious", "not_religious", "city"]))
+        self.assertEqual(params, {"tag": ["city"]})
+        self.assertIn("religious and not religious", reasons(notes))
+
+    def test_tags_relax_last(self):
+        params, notes = relax({"state": ["MA"], "tag": ["hbcu"]}, lambda p: 0 if "tag" in p else 2)
+        self.assertEqual(params, {"state": ["CT", "MA", "ME", "NH", "RI", "VT"]})
+        self.assertEqual(notes[-1]["phrase"], "HBCU")
