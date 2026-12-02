@@ -21,6 +21,7 @@ from pathlib import Path
 
 from core.models import Institution
 from core.ranking import FACTORS, MAX_WEIGHT, match_majors, prefer_param
+from core.tags import TAGS
 
 from .client import complete_json
 from .regions import REGIONS
@@ -59,6 +60,11 @@ must = hard requirements, things a college has to satisfy:
   15000; "fewer than 5,000 students" -> size_max 5000; "at least 20,000 students" -> size_min 20000;
   admission and graduation rates as fractions 0-1; min_earnings in US dollars.
 - "mid-sized" is a range the student means literally: size_min 5000 and size_max 15000.
+- tags, only when stated: "city" (in a city, urban), "suburb", "town" (small town), "rural" (countryside),
+  "liberal_arts" (a liberal arts college), "religious" (a Christian / Catholic / church-affiliated school),
+  "not_religious" (secular, no religious affiliation), "hbcu" (historically Black college). Several place tags
+  mean any of them ("city or suburb"). A specific denomination is still just "religious"; also list the
+  denomination itself under unsupported. Beaches, weather and scenery are NOT tags: put them under unsupported.
 
 prefer = soft preferences: vague or comparative wishes that should rank colleges, not exclude them. Use only these
 factors, weight 1 (nice to have), 2 (important) or 3 (the student stresses it, e.g. "most of all"):
@@ -92,6 +98,11 @@ def available_states():
     return set(_shown_schools().exclude(state="").values_list("state", flat=True).distinct())
 
 
+def traits_loaded():
+    """True once the Scorecard traits behind the tags are in the database (`import_scorecard`)."""
+    return _shown_schools().filter(locale__isnull=False).exists()
+
+
 def find_school(name):
     """UNITIDs of the listed colleges whose name matches `name`, ignoring case (at most two)."""
     return list(_shown_schools().filter(name__iexact=name.strip()).values_list("unitid", flat=True)[:2])
@@ -116,7 +127,8 @@ def _range(params, notes, must, low_key, high_key, convert, label):
             params[key] = value
 
 
-def normalize(raw, states_with_colleges, find_school=find_school, find_majors=match_majors):
+def normalize(raw, states_with_colleges, find_school=find_school, find_majors=match_majors,
+              traits_loaded=traits_loaded):
     """Map a validated search_parse reply to `/colleges/` params plus notes for what was not applied.
 
     Returns (params, notes): params is {name: str | list[str]} in the list's own names; notes is
@@ -156,6 +168,13 @@ def normalize(raw, states_with_colleges, find_school=find_school, find_majors=ma
     completion = _fraction(must.get("min_completion"))
     if completion is not None:
         params["min_completion"] = completion
+
+    tags = list(dict.fromkeys(name for name in must.get("tags") or [] if name in TAGS))
+    if tags and traits_loaded():
+        params["tag"] = tags
+    elif tags:
+        for name in tags:
+            notes.append({"phrase": TAGS[name].label, "reason": "This trait is not loaded in our data yet"})
 
     weights = {}
     for wish in raw.get("prefer") or []:

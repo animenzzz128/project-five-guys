@@ -11,7 +11,7 @@ dashboard (and in your own untracked `.env`).
 - **Database:** Neon Postgres project, connected through `DATABASE_URL`.
 - **Build** (`build.sh`): install → `collectstatic` → `migrate` → `seed` (once
   D's seed command exists).
-- **Start:** `gunicorn config.wsgi:application --bind 0.0.0.0:$PORT`.
+- **Start:** `gunicorn config.wsgi:application --bind 0.0.0.0:$PORT --timeout 90`. The 90-second worker timeout leaves room for AI requests (resume import waits up to 30 s per attempt and retries once). The production service sets its start command in the Render dashboard, so change it there too.
 - **Health check:** `GET /healthz` returns `{"status": "ok"}` when the app can
   reach the database, `503` otherwise.
 
@@ -31,6 +31,7 @@ request after that takes about a minute.
 | `ALLOWED_HOSTS`, `CSRF_TRUSTED_ORIGINS` | not needed | Render's own hostname is added automatically from `RENDER_EXTERNAL_HOSTNAME`; set these only for a custom domain |
 | `OPENROUTER_API_KEY` | team's OpenRouter key (secret) | Render dashboard → Environment; without it AI features fall back instead of calling the LLM |
 | `OPENROUTER_MODEL` | optional, e.g. `openai/gpt-4o-mini` (the default) | Render dashboard → Environment |
+| `AI_DAILY_LIMIT` | optional, AI requests per user per UTC day (default 30, 0 turns AI off); `AI_DAILY_LIMIT_<TASK>` gives one task its own limit | Render dashboard → Environment |
 
 Python version comes from `.python-version` (3.12).
 

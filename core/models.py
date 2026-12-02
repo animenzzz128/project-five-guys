@@ -57,6 +57,14 @@ class Institution(models.Model):
     median_earnings_10yr = models.PositiveIntegerField(null=True, blank=True)
     median_debt = models.PositiveIntegerField(null=True, blank=True)
 
+    # --- searchable traits (Sprint 3), from the same Scorecard release; null = not reported ---
+    locale = models.PositiveSmallIntegerField(null=True, blank=True, help_text="Scorecard LOCALE code (11-43).")
+    religious_affiliation = models.SmallIntegerField(null=True, blank=True,
+                                                     help_text="Scorecard RELAFFIL code; null = none or not reported.")
+    hbcu = models.BooleanField(null=True, blank=True, help_text="Historically Black college or university (HBCU).")
+    carnegie_basic = models.SmallIntegerField(null=True, blank=True,
+                                              help_text="Carnegie basic classification (Scorecard CCBASIC).")
+
     # --- provenance ---
     data_release = models.CharField(
         max_length=20,

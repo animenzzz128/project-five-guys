@@ -364,6 +364,14 @@ a.chip:hover { border-color: var(--line); }
 .footer-inner { display: flex; align-items: center; justify-content: space-between; gap: 16px; max-width: var(--wrap); margin: 0 auto; padding: 18px var(--gutter); }
 .footer p { color: var(--ink-3); font-size: .875rem; max-width: 46em; }
 
+/* Links inside running text are underlined, not told apart by colour alone (axe link-in-text-block). */
+.footer a,
+.about a {
+  color: inherit;
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+
 /* ---------- Flash messages (inline, never a pop-up) ---------- */
 .flash { list-style: none; margin: 0 0 24px; padding: 0; display: grid; gap: 8px; }
 .page-full .flash { max-width: var(--wrap); margin: 16px auto; padding-inline: var(--gutter); }
@@ -606,6 +614,28 @@ a.state:hover, a.state:focus-visible { transform: scale(1.14); outline: 2px soli
 .faq summary::after { content: "+"; font: 500 1.6rem/1 var(--sans); transition: transform .15s ease; }
 .faq details[open] summary::after { transform: rotate(45deg); }
 .faq details p { padding: 0 0 20px; color: var(--ink-2); max-width: 36em; }
+.faq-more { margin-top: 18px; font-weight: 650; }
+
+/* ---------- About our data ---------- */
+.about { max-width: 64rem; }
+.about-sec { margin-top: clamp(36px, 6vw, 64px); }
+.about-sec h2 { font-size: clamp(1.75rem, 4vw, 2.5rem); margin-bottom: 18px; }
+.about-facts { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); margin: 0; overflow: hidden; }
+.about-facts > div { padding: clamp(18px, 3vw, 26px); border-top: 1px solid var(--hair); }
+.about-facts > div:nth-child(-n+2) { border-top: 0; }
+.about-facts > div:nth-child(even) { border-left: 1px solid var(--hair); }
+.about-facts dt { font-weight: 650; margin-bottom: 6px; }
+.about-facts dd { margin: 0; color: var(--ink-2); }
+.about-steps { list-style: none; margin: 0; padding: 0; grid-template-columns: repeat(4, minmax(0, 1fr)); }
+.about-note, .about-lead { margin-top: 16px; color: var(--ink-2); max-width: 40em; }
+.about-lead { margin-top: 0; font-size: 1.125rem; }
+.about .faq { max-width: none; }
+@media (max-width: 900px) { .about-steps { grid-template-columns: repeat(2, minmax(0, 1fr)); } .about-steps .do:nth-child(3) { border-left: 0; } .about-steps .do:nth-child(n+3) { border-top: 1px solid var(--line); } }
+@media (max-width: 640px) {
+  .about-facts { grid-template-columns: 1fr; }
+  .about-facts > div:nth-child(2) { border-top: 1px solid var(--hair); }
+  .about-facts > div:nth-child(even) { border-left: 0; }
+}
 
 .closing { background: var(--ink); color: var(--bg); }
 .closing .wrap { padding-block: clamp(48px, 8vw, 104px); }
@@ -811,7 +841,8 @@ a.state:hover, a.state:focus-visible { transform: scale(1.14); outline: 2px soli
 .ai-search .ai-search-examples { margin: 12px 0 0; }
 .ai-search .ai-search-examples button { border: 1px solid var(--hair); background: var(--card); color: var(--ink); }
 .ai-search .ai-search-examples button:hover { border-color: var(--line); background: var(--card); }
-.ai-search .ai-search-note { margin-top: 8px; }
+.ai-search .ai-search-quota, .ai-search .ai-search-note { margin: 8px 0 0; font-size: .8rem; color: var(--ink-2); }
+.ai-search .ai-search-quota + .ai-search-note { margin-top: 2px; }
 .ai-search .ai-result { max-width: 52rem; }
 
 /* On smaller screens the Filters button lifts the filter panel up as a sheet above the bar. */

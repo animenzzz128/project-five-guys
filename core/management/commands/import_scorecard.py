@@ -39,6 +39,30 @@ def import_institutions():
     return count
 
 
+TRAITS = SNAPSHOT / "traits.csv.gz"  # LOCALE, RELAFFIL, HBCU, CCBASIC (scripts/prepare_scorecard_traits.py)
+TRAIT_FIELDS = ("locale", "religious_affiliation", "hbcu", "carnegie_basic")
+
+
+def import_traits(school_ids):
+    """Set the searchable traits (core/tags.py) from traits.csv.gz, if the snapshot has it."""
+    if not TRAITS.exists():
+        return 0
+    count = 0
+    for batch in batched(records(TRAITS.name), 500):
+        schools = []
+        for row in batch:
+            pk = school_ids.get(int(row["unitid"]))
+            if pk is None:
+                continue
+            values = {field: (row[field] if row[field] != "" else None) for field in TRAIT_FIELDS}
+            if values["hbcu"] is not None:
+                values["hbcu"] = values["hbcu"] == "1"
+            schools.append(Institution(pk=pk, **values))
+        Institution.objects.bulk_update(schools, TRAIT_FIELDS)
+        count += len(schools)
+    return count
+
+
 def import_fields(school_ids):
     count = 0
     for batch in batched(records("programs.csv.gz"), 500):
@@ -67,8 +91,10 @@ class Command(BaseCommand):
         institutions = import_institutions()
         school_ids = dict(Institution.objects.filter(data_release=SCHOOL_RELEASE).values_list("unitid", "pk"))
         fields = import_fields(school_ids)
+        traits = import_traits(school_ids)
         call_command("apply_catalog_links", stdout=self.stdout)
         call_command("import_programs", str(DATA / "cs_programs.csv"), stdout=self.stdout)
         profiles = build_profiles()  # "Find similar" vectors (#16)
         self.stdout.write(f"Imported {institutions} institutions and {fields} federal fields of study.")
+        self.stdout.write(f"Set searchable traits for {traits} institutions.")
         self.stdout.write(f"Built similarity profiles for {profiles} institutions.")

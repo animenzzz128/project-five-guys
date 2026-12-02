@@ -13,10 +13,19 @@
     <h1>Edit your profile</h1>
     <p>Fill in what you know. Every field is optional, and you can come back any time.</p>
   </div>
+  {% if not imported %}<a class="key" href="{% url 'profile_import' %}">Fill from my resume</a>{% endif %}
 </header>
 
 <form method="post" action="{% url 'profile_edit' %}" class="profile-form" novalidate>
   {% csrf_token %}
+  {% if imported %}
+    <div class="import-summary glass" role="status">
+      <p><b>We filled in your profile from your resume.</b> Fields we changed are marked in purple. Check them, fix anything that's off, then save. Nothing is saved until you do.</p>
+      {% if imported.imported %}<p class="import-list"><span>Filled:</span> {{ imported.imported|join:", " }}</p>{% endif %}
+      {% if imported.new_activities or imported.new_honors %}<p class="import-list"><span>Added:</span> {% if imported.new_activities %}{{ imported.new_activities }} activit{{ imported.new_activities|pluralize:"y,ies" }}{% endif %}{% if imported.new_activities and imported.new_honors %} and {% endif %}{% if imported.new_honors %}{{ imported.new_honors }} honor{{ imported.new_honors|pluralize }}{% endif %}</p>{% endif %}
+      {% if imported.dropped %}<p class="import-list"><span>Skipped, didn't look right:</span> {{ imported.dropped|join:", " }}</p>{% endif %}
+    </div>
+  {% endif %}
   {% if has_errors %}<p class="form-alert" role="alert">Some answers need a fix. They're marked below, and nothing you typed was lost.</p>{% endif %}
   {% if form.non_field_errors %}<p class="form-alert">{{ form.non_field_errors|join:" " }}</p>{% endif %}
 

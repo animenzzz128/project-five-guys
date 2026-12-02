@@ -1,0 +1,61 @@
+{% extends "base.html" %}
+{# Where the data comes from, how the AI search works, privacy, FAQ (#64, owner A). Layout: B (#57). #}
+{% block title %}About our data · Admit Compass{% endblock %}
+{% block content %}
+<article class="about">
+  <header class="page-head">
+    <h1>About our data</h1>
+    <p>Admit Compass helps you build a college shortlist from public federal data. Every school and every figure you see comes from the sources below, not from the AI.</p>
+  </header>
+
+  <section class="about-sec" aria-labelledby="sources-title">
+    <h2 id="sources-title">Where the numbers come from</h2>
+    <dl class="about-facts card">
+      <div>
+        <dt>Schools and figures</dt>
+        <dd>The U.S. Department of Education's <a href="https://collegescorecard.ed.gov/data/">College Scorecard</a>{% if release %} ({{ release }}){% endif %}{% if schools %}: {{ schools|floatformat:"0g" }} colleges that award bachelor's degrees{% endif %}. Each college page links to its official Scorecard page so you can check any figure.</dd>
+      </div>
+      <div>
+        <dt>Fields of study</dt>
+        <dd>The Scorecard Field of Study file{% if fields %}: {{ fields|floatformat:"0g" }} bachelor's programs{% endif %}. Some programs also link to the school's own catalog page, checked one by one.</dd>
+      </div>
+      <div>
+        <dt>What the figures mean</dt>
+        <dd>Cost is the average yearly total for students paying full price: tuition, fees, housing, food and books. Earnings are the median for students working ten years after they started. Graduation is the share finishing within six years at four-year schools.</dd>
+      </div>
+      <div>
+        <dt>Missing figures</dt>
+        <dd>A school that doesn't report a figure shows “Not reported”. We never fill a gap with 0 or an average.</dd>
+      </div>
+    </dl>
+  </section>
+
+  <section class="about-sec" aria-labelledby="ai-title">
+    <h2 id="ai-title">How the AI search works</h2>
+    <ol class="do-grid about-steps">
+      <li class="do"><p class="do-n">1</p><h3>You say it</h3><p>Describe the college you want in one sentence, in English or Chinese.</p></li>
+      <li class="do"><p class="do-n">2</p><h3>AI sets filters</h3><p>A model turns the sentence into filters (state, cost, size…) and preferences (cheaper, smaller…). It is told never to name schools or invent numbers.</p></li>
+      <li class="do"><p class="do-n">3</p><h3>We check and search</h3><p>Our server checks those filters and runs them on the database. The results and their order come from the data.</p></li>
+      <li class="do"><p class="do-n">4</p><h3>Nothing is guessed</h3><p>Anything we can't search by, like campus vibe or weather, is listed under “Can't filter by”. If nothing matches, we say which requirement we loosened.</p></li>
+    </ol>
+    <p class="about-note">Each account can make a limited number of AI requests a day, so the service stays available for everyone. The plain filters are always free to use.</p>
+  </section>
+
+  <section class="about-sec" aria-labelledby="privacy-title">
+    <h2 id="privacy-title">What we do not collect</h2>
+    <p class="about-lead">We never ask for race, ethnicity, gender, family income, home address or phone number. Other users can't see your shortlist or your searches. The sentence you type is sent to the AI model to be understood, so don't include personal details in it.</p>
+  </section>
+
+  <section class="about-sec" aria-labelledby="faq-title">
+    <h2 id="faq-title">Questions</h2>
+    <div class="faq">
+      <details><summary>Is Admit Compass affiliated with any college?</summary><p>No. It is a student project and is not affiliated with, or endorsed by, any college or the Department of Education.</p></details>
+      <details><summary>Can it tell me my chances of admission?</summary><p>Only roughly. If your profile has an SAT or ACT score, each school is marked reach, target or likely, by comparing your score with the school's average and how many applicants it admits. It is not a prediction: grades, essays and activities count too, and we can't see those. We never show a percentage chance.</p></details>
+      <details><summary>Why does a school's cost look higher than what I would pay?</summary><p>Tell us where you're from, on the home page or in your profile, and each school shows the tuition you'd be charged: the in-state rate at public colleges in your home state, the out-of-state rate elsewhere, and the out-of-state rate for international students, which is what most colleges charge them. These are published full prices. Most students pay less after grants and scholarships; each school's net price calculator gives an estimate for your family.</p></details>
+      <details><summary>How current is the data?</summary><p>We load a pinned College Scorecard release{% if release %} ({{ release }}){% endif %}. Federal figures usually describe one or two academic years back.</p></details>
+      <details><summary>Why is a school I know missing?</summary><p>We list institutions that are currently operating and award bachelor's degrees. Schools that only grant certificates, associate or graduate degrees are not included.</p></details>
+      <details><summary>The AI misunderstood my sentence. What can I do?</summary><p>Every filter it set shows as a chip above the results; remove any chip to undo that part, or rephrase the sentence and search again.</p></details>
+    </div>
+  </section>
+</article>
+{% endblock %}

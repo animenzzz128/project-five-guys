@@ -26,3 +26,15 @@
     update();
   });
 })();
+
+/* Resume upload: the AI can take a while, so say so and stop double submits. */
+(function () {
+  var form = document.querySelector("[data-import-form]");
+  if (!form) return;
+  form.addEventListener("submit", function () {
+    var button = form.querySelector("[data-import-submit]");
+    var busy = form.querySelector("[data-import-busy]");
+    if (button) { button.disabled = true; button.textContent = "Reading…"; }
+    if (busy) busy.hidden = false;
+  });
+})();

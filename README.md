@@ -77,6 +77,9 @@ program URL has been verified, the public page labels the school homepage as
 
 Rebuild the compact CSV extracts from those two official ZIP downloads with
 `python scripts/prepare_scorecard.py INSTITUTION.zip FIELD_OF_STUDY.zip core/data/scorecard_2026`.
+The searchable traits (city/suburb/town/rural, liberal arts, religious affiliation, HBCU; see `core/tags.py`)
+come from the same institution ZIP: `python scripts/prepare_scorecard_traits.py INSTITUTION.zip core/data/scorecard_2026`
+writes `traits.csv.gz`, which `import_scorecard` applies when present.
 
 ### Verified official program links
 

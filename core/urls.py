@@ -4,6 +4,7 @@ from . import colleges, shortlists, views
 
 urlpatterns = [
     path("", views.home, name="home"),
+    path("about/", views.about, name="about"),
     path("find/", views.find, name="find"),
     path("programs/", views.programs, name="programs"),
     path("healthz", views.healthz, name="healthz"),

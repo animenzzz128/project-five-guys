@@ -9,7 +9,7 @@ from django.shortcuts import redirect, render
 from django.urls import reverse
 
 from . import compass
-from .models import Institution
+from .models import Institution, Program
 
 logger = logging.getLogger(__name__)
 
@@ -64,6 +64,17 @@ def find(request):
         query[name] = value
     url = reverse("colleges")
     return redirect(f"{url}?{query.urlencode()}" if query else url)
+
+
+def about(request):
+    """Where the data comes from, how the AI search works, what we do not collect, and a short FAQ."""
+    schools = Institution.objects.exclude(data_release=Institution.SAMPLE)
+    context = {
+        "schools": schools.count(),
+        "fields": Program.objects.filter(credential_level=3).count(),
+        "release": schools.values_list("data_release", flat=True).first() or "",
+    }
+    return render(request, "core/about.html", context)
 
 
 def healthz(request):

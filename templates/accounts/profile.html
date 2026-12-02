@@ -13,7 +13,12 @@
     <h1>{% if academic.preferred_name %}{{ academic.preferred_name }}{% else %}Your profile{% endif %}</h1>
     <p>Your grades, tests, goals and activities in one place, so every search starts from you.</p>
   </div>
-  {% if academic %}<a class="key key-primary" href="{% url 'profile_edit' %}">Edit profile</a>{% endif %}
+  {% if academic %}
+    <div class="profile-head-actions">
+      <a class="key" href="{% url 'profile_import' %}">Update from resume</a>
+      <a class="key key-primary" href="{% url 'profile_edit' %}">Edit profile</a>
+    </div>
+  {% endif %}
 </header>
 
 {% if not academic %}
@@ -21,7 +26,10 @@
     <span class="tile tile-search" aria-hidden="true"><svg viewBox="0 0 24 24"><circle cx="12" cy="8" r="4" fill="currentColor"/><path d="M4.5 20a7.5 7.5 0 0 1 15 0z" fill="currentColor"/></svg></span>
     <h2 id="empty-title">Start your profile</h2>
     <p>Add your GPA, test scores and the majors you're curious about. It takes about five minutes, and every field is optional.</p>
-    <a class="key key-primary" href="{% url 'profile_edit' %}">Fill in your profile</a>
+    <div class="profile-head-actions">
+      <a class="key key-primary" href="{% url 'profile_import' %}">Start from my resume</a>
+      <a class="key" href="{% url 'profile_edit' %}">Fill it in by hand</a>
+    </div>
   </section>
 {% else %}
   <section class="profile-progress glass" aria-labelledby="progress-title" style="--p: {{ completeness }}">
