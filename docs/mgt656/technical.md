@@ -248,6 +248,16 @@ filter by**. The LLM never names a school or a number the student sees.
    (`ai/templatetags/ai_search.py`) reads `interp` only when it belongs to the
    viewer, so a shared link never shows someone else's sentence.
 
+**Searchable traits (tags).** `must.tags` lets the LLM name fixed traits —
+city, suburb, town, rural, liberal arts, religious, not religious, HBCU — and
+`core/tags.py` maps each to one query over a federal field (LOCALE, CCBASIC,
+RELAFFIL, HBCU from the same Scorecard institution release, file
+`traits.csv.gz`). The LLM never decides which school qualifies. A school that
+does not report the field never matches. Until the traits are imported, a tag
+shows under **Can't filter by** ("not loaded in our data yet") instead of
+emptying the list. Beaches, weather and scenery are still not data we have, and
+stay under **Can't filter by**.
+
 **Failure handling.** LLM unavailable or invalid twice → a plain name search
 with "AI search is unavailable right now"; daily limit (Package 2) → "You've
 used today's AI searches", text kept. Never a 500.
