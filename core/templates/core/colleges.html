@@ -1,56 +1,121 @@
-{% extends "core/college_base.html" %}{% load static ai_search %}
+{% extends "core/college_base.html" %}{% load static ai_search compass %}
 {% block title %}Find colleges · Admit Compass{% endblock %}
 {% block content %}
-<header class="catalog-head"><h1>Find <span class="spectrum">colleges</span></h1></header>
+<header class="page-head catalog-head"><h1>Find colleges</h1></header>
 {% ai_interpretation as interp %}{% include "ai/search_box.html" %}
-<div class="college-layout">
-  <details class="filter-panel glass" open{% if form.errors %} data-has-errors{% endif %}>
+<div class="college-layout{% if interp %} ai-set{% endif %}">
+  <details class="filter-panel card" open{% if form.errors %} data-has-errors{% endif %}>
     <summary>Filters</summary>
     <form class="college-filters" method="get" action="{% url 'colleges' %}">
       {% for field in form.hidden_fields %}{{ field.errors }}{{ field }}{% endfor %}
       {% for field in form.visible_fields %}
         {% if field.name == "state" %}
-          <details class="state-picker"{% if field.errors %} open{% endif %}>
-            <summary>{{ field.label }}{% if field.value %} ({{ field.value|length }}){% endif %}</summary>
-            {{ field.errors }}{{ field }}
+          {# States are picked on a map, not from an alphabetical list of codes. Each tile is a real checkbox, so it works without script. #}
+          {% state_picker field as picker %}
+          <details class="state-picker{% if interp and field.value %} by-ai{% endif %}" data-state-picker{% if field.errors %} open{% endif %}>
+            <summary><span class="state-summary-label">{{ field.label }}{% if interp and field.value %}<span class="ai-tag">AI</span>{% endif %}</span>
+              <span class="state-summary-value" data-state-summary>{% if picker.selected_names %}{{ picker.selected_names|join:", " }}{% else %}Anywhere{% endif %}</span></summary>
+            <div class="state-pop">
+              {{ field.errors }}
+              <div class="state-map" id="id_state">
+                {% for tile in picker.tiles %}
+                <label class="state-tile region-{{ tile.region }}{% if not tile.available %} is-empty{% endif %}" style="grid-column: {{ tile.col }}; grid-row: {{ tile.row }}" title="{{ tile.name }}{% if not tile.available %}: no colleges{% endif %}">
+                  <input type="checkbox" name="state" value="{{ tile.abbr }}" data-name="{{ tile.name }}" data-region="{{ tile.region }}"{% if tile.checked %} checked{% endif %}{% if not tile.available %} disabled{% endif %}>
+                  <span aria-hidden="true">{{ tile.abbr }}</span><span class="visually-hidden">{{ tile.name }}</span>
+                </label>
+                {% endfor %}
+              </div>
+              {% if picker.others %}
+              <div class="state-others">
+                <span class="state-others-label">Not on the map</span>
+                {% for other in picker.others %}
+                <label class="state-other"><input type="checkbox" name="state" value="{{ other.abbr }}" data-name="{{ other.name }}"{% if other.checked %} checked{% endif %}><span>{{ other.name }}</span></label>
+                {% endfor %}
+              </div>
+              {% endif %}
+              <div class="state-regions" data-state-regions hidden>
+                <span class="state-others-label">Whole region</span>
+                {% for code, name in picker.regions %}<button type="button" class="state-region region-{{ code }}" data-region="{{ code }}"><i aria-hidden="true"></i>{{ name }}</button>{% endfor %}
+              </div>
+              <div class="state-pop-foot">
+                <button type="button" class="state-clear" data-state-clear hidden>Clear</button>
+                <button type="button" class="key key-sm key-primary" data-state-done hidden>Done</button>
+              </div>
+            </div>
           </details>
-        {% else %}<div class="filter-field">{{ field.label_tag }}{{ field.errors }}{{ field }}</div>{% endif %}
+        {% elif field.name == "sort" %}{% if field.value %}<input type="hidden" name="sort" value="{{ field.value }}">{% endif %}
+        {% else %}<div class="filter-field{% if interp and field.value %} by-ai{% endif %}">{{ field.label_tag }}{% if interp and field.value %}<span class="ai-tag">AI</span>{% endif %}{{ field.errors }}{{ field }}</div>{% endif %}
       {% endfor %}
+      <div class="filter-field">
+        <label for="filter-major">Major</label>
+        <input id="filter-major" name="major" type="text" maxlength="60" placeholder="e.g. nursing">
+      </div>
       <button class="key key-primary" type="submit">Apply filters</button>
       <a class="clear-filters" href="{% url 'colleges' %}">Clear filters</a>
     </form>
   </details>
-  <section class="college-results glass" aria-labelledby="result-count">
+  <section class="college-results" aria-labelledby="result-count">
     <header class="result-head">
       <div class="result-heading"><h2 id="result-count">{{ page.paginator.count|floatformat:"0g" }} college{{ page.paginator.count|pluralize }}</h2>
         <span class="data-source">{% if demo %}Demo dataset{% else %}College Scorecard{% endif %}</span></div>
       {% with filters=form.active_filters %}{% if filters %}
       {% if interp %}<p class="ai-understood" id="ai-understood">AI understood:</p>{% endif %}
       <ul class="chips filter-chips" aria-label="{% if interp %}AI understood{% else %}Applied filters{% endif %}">{% for filter in filters %}
-        <li><a class="chip chip-on{% if filter.kind == "prefer" %} chip-soft{% endif %}" href="{% url 'colleges' %}{% if filter.query %}?{{ filter.query }}{% endif %}" aria-label="Remove filter: {{ filter.label }}">{{ filter.label }} <span aria-hidden="true">×</span></a></li>
+        <li{% if interp %} class="ai-pop" style="--i: {{ forloop.counter0 }}"{% endif %}><a class="chip chip-on{% if filter.kind == "prefer" %} chip-soft{% endif %}" href="{% url 'colleges' %}{% if filter.query %}?{{ filter.query }}{% endif %}" aria-label="Remove filter: {{ filter.label }}">{{ filter.label }} <span aria-hidden="true">×</span></a></li>
       {% endfor %}</ul>
       {% endif %}{% endwith %}
     </header>
-    {% for school in page %}
-    <article class="college-row">
-      <div class="college-row-head">
-        {% include "core/college_identity.html" %}
-        {% include "core/shortlist_control.html" with item_id=school.saved_item_id %}
-      </div>
-      {% include "core/college_metrics.html" %}
-      {% if school.match_reasons %}<ul class="match-reasons" aria-label="Why it matches">{% for reason in school.match_reasons %}<li>{{ reason }}</li>{% endfor %}</ul>{% endif %}
-      {% include "core/web_source.html" %}
-      {% include "core/find_similar_link.html" %}
-    </article>
-    {% empty %}<div class="no-results"><p>No colleges match these filters. <a href="{% url 'colleges' %}">Clear all filters</a></p>
+    <nav class="sort-bar" aria-label="Sort colleges">
+      <span class="sort-label">Order</span>
+      {% for key, label in sort_bar %}<a class="chip{% if key == sort %} chip-on{% endif %}" href="{% if key %}{% querystring sort=key page=None %}{% else %}{% querystring sort=None page=None %}{% endif %}"{% if key == sort %} aria-current="true"{% endif %}>{{ label }}</a>{% endfor %}
+    </nav>
+
+    {% if page.object_list %}
+    {# A scoreboard: four fixed columns, so the eye can run down one and compare schools. #}
+    <table class="board">
+      <thead>
+        <tr>
+          <th scope="col">College</th>
+          <th scope="col">Who gets in</th>
+          <th scope="col">Cost</th>
+          <th scope="col">Graduate</th>
+          <th scope="col">Earn after</th>
+          <th scope="col"><span class="visually-hidden">Save</span></th>
+        </tr>
+      </thead>
+      <tbody>
+      {% for school in page %}
+        <tr class="college-row">
+          <th scope="row" class="board-school">
+            <a class="board-name" href="{% url 'college_detail' school.unitid %}">{{ school.name }}</a>
+            <span class="board-place"><i class="region-dot {{ school|region_class }}" aria-hidden="true"></i>{% if school.city %}{{ school.city }}, {% endif %}{{ school.state|default:"State not reported" }} · {{ school.get_ownership_display|default:"School type not reported" }}</span>
+            {% if school.match_reasons %}<ul class="match-reasons" aria-label="Why it matches">{% for reason in school.match_reasons %}<li>{{ reason }}</li>{% endfor %}</ul>{% endif %}
+            {% include "core/web_source.html" %}
+            {% include "core/find_similar_link.html" %}
+          </th>
+          {% school_cells school as cells %}
+          {% for cell in cells %}
+          <td class="board-cell{% if not cell.level %} board-none{% endif %}{% if cell.personal %} tier-{{ cell.tier }}{% endif %}" data-label="{{ cell.heading }}">
+            <span class="meter-bars" aria-hidden="true">{% if cell.level %}{% for step in cell.levels %}<i{% if step == "1" %} class="on"{% endif %}></i>{% endfor %}{% else %}<i></i><i></i><i></i><i></i><i></i>{% endif %}</span>
+            <span class="board-word">{{ cell.word }}</span>
+            <span class="board-figure">{{ cell.figure }}</span>
+          </td>
+          {% endfor %}
+          <td class="board-save">{% include "core/shortlist_control.html" with item_id=school.saved_item_id %}</td>
+        </tr>
+      {% endfor %}
+      </tbody>
+    </table>
+    {% else %}<div class="no-results"><p>No colleges match these filters. <a href="{% url 'colleges' %}">Clear all filters</a></p>
       {% if relax %}<ul class="relax-list">{% for option in relax %}<li><a href="{% url 'colleges' %}?{{ option.query }}">Without “{{ option.label }}”: {{ option.count|floatformat:"0g" }} college{{ option.count|pluralize }} →</a></li>{% endfor %}</ul>{% endif %}
-    </div>{% endfor %}
+    </div>{% endif %}
     {% if page.has_other_pages %}<nav class="college-pager" aria-label="College results">
-      {% if page.has_previous %}<a href="{% querystring page=page.previous_page_number %}">Previous</a>{% endif %}
+      {% if page.has_previous %}<a class="key key-sm" href="{% querystring page=page.previous_page_number %}">Previous</a>{% endif %}
       <span>Page {{ page.number }} of {{ page.paginator.num_pages }}</span>
-      {% if page.has_next %}<a href="{% querystring page=page.next_page_number %}">Next</a>{% endif %}
+      {% if page.has_next %}<a class="key key-sm" href="{% querystring page=page.next_page_number %}">Next</a>{% endif %}
     </nav>{% endif %}
   </section>
 </div>
+
 {% endblock %}
 {% block extra_js %}<script src="{% static 'core/college_filters.js' %}" defer></script>{% endblock %}

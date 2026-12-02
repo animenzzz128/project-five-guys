@@ -1,15 +1,14 @@
 {% extends "base.html" %}
 
 {% block title %}Log in · Admit Compass{% endblock %}
-{% block main_class %}auth-page{% endblock %}
+{% block main_class %}page-full auth-page{% endblock %}
 
 {% block content %}
 <div class="auth-grid">
-  {% include "registration/_auth_intro.html" with cta="Log in" %}
+  {% include "registration/_auth_intro.html" with cta="Log in" title="Welcome back." %}
 
-  <section id="account" class="auth-card card" aria-labelledby="login-title">
-    <p class="card-label">Log in</p>
-    <h2 id="login-title" class="card-title">Welcome back</h2>
+  <section id="account" class="auth-card" aria-labelledby="login-title">
+        <h2 id="login-title" class="card-title">Welcome back</h2>
 
     <form method="post" action="{% url 'login' %}" class="form" novalidate>
       {% csrf_token %}

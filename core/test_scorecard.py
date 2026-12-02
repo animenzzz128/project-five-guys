@@ -58,25 +58,19 @@ class CatalogTests(TestCase):
                 call_command("import_programs", str(path))
         self.assertFalse(Program.objects.exists())
 
-    def test_search_distinguishes_program_catalog_from_school_homepage(self):
+    def test_college_page_lists_programs_and_links_official_catalogs(self):
+        # The standalone /programs/ list is gone (#57); each college page lists its own programs.
         Program.objects.create(institution=self.school, name="Biology", degree="Bachelor's degree")
         Program.objects.create(
             institution=self.school, name="Computer Science", degree="BA", catalog_url="https://example.edu/cs/"
         )
-        response = self.client.get("/programs/", {"q": "Yale"})
-        self.assertContains(response, 'href="https://example.edu/cs/">Official program catalog')
-        self.assertContains(response, 'href="https://www.yale.edu/">College website')
-        self.assertNotContains(self.client.get("/programs/", {"q": "Physics"}), "Official program catalog")
+        response = self.client.get(f"/colleges/{self.school.unitid}/")
+        self.assertContains(response, '<a href="https://example.edu/cs/" rel="noopener">Computer Science</a>', html=True)
+        self.assertContains(response, "<li>Biology</li>", html=True)
+        self.assertContains(response, 'href="https://www.yale.edu/"')
 
-    def test_program_search_ignores_null_characters(self):
-        biology = Program.objects.create(institution=self.school, name="Biology", degree="BA")
-        history = Program.objects.create(institution=self.school, name="History", degree="BA")
-        for raw, cleaned, expected in (
-            (" Bio\x00logy ", "Biology", [biology]),
-            ("\x00", "", [biology, history]),
-        ):
+    def test_old_programs_page_redirects_to_college_search(self):
+        for raw, target in ((" Bio\x00logy ", "/colleges/?major=Biology"), ("\x00", "/colleges/"), ("", "/colleges/")):
             with self.subTest(query=raw):
                 response = self.client.get("/programs/", {"q": raw})
-                self.assertEqual(response.status_code, 200)
-                self.assertEqual(response.context["query"], cleaned)
-                self.assertEqual(list(response.context["page"]), expected)
+                self.assertRedirects(response, target, fetch_redirect_response=False)

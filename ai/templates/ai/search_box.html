@@ -1,36 +1,54 @@
 {% load static ai_search %}<link rel="stylesheet" href="{% static 'ai/search.css' %}">
-<section class="ai-search glass" aria-labelledby="ai-search-title">
-  <h2 id="ai-search-title">Describe your ideal college</h2>
-  {% if user.is_authenticated %}
-  <form method="post" action="{% url 'ai_search' %}">
-    {% csrf_token %}
-    <label class="visually-hidden" for="ai-search-text">Your ideal college, in one sentence (English or Chinese)</label>
-    <div class="ai-search-row">
-      <textarea id="ai-search-text" name="text" rows="2" maxlength="300" placeholder="e.g. a mid-sized private school in the northeast where grads earn well">{% if interp %}{{ interp.text }}{% else %}{{ request.session.ai_search_text|default:"" }}{% endif %}</textarea>
-      <button class="key key-primary" type="submit">Search</button>
+{# One sentence in, filters out (#38, owner C). Layout: B (#57). #}
+{# The bar is ONE element: it sits here at the top and, once you scroll past it, the same bar moves to the bottom of the screen (app.js). #}
+<section class="ai-search" aria-labelledby="ai-search-title">
+  <h2 id="ai-search-title" class="visually-hidden">Describe your ideal college</h2>
+  <div class="ask-slot" data-ask-slot>
+    <div class="ask-bar" data-ask-bar>
+      {% if user.is_authenticated %}
+      <form class="ask-form-row" method="post" action="{% url 'ai_search' %}">
+        {% csrf_token %}
+        <label class="visually-hidden" for="ai-search-text">Your ideal college, in one sentence (English or Chinese)</label>
+        <span class="ask-input">
+          <input id="ai-search-text" name="text" type="text" maxlength="300" autocomplete="off" placeholder="Describe your ideal college…" value="{% if interp %}{{ interp.text }}{% else %}{{ request.session.ai_search_text|default:"" }}{% endif %}">
+          {# While the box is empty, examples flip past one at a time to show what a sentence can look like (app.js). #}
+          <span class="ask-hint" aria-hidden="true" data-ask-hints="Describe your ideal college…|A small public college in Massachusetts|Big public universities under $15,000 a year|Somewhere warm with strong engineering|加州的私立大学，学生人数不要太多|A college like Michigan, but cheaper" hidden><span class="ask-hint-line">Describe your ideal college…</span></span>
+        </span>
+        <button class="ask-go" type="submit">Search</button>
+      </form>
+      {% else %}
+      {# Same shape as the signed-in bar: one line of text and one button. The whole bar is the link. #}
+      <a class="ask-login" href="{% url 'login' %}?next={% url 'colleges' %}">
+        <span class="ask-login-text">Describe your ideal college in one sentence</span>
+        <span class="ask-go">Log in</span>
+      </a>
+      {% endif %}
+      {# Only shown while the bar is at the bottom of the screen. #}
+      {% with filters=form.active_filters %}
+      <button class="ask-extra ask-filters" type="button" data-dock-filters aria-expanded="false">Filters{% if filters %}<span class="dock-count num">{{ filters|length }}</span>{% endif %}</button>
+      {% endwith %}
+      <button class="ask-extra ask-top" type="button" data-dock-top title="Back to top"><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M3.5 9.5 8 5l4.5 4.5"/></svg><span class="visually-hidden">Back to top</span></button>
     </div>
-    <p class="ai-search-examples">Try:
-      <button type="submit" name="example" value="A small public college in Massachusetts">A small public college in Massachusetts</button>
-      <button type="submit" name="example" value="Big public universities with in-state tuition under $15,000">Big public universities with in-state tuition under $15,000</button>
-      <button type="submit" name="example" value="加州的私立大学，学生人数不要太多">加州的私立大学，学生人数不要太多</button>
-    </p>
-  </form>
+  </div>
+  {% if user.is_authenticated %}
   {% if interp %}
   <div class="ai-result" aria-live="polite">
     <p class="ai-asked">You asked: <q>{{ interp.text }}</q>. The filters it set are shown as chips above the results; remove any chip to undo that part.</p>
     {% include "ai/web_status.html" %}
     {% if interp.notes %}
-    <p class="ai-cant">Can't filter by:</p>
-    <ul class="ai-cant-list">
-      {% for note in interp.notes %}<li><b>{{ note.phrase }}</b> — {{ note.reason }}</li>{% endfor %}
-    </ul>
+    {# What the AI could not turn into a filter. A later fallback (e.g. "closest thing we do have") goes in .ai-cant-next. #}
+    <div class="ai-cant-block">
+      <p class="ai-cant">Can't filter by:</p>
+      <ul class="ai-cant-list">
+        {% for note in interp.notes %}<li><b class="chip chip-miss">{{ note.phrase }}</b> <span>— {{ note.reason }}</span></li>{% endfor %}
+      </ul>
+      <p class="ai-cant-next">These parts were left out, so the results don't reflect them.</p>
+    </div>
     {% endif %}
   </div>
   {% endif %}
   {% ai_searches_left as quota %}
   {% if quota %}<p class="ai-search-quota">{% if quota.left %}{{ quota.left }} of {{ quota.limit }} AI searches left today.{% else %}You've used today's {{ quota.limit }} AI searches. They reset at midnight UTC; plain filters still work.{% endif %}</p>{% endif %}
   <p class="ai-search-note">AI only turns your words into the filters below; every result and figure comes from College Scorecard data.</p>
-  {% else %}
-  <p><a href="{% url 'login' %}?next={% url 'colleges' %}">Log in</a> to describe your ideal college in one sentence and let AI set the filters.</p>
   {% endif %}
 </section>
