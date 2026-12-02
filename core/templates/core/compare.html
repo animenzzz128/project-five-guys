@@ -1,0 +1,112 @@
+{% extends "core/college_base.html" %}{% load compass %}
+{# Two to four schools side by side (#9). Layout and styles: B (static/css/app.css "Compare"). #}
+{# The page answers before it lists: one sentence per question, then every school on one line, then words and figures. #}
+{% block title %}Compare · Admit Compass{% endblock %}
+{% block content %}
+<a class="back-link" href="{% url 'shortlist' %}"><span aria-hidden="true">←</span> Your shortlist</a>
+<header class="page-head">
+  <h1>Compare</h1>
+  {% if chosen|length >= 2 %}<p>{{ chosen|length }} schools, one question at a time.{% if not has_scores %} <a href="{% url 'profile_edit' %}#section-tests">Add your SAT or ACT</a> to see reach, target and likely for you.{% endif %}</p>{% endif %}
+</header>
+{% if too_few_picked %}<p class="cmp-note">Pick at least two schools to compare. Showing the top of your shortlist instead.</p>{% endif %}
+
+{% if chosen|length < 2 %}
+<section class="shortlist-empty card">
+  <h2>You need two schools to compare</h2>
+  <p>Search for any college below, or save a couple to your shortlist first.</p>
+  <a class="key key-primary" href="{% url 'colleges' %}">Find colleges</a>
+</section>
+{% endif %}
+
+{% if chosen|length >= 2 %}
+<div class="cmp" data-shape-scope data-compare>
+
+  <section class="cmp-top">
+    <div class="cmp-stage card">
+      <div class="shape-box">
+        {% compare_shape shapes %}
+        <div class="shape-labels" aria-hidden="true">
+          <span data-axis="selective" style="left: 50%; top: -7%">Hard to get in</span>
+          <span data-axis="earnings" style="left: 100%; top: 28%">Pay after</span>
+          <span data-axis="graduation" style="left: 84%; top: 104%">Graduation</span>
+          <span data-axis="size" style="left: 16%; top: 104%">Size</span>
+          <span data-axis="cost" style="left: 0%; top: 28%">Cost</span>
+        </div>
+      </div>
+      <p class="shape-key">Shaded: where the lower half of all colleges fall</p>
+    </div>
+
+    <div class="cmp-legend">
+      {% for school in chosen %}
+      <article class="cmp-school card series s{{ forloop.counter }}" data-series="{{ forloop.counter }}" tabindex="0">
+        <span class="cmp-mark" aria-hidden="true"></span>
+        <div class="cmp-school-text">
+          <h2><a class="cmp-name" href="{% url 'college_detail' school.unitid %}">{{ school.name }}</a></h2>
+          <p><i class="region-dot {{ school|region_class }}" aria-hidden="true"></i>{% if school.city %}{{ school.city }}, {% endif %}{{ school.state|default:"State not reported" }} · {{ school.get_ownership_display|default:"School type not reported" }}{% if not school.on_shortlist %}<span class="cmp-unsaved">Not on your shortlist</span>{% endif %}</p>
+        </div>
+        {% if not school.on_shortlist %}{% include "core/shortlist_control.html" with item_id=None %}{% endif %}
+        {% if chosen|length > 2 %}<a class="cmp-drop" href="{% url 'shortlist_compare' %}?{{ school.drop_query }}" title="Take out of this comparison"><svg viewBox="0 0 16 16" aria-hidden="true"><path d="m4 4 8 8M12 4l-8 8"/></svg><span class="visually-hidden">Take {{ school.name }} out of this comparison</span></a>{% endif %}
+      </article>
+      {% endfor %}
+      {% include "core/compare_add.html" %}
+    </div>
+  </section>
+
+  <section class="cmp-questions" aria-label="Question by question">
+    {% for q in questions %}
+    <article class="cmp-q card" data-axis="{{ q.key }}" tabindex="0">
+      <header class="cmp-q-head">
+        <h3 class="cmp-topic">{{ q.question }}</h3>
+        {# The answer, said first and biggest. Each school's name is in its own colour, with its mark. #}
+        <p class="cmp-verdict">{% for text, series in q.parts %}{% if series %}<span class="cmp-who series s{{ series }}"><span class="cmp-mark" aria-hidden="true"></span>{{ text }}</span>{% else %}{{ text }}{% endif %}{% endfor %}</p>
+      </header>
+
+      {# Every school on one line: further right means more of this. The shaded left half is the lower half of all colleges. #}
+      <div class="cmp-track" aria-hidden="true">
+        <span class="cmp-line"></span><span class="cmp-typical"></span>
+        {% for cell in q.cells %}{% if cell.at != None %}<span class="cmp-dot series s{{ cell.series }}" data-series="{{ cell.series }}" style="left: {{ cell.at }}%"></span>{% endif %}{% endfor %}
+      </div>
+      <p class="cmp-ends" aria-hidden="true"><span>{{ q.low }}</span><span>{{ q.high }}</span></p>
+
+      <div class="cmp-cells">
+        {% for cell in q.cells %}
+        <div class="cmp-cell series s{{ cell.series }}{% if cell.rank == 1 %} is-best{% endif %}" data-series="{{ cell.series }}">
+          <p class="cmp-cell-name"><span class="cmp-mark" aria-hidden="true"></span><span class="cmp-name">{{ cell.school.name }}</span>{% if cell.rank_label %}<span class="rank rank-{{ cell.rank }}">{{ cell.rank_label }}</span>{% endif %}</p>
+          {% include "partials/meter.html" with row=cell brief=True %}
+        </div>
+        {% endfor %}
+      </div>
+      {% if not q.ranked %}<p class="cmp-unranked">Neither bigger nor smaller is better: it depends what you want.</p>{% endif %}
+    </article>
+    {% endfor %}
+  </section>
+
+  <details class="school-more cmp-figures" open>
+    <summary>All the figures</summary>
+    <p class="section-note">Best and 2nd are marked where one direction is clearly better for you. Tap a figure's name to line the schools up by it. A dash means the school did not report it.</p>
+    <div class="cmp-table-wrap">
+      <table class="cmp-table">
+        <thead>
+          <tr>
+            <th scope="col"><span class="visually-hidden">Figure</span></th>
+            {% for school in chosen %}<th scope="col" class="series s{{ forloop.counter }}"><span class="cmp-mark" aria-hidden="true"></span><span class="cmp-name">{{ school.name }}</span></th>{% endfor %}
+          </tr>
+        </thead>
+        <tbody>
+          {% for figure in figures %}
+          <tr{% if figure.key == by %} class="is-sorted"{% endif %}>
+            <th scope="row"><a href="{% url 'shortlist_compare' %}?{{ ids_query }}&amp;by={{ figure.key }}"{% if figure.key == by %} aria-current="true"{% endif %}>{{ figure.label }}</a>
+              <small>{% if figure.ranked %}{{ figure.better }}{% else %}no better or worse{% endif %}{% if figure.key == by %} · lined up smallest first{% endif %}</small></th>
+            {% for cell in figure.cells %}<td class="num{% if cell.rank == 1 %} is-best{% elif cell.rank == 2 %} is-second{% endif %}">{{ cell.value }}{% if cell.rank_label and cell.rank <= 2 %} <span class="rank rank-{{ cell.rank }}">{{ cell.rank_label }}</span>{% endif %}</td>{% endfor %}
+          </tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </div>
+    <p class="source-line">Source: U.S. Department of Education College Scorecard. Each school's own page links to its official record.</p>
+  </details>
+</div>
+{% else %}
+<div class="cmp-legend cmp-legend-solo">{% include "core/compare_add.html" %}</div>
+{% endif %}
+{% endblock %}

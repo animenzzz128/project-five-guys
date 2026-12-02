@@ -6,6 +6,7 @@ from django.db.models import Case, F, IntegerField, Q, Value, When
 from django.http import QueryDict
 from django.shortcuts import get_object_or_404, render
 
+from . import compass
 from .models import Institution, Program
 from .ranking import FACTORS, match_majors, parse_prefer, prefer_param, rank
 from .similarity import NotComparable, similar_institutions
@@ -13,14 +14,24 @@ from .tags import TAGS, tag_query
 from .shortlists import with_saved_item
 
 
-SORT_CHOICES = [("", "Name"), ("match", "Best match"), ("cost", "Lowest cost"), ("earnings", "Highest earnings"),
-                ("admit_rate", "Lowest admission rate"), ("size", "Most undergraduates")]
+# "" is the default: biggest schools first, so the first page is places people
+# have heard of rather than whatever comes first in the alphabet.
+SORT_CHOICES = [("", "Most students"), ("match", "Best match"), ("cost", "Lowest cost"),
+                ("admit_high", "Easiest to get in"), ("admit_rate", "Hardest to get in"),
+                ("earnings", "Highest earnings"), ("completion", "Most graduate"),
+                ("size", "Most undergraduates")]  # "" also puts your home state first; "size" keeps old links
+# What the sort bar above the results offers, in the order people reach for them.
+SORT_BAR = [("", "Most students"), ("cost", "Lowest cost"), ("admit_high", "Easiest to get in"),
+            ("admit_rate", "Hardest to get in"), ("earnings", "Highest earnings"), ("completion", "Most graduate")]
 SORT_ORDER = {  # schools that don't report the figure go last, never counted as 0
     "cost": F("cost_attendance").asc(nulls_last=True),
     "earnings": F("median_earnings_10yr").desc(nulls_last=True),
     "admit_rate": F("admission_rate").asc(nulls_last=True),
+    "admit_high": F("admission_rate").desc(nulls_last=True),
+    "completion": F("completion_rate_150").desc(nulls_last=True),
     "size": F("enrollment_undergrad").desc(nulls_last=True),
 }
+DEFAULT_ORDER = [F("enrollment_undergrad").desc(nulls_last=True), "name", "unitid"]
 SIMILAR_LIMIT = 50
 PAGE_SIZE = 25
 MAX_RELAX = 2
@@ -225,11 +236,14 @@ def colleges(request):
     relax = []
     if not form.is_valid():
         page = Paginator(schools.none(), PAGE_SIZE).get_page(page_number)
-        return render(request, "core/colleges.html", {"form": form, "page": page, "demo": demo, "relax": relax})
+        return render(request, "core/colleges.html", {"form": form, "page": page, "demo": demo, "relax": relax,
+                                                  "sort_bar": SORT_BAR, "sort": request.GET.get("sort", "")})
 
     form.web_interp = _web_interpretation(request, form.cleaned_data)
     web = form.cleaned_data["web_rows"] = _web_rows(schools, form.web_interp) if form.web_interp else None
     values = form.cleaned_data
+    who = compass.viewer(request)
+    home_state = "" if who["international"] else who["home"]
     candidates, similar = _candidates(schools, values)
     prefer = parse_prefer(values["prefer"])
     sort = values["sort"] or ("match" if prefer else "")
@@ -252,7 +266,12 @@ def colleges(request):
             school.match_reasons = reasons[school.pk]
         page.object_list = [found[result.pk] for result in page.object_list]
     else:
-        order = ["name", "unitid"]
+        order = list(DEFAULT_ORDER)
+        if home_state and not sort:
+            # No order chosen: schools in the visitor's own state come first, biggest first.
+            candidates = candidates.annotate(near=Case(When(state=home_state, then=Value(0)), default=Value(1),
+                                                       output_field=IntegerField()))
+            order = ["near", *order]
         if similar:
             rank_order = Case(*[When(pk=pk, then=Value(i)) for i, pk in enumerate(similar)],
                               output_field=IntegerField())
@@ -268,7 +287,9 @@ def colleges(request):
         page = Paginator(with_saved_item(candidates, request.user).order_by(*order), PAGE_SIZE).get_page(page_number)
     if not page.paginator.count:
         relax = _relaxations(form, schools)
-    return render(request, "core/colleges.html", {"form": form, "page": page, "demo": demo, "relax": relax})
+    return render(request, "core/colleges.html", {"form": form, "page": page, "demo": demo, "relax": relax,
+                                                  "sort_bar": [("", "Near you first") if home_state else SORT_BAR[0], *SORT_BAR[1:]],
+                                                  "sort": request.GET.get("sort", "")})
 
 
 def college_detail(request, unitid):

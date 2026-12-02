@@ -328,19 +328,40 @@ class BaseLayoutTests(TestCase):
         for name in ("email", "password2"):
             self.assertEqual(html.count(f'id="id_{name}_error"'), 1, name)
 
-    def test_rotating_headline_is_readable_without_js(self):
-        # The first word is in the HTML (no JS needed), and screen readers get one stable copy.
-        response = self.client.get(reverse("login"))
-        self.assertContains(response, '<span class="rotate-word spectrum" aria-hidden="true">who you are</span>')
-        self.assertContains(response, '<span class="visually-hidden">who you are</span>')
+    def test_sign_in_pages_only_promise_what_an_account_does(self):
+        for name in ("login", "signup"):
+            response = self.client.get(reverse(name))
+            self.assertContains(response, "A shortlist that stays put.")
+            self.assertContains(response, "Reach, target or likely.")
+            for gone in ("Capture", "quizzes", "essays", "rotate-word"):
+                self.assertNotContains(response, gone)
 
     def test_no_third_party_font_or_script_requests(self):
         html = self.render()
         self.assertNotIn("fonts.googleapis.com", html)
         self.assertNotIn("<script src=\"http", html)
 
+    def test_every_static_file_the_layout_asks_for_exists(self):
+        import re
+
+        from django.conf import settings
+
+        html = self.render()
+        paths = re.findall(rf'(?:href|src)="{re.escape(settings.STATIC_URL)}([^"]+)"', html)
+        self.assertIn("fonts/bricolage-grotesque.woff2", paths)
+        for path in paths:
+            self.assertIsNotNone(finders.find(path), path)
+
+    def test_site_script_keeps_every_behaviour(self):
+        # Each of these was once lost by an edit to app.js; this catches it next time.
+        script = open(finders.find("js/app.js"), encoding="utf-8").read()
+        for marker in ("data-shape-scope", "[data-ranked]", "data-confirm-remove", "[data-reader]",
+                       ".blank select", "[data-ask-bar]", "[data-state-picker]", "[data-ask-hints]",
+                       "[data-compare-bar]", "[data-compare]", "[data-cmp-search]", "[data-theme-switch]"):
+            self.assertIn(marker, script, marker)
+
     def test_static_assets_exist(self):
-        for path in ("css/app.css", "js/app.js", "img/compass.svg"):
+        for path in ("css/app.css", "js/app.js", "img/compass.svg", "fonts/bricolage-grotesque.woff2"):
             self.assertIsNotNone(finders.find(path), path)
 
 
@@ -383,34 +404,14 @@ class DashboardTests(TestCase):
         self.assertRedirects(login, self.url)
         self.assertContains(login, 'aria-current="page">Dashboard</a>', html=False)
 
-    def test_new_user_sees_first_step_up_next_and_empty_shortlist(self):
+    def test_new_user_is_pointed_at_search(self):
         self.client.force_login(self.make_user())
         response = self.client.get(self.url)
-        self.assertContains(response, "0 of 5")
-        self.assertContains(response, "Up next · coming soon", count=1)
+        self.assertContains(response, "Find your first college.")
         self.assertContains(response, "No schools yet.")
+        self.assertNotContains(response, "Coming soon")
 
-    def test_next_step_with_a_page_keeps_the_up_next_marker(self):
-        from unittest.mock import patch
-
-        from accounts import views as account_views
-
-        real_journey = account_views._journey
-
-        def search_is_next(count):
-            steps = real_journey(count)
-            steps[0]["done"] = True  # once priorities ships, "search" (which has a page) is next
-            for step in steps:
-                step["is_next"] = step["key"] == "search"
-            return steps
-
-        self.client.force_login(self.make_user())
-        with patch.object(account_views, "_journey", search_is_next):
-            response = self.client.get(self.url)
-        self.assertContains(response, 'class="status status-next" href="/colleges/"')
-        self.assertContains(response, "Up next · Search colleges")
-
-    def test_user_with_a_shortlist_sees_schools_and_steps_done(self):
+    def test_user_with_a_shortlist_is_asked_for_scores(self):
         user = self.make_user()
         self.add_school(user, 900002)
         self.client.force_login(user)
@@ -418,9 +419,40 @@ class DashboardTests(TestCase):
         self.assertContains(response, "Calder College")
         self.assertContains(response, "Rosewood, MA")
         self.assertContains(response, "Demo data")
-        self.assertContains(response, "2 of 5")
         self.assertContains(response, "1 school")
-        self.assertContains(response, "Is Calder College a reach for me?")
+        self.assertContains(response, "Add your SAT or ACT.")
+        self.assertContains(response, 'href="/colleges/900002/"')
+
+    def test_scores_turn_the_shortlist_into_reach_target_likely(self):
+        from core.models import Institution, Shortlist, ShortlistItem
+
+        from .models import AcademicProfile
+
+        user = self.make_user()
+        AcademicProfile.objects.create(user=user, sat_total=1400)
+        shortlist = Shortlist.objects.create(user=user, name="My shortlist")
+        for unitid, name, rate, average in ((1, "Open State", "0.80", 1100), (2, "Middle College", "0.50", 1390),
+                                            (3, "Tiny Elite", "0.05", 1500)):
+            school = Institution.objects.create(unitid=unitid, name=name, state="MA", admission_rate=rate, sat_average=average)
+            ShortlistItem.objects.create(shortlist=shortlist, institution=school)
+        self.client.force_login(user)
+        response = self.client.get(self.url)
+        self.assertEqual(response.context["next"]["title"], "Your list so far: 1 reach, 1 target, 1 likely.")
+        self.assertContains(response, '<span class="tier-word tier-reach">1 reach</span>', html=True)
+        self.assertContains(response, '<span class="tier-word tier-likely">1 likely</span>', html=True)
+        self.assertContains(response, "Likely for you")
+        self.assertContains(response, "A target for you")
+        self.assertContains(response, "A reach for everyone")
+
+    def test_every_next_step_button_leads_somewhere(self):
+        user = self.make_user()
+        self.client.force_login(user)
+        for with_school in (False, True):
+            if with_school:
+                self.add_school(user, 900002)
+            response = self.client.get(self.url)
+            for _label, url in response.context["next"]["actions"]:
+                self.assertIn(self.client.get(url.split("#")[0]).status_code, (200, 302), url)
 
     def test_another_users_shortlist_is_never_shown(self):
         other = self.make_user("other@example.com")
