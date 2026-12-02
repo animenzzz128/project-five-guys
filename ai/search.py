@@ -78,8 +78,11 @@ majors: fields of study the student wants, in plain English as they would appear
 ("computer science", "nursing", "mechanical engineering"); translate Chinese ("计算机" -> "computer science").
 
 unsupported: every wish none of the above can express (campus vibe, weather, sports, dorms, safety, religion,
-specific clubs, ...), as {"phrase": the student's own words, "reason": a short reason}. Never squeeze these into
-other fields. Leave any field the sentence does not mention null or empty."""
+specific clubs, ...), as {"phrase": the student's own words, "reason": a short reason, "search_phrase": the same wish
+as a short English phrase completing "colleges known for ..." (e.g. "食堂好吃" -> "the best campus dining food",
+"great weather" -> "great weather all year"; keep negations and degrees exactly), or null when it is not about what a
+college is like}. Never squeeze these into other fields. Leave any field the sentence does not mention null or
+empty."""
 
 
 def parse_sentence(text, user):

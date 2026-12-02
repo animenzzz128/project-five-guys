@@ -11,6 +11,7 @@ from core.models import Institution
 from .client import AIBadOutput, AILimitReached, AIUnavailable
 from .models import SearchInterpretation
 from .search import MAX_NAME, MAX_TEXT, available_states, normalize, parse_sentence
+from . import web_search
 
 SESSION_TEXT = "ai_search_text"  # keeps the box filled after any outcome
 UNAVAILABLE = "AI search is unavailable right now, showing a plain name search."
@@ -58,7 +59,23 @@ def ask(request):
         return _colleges()
 
     params, notes = normalize(raw, available_states())
+    web_status, web_results = _web_fallback(raw, params, request.user)
     interpretation = SearchInterpretation.objects.create(
         user=request.user, text=text, raw_json=raw, params=params, notes=notes,
+        web_status=web_status, web_results=web_results,
     )
     return _colleges({**params, "interp": interpretation.pk})
+
+
+def _web_fallback(raw, params, user):
+    """Look up the wishes no filter could express on the web (#69): (status, results); ("", []) if none."""
+    phrases = web_search.phrases_from(raw)
+    if not phrases or raw.get("intent") not in ("search", "similar", None):
+        return "", []
+    try:
+        results = web_search.lookup(phrases, params, user)
+    except AILimitReached:
+        return "limit", []
+    except (AIUnavailable, AIBadOutput):
+        return "unavailable", []
+    return ("found" if results else "none"), results

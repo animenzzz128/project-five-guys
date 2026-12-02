@@ -203,6 +203,13 @@
           },
           "reason": {
             "type": "string"
+          },
+          "search_phrase": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "maxLength": 120
           }
         }
       }

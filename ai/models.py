@@ -2,12 +2,34 @@ from django.conf import settings
 from django.db import models
 
 
+class WebSearchCache(models.Model):
+    """A web-search model's reply for one (phrases, filters) question, reused for a while (#69).  Owner: C.
+
+    Stores the raw validated reply and its cited URLs, not the resolved colleges, so matching against our
+    data runs again on every use and follows data updates. Shared across users: it holds no personal data.
+    """
+
+    phrase_key = models.CharField(max_length=300)
+    filters_key = models.CharField(max_length=1000)
+    raw = models.JSONField()
+    citations = models.JSONField(default=list)
+    created_at = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        ordering = ("-created_at",)
+        indexes = (models.Index(fields=["phrase_key", "filters_key", "created_at"]),)
+
+    def __str__(self):
+        return f"{self.phrase_key} {self.filters_key}"
+
+
 class SearchInterpretation(models.Model):
     """How one sentence typed into the AI search was understood (#38).  Owner: C.
 
     `raw_json` is the validated LLM reply; `params` the `/colleges/` query it
     produced after server-side checks; `notes` the wishes that did not become
-    filters. Each row belongs to one user and is never shown to anyone else.
+    filters; `web_results` the colleges the web-search fallback found for those
+    wishes. Each row belongs to one user and is never shown to anyone else.
     """
 
     user = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.CASCADE, related_name="search_interpretations")
@@ -15,6 +37,10 @@ class SearchInterpretation(models.Model):
     raw_json = models.JSONField()
     params = models.JSONField(default=dict)
     notes = models.JSONField(default=list)
+    web_status = models.CharField(max_length=12, blank=True, choices=[
+        ("found", "Found"), ("none", "None found"), ("unavailable", "Unavailable"), ("limit", "Limit reached"),
+    ], help_text="Outcome of the web-search fallback (#69); blank when it didn't run.")
+    web_results = models.JSONField(default=list, blank=True, help_text="[{unitid, reason, source_url}] from #69.")
     created_at = models.DateTimeField(auto_now_add=True)
 
     class Meta:
