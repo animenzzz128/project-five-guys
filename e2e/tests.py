@@ -22,7 +22,7 @@ from core.similarity import build_profiles
 
 # Pages every visitor can reach without logging in.
 PUBLIC_PAGES = [
-    "/", "/login/", "/signup/", "/fd986fa",
+    "/", "/login/", "/signup/", "/fd986fa", "/about/",
     # College search, a college, and "Find similar" (#7, #16). AccessibilityTests
     # creates the schools these need (see COLLEGES below).
     "/colleges/", "/colleges/1001/", "/colleges/1001/similar/",

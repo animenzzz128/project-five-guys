@@ -515,6 +515,14 @@ textarea {
   color: var(--ink-3);
 }
 
+/* Links inside running text are underlined, not told apart by colour alone (axe link-in-text-block). */
+.footer a,
+.about a {
+  color: inherit;
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+
 /* ---------- Flash messages (inline, never a pop-up) ---------- */
 .flash {
   list-style: none;

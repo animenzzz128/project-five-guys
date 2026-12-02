@@ -6,7 +6,7 @@ from django.db.models import Q
 from django.http import JsonResponse
 from django.shortcuts import render
 
-from .models import Program
+from .models import Institution, Program
 
 logger = logging.getLogger(__name__)
 
@@ -14,6 +14,17 @@ logger = logging.getLogger(__name__)
 def home(request):
     # Landing page. The template extends templates/base.html; its layout is B's.
     return render(request, "core/home.html")
+
+
+def about(request):
+    """Where the data comes from, how the AI search works, what we do not collect, and a short FAQ."""
+    schools = Institution.objects.exclude(data_release=Institution.SAMPLE)
+    context = {
+        "schools": schools.count(),
+        "fields": Program.objects.filter(credential_level=3).count(),
+        "release": schools.values_list("data_release", flat=True).first() or "",
+    }
+    return render(request, "core/about.html", context)
 
 
 def healthz(request):

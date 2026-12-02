@@ -1,4 +1,4 @@
-{% load static %}<link rel="stylesheet" href="{% static 'ai/search.css' %}">
+{% load static ai_search %}<link rel="stylesheet" href="{% static 'ai/search.css' %}">
 <section class="ai-search glass" aria-labelledby="ai-search-title">
   <h2 id="ai-search-title">Describe your ideal college</h2>
   {% if user.is_authenticated %}
@@ -26,6 +26,8 @@
     {% endif %}
   </div>
   {% endif %}
+  {% ai_searches_left as quota %}
+  {% if quota %}<p class="ai-search-quota">{% if quota.left %}{{ quota.left }} of {{ quota.limit }} AI searches left today.{% else %}You've used today's {{ quota.limit }} AI searches. They reset at midnight UTC; plain filters still work.{% endif %}</p>{% endif %}
   <p class="ai-search-note">AI only turns your words into the filters below; every result and figure comes from College Scorecard data.</p>
   {% else %}
   <p><a href="{% url 'login' %}?next={% url 'colleges' %}">Log in</a> to describe your ideal college in one sentence and let AI set the filters.</p>

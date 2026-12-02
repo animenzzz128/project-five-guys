@@ -48,3 +48,24 @@ class SearchInterpretation(models.Model):
 
     def __str__(self):
         return f"{self.user}: {self.text[:60]}"
+
+
+class AIUsage(models.Model):
+    """One LLM request a user made, for the daily allowance (#49).
+
+    `ai.usage.check_and_record` writes a row just before each request reaches
+    the model and counts today's rows (UTC) to decide whether to allow it.
+    """
+
+    user = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.CASCADE, related_name="ai_usage")
+    task = models.CharField(max_length=40)
+    created_at = models.DateTimeField(auto_now_add=True, db_index=True)
+
+    class Meta:
+        ordering = ("-created_at",)
+        indexes = [models.Index(fields=("user", "created_at"))]
+        verbose_name = "AI usage"
+        verbose_name_plural = "AI usage"
+
+    def __str__(self):
+        return f"{self.user} {self.task} {self.created_at:%Y-%m-%d %H:%M}"

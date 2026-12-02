@@ -7,6 +7,7 @@ from django.shortcuts import get_object_or_404, render
 from .models import Institution, Program
 from .ranking import FACTORS, match_majors, parse_prefer, prefer_param, rank
 from .similarity import NotComparable, similar_institutions
+from .tags import TAGS, tag_query
 from .shortlists import with_saved_item
 
 
@@ -70,6 +71,8 @@ class CollegeFilters(forms.Form):
     major = TextListField(required=False)
     prefer = TextListField(required=False)
     similar_to = forms.IntegerField(required=False, min_value=0, max_value=2147483647, widget=forms.HiddenInput)
+    tag = forms.MultipleChoiceField(required=False, choices=[(name, tag.label) for name, tag in TAGS.items()],
+                                    widget=forms.MultipleHiddenInput)
     sort = forms.ChoiceField(label="Sort by", required=False, choices=SORT_CHOICES)
 
     def clean_prefer(self):
@@ -95,8 +98,8 @@ class CollegeFilters(forms.Form):
             query.pop("page", None)
             if field == "state":
                 query.setlist(field, [state for state in values[field] if state != value])
-            elif field == "major":
-                query.setlist(field, [major for major in values[field] if major != value])
+            elif field in ("major", "tag"):
+                query.setlist(field, [item for item in values[field] if item != value])
             elif field == "prefer":
                 query.setlist(field, [wish for wish in values[field] if wish.partition(":")[0] != value])
             else:
@@ -117,6 +120,8 @@ class CollegeFilters(forms.Form):
                 add(field, label.format(values[field]))
         for major in values["major"]:
             add("major", f"Major: {major}", major)
+        for name in values["tag"]:
+            add("tag", TAGS[name].label, name)
         if values["similar_to"] is not None:
             name = Institution.objects.filter(unitid=values["similar_to"]).values_list("name", flat=True).first()
             add("similar_to", f"Like {name or values['similar_to']}")
@@ -140,6 +145,8 @@ def _candidates(schools, values):
     """Apply the hard requirements. Returns (queryset, similarity-ordered pks or None)."""
     schools = schools.filter(**{lookup: values[key] for key, lookup in LOOKUPS.items()
                                 if values[key] not in (None, "", [])})
+    if values["tag"]:
+        schools = schools.filter(tag_query(values["tag"]))
     if values["major"]:  # any of the named fields, as a federal bachelor's program
         codes = {code for keyword in values["major"] for code, _ in match_majors(keyword)}
         offering = Program.objects.filter(credential_level=3, cip_code__in=codes).values("institution")
