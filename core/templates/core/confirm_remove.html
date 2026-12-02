@@ -1,7 +1,7 @@
 {% extends "core/college_base.html" %}
 {% block title %}Remove a college · Admit Compass{% endblock %}
 {% block content %}
-<section class="shortlist-confirm glass">
+<section class="shortlist-confirm card">
   <h1>Remove {{ item.institution.name }}?</h1>
   <p>This removes the college from {{ item.shortlist.name }}.</p>
   <form method="post" action="{% url 'shortlist_remove' item.pk %}">

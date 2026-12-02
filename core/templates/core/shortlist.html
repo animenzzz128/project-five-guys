@@ -1,34 +1,88 @@
 {% extends "core/college_base.html" %}
 {% block title %}Your shortlist · Admit Compass{% endblock %}
 {% block content %}
-<header class="catalog-head shortlist-head">
-  <div><h1>Your <span class="spectrum">shortlist</span></h1>
-    {% if items %}<p>{{ items|length }} saved selection{{ items|length|pluralize }}</p>{% endif %}
+<header class="page-head catalog-head shortlist-head">
+  <div><h1>Your shortlist</h1>
+    {% if items %}<p>{{ items|length }} saved school{{ items|length|pluralize }}. {% if sort == "" %}Ranked by you: the one you want most goes first.{% else %}Sorted for a look; your own ranking is kept.{% endif %}</p>{% endif %}
   </div>
   {% if items %}<a class="key key-primary" href="{% url 'colleges' %}">Find colleges</a>{% endif %}
 </header>
-{% regroup items by shortlist as groups %}
+
+{% if items %}
+<nav class="sort-bar" aria-label="Sort your shortlist">
+  <span class="sort-label">Order</span>
+  {% for key, label in sorts %}<a class="chip{% if key == sort %} chip-on{% endif %}" href="{% url 'shortlist' %}?sort={{ key }}"{% if key == sort %} aria-current="true"{% endif %}>{{ label }}</a>{% endfor %}
+</nav>
+{% if sort == "chance" and not has_scores %}<p class="sort-note">This uses each school's admit rate. <a href="{% url 'profile_edit' %}#section-tests">Add your SAT or ACT</a> to sort by reach, target and likely for you.</p>{% endif %}
+
+{# Shown once, by script, the first time someone has two or more schools to rank. #}
+{% if sort == "" and items|length > 1 %}
+<div class="drag-hint card" data-drag-hint hidden>
+  <div class="drag-demo" aria-hidden="true"><i></i><i></i><i></i></div>
+  <p><b>Rank them your way.</b> Drag a school by its handle and put the one you want most at the top.</p>
+  <button class="key key-sm" type="button" data-drag-hint-close>Got it</button>
+</div>
+{% endif %}
+{% endif %}
+
 {% for group in groups %}
-<section class="shortlist-group" aria-labelledby="list-{{ group.grouper.pk }}">
-  <h2 id="list-{{ group.grouper.pk }}"{% if groups|length == 1 and group.grouper.name == "My shortlist" %} class="visually-hidden"{% endif %}>{{ group.grouper.name }}</h2>
-  <div class="shortlist-grid">
-  {% for item in group.list %}
-    <article class="saved-college glass">
-      <div class="college-row-head">
-        {% include "core/college_identity.html" with school=item.institution %}
-        {% include "core/shortlist_control.html" with school=item.institution item_id=item.pk %}
+<section class="shortlist-group" aria-labelledby="list-{{ group.shortlist.pk }}">
+  <h2 id="list-{{ group.shortlist.pk }}"{% if groups|length == 1 and group.shortlist.name == "My shortlist" %} class="visually-hidden"{% endif %}>{{ group.shortlist.name }}</h2>
+  <ol class="ranked"{% if sort == "" %} data-ranked data-reorder-url="{% url 'shortlist_reorder' %}"{% endif %}>
+  {% for item in group.items %}{% with school=item.institution %}
+    <li class="ranked-row card" id="item-{{ item.pk }}" data-item="{{ item.pk }}">
+      <div class="rank">
+        <span class="rank-n num">{{ forloop.counter }}</span>
       </div>
-      {% include "core/college_metrics.html" with school=item.institution %}
-      {% if item.note %}<p class="shortlist-note"><b>Your note</b> {{ item.note }}</p>{% endif %}
-    </article>
-  {% endfor %}
-  </div>
+
+      <div class="ranked-main">
+        <h3><a href="{% url 'college_detail' school.unitid %}">{{ school.name }}</a></h3>
+        <p class="ranked-place">{% if school.city %}{{ school.city }}, {% endif %}{{ school.state|default:"State not reported" }} · {{ school.get_ownership_display|default:"School type not reported" }}</p>
+        <ul class="ranked-facts">
+          <li><span class="q">Can I get in?</span>{% include "partials/meter.html" with row=item.chance brief=True %}</li>
+          <li><span class="q">What does it cost?</span>{% include "partials/meter.html" with row=item.cost brief=True %}</li>
+          {# The figure the list is sorted by is shown on each row, so the order explains itself. #}
+          {% if sort == "earnings" %}<li><span class="q">What will I earn?</span><span class="plain-fact">{% if school.median_earnings_10yr != None %}<b class="num">${{ school.median_earnings_10yr|floatformat:"0g" }}</b> a year, 10 years on{% else %}Not reported{% endif %}</span></li>{% endif %}
+          {% if sort == "graduation" %}<li><span class="q">Will I finish?</span><span class="plain-fact">{% if school.completion_rate_150 != None %}<b class="num">{% widthratio school.completion_rate_150 1 100 %}%</b> graduate{% else %}Not reported{% endif %}</span></li>{% endif %}
+          {% if sort == "recent" %}<li><span class="q">Saved</span><span class="plain-fact">{{ item.added_at|date:"M j, Y" }}</span></li>{% endif %}
+        </ul>
+        {% if item.note %}<p class="shortlist-note"><b>Your note</b> {{ item.note }}</p>{% endif %}
+      </div>
+
+      <div class="ranked-actions">
+        {% if sort == "" and group.items|length > 1 %}
+        {# The handle: drag it, or focus it and press the up and down arrow keys. Shown once app.js is running. #}
+        <button class="drag-handle" type="button" title="Drag to rank, or use the arrow keys"><svg viewBox="0 0 16 16" aria-hidden="true"><circle cx="5.5" cy="3.5" r="1.4"/><circle cx="10.5" cy="3.5" r="1.4"/><circle cx="5.5" cy="8" r="1.4"/><circle cx="10.5" cy="8" r="1.4"/><circle cx="5.5" cy="12.5" r="1.4"/><circle cx="10.5" cy="12.5" r="1.4"/></svg><span class="visually-hidden">Reorder {{ school.name }}. Press the up or down arrow key to move it.</span></button>
+        {# Without JavaScript the handle can't work, so these buttons do the same job. #}
+        <form class="move-form" method="post" action="{% url 'shortlist_move' item.pk %}">
+          {% csrf_token %}
+          <button class="move" type="submit" name="direction" value="up"{% if forloop.first %} disabled{% endif %} title="Move up"><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M3.5 10 8 5.5l4.5 4.5"/></svg><span class="visually-hidden">Move {{ school.name }} up</span></button>
+          <button class="move" type="submit" name="direction" value="down"{% if forloop.last %} disabled{% endif %} title="Move down"><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M3.5 6 8 10.5 12.5 6"/></svg><span class="visually-hidden">Move {{ school.name }} down</span></button>
+        </form>
+        {% endif %}
+        {# Pick two or three to compare. These boxes belong to the compare form at the bottom of the page. #}
+        <label class="pick"><input type="checkbox" name="ids" value="{{ school.unitid }}" form="compare-form" data-pick><span class="pick-off">Compare</span><span class="pick-on">✓ Comparing</span><span class="visually-hidden"> {{ school.name }}</span></label>
+        <form class="remove-form" method="post" action="{% url 'shortlist_remove' item.pk %}" data-confirm-remove="{{ school.name }}">
+          {% csrf_token %}<input type="hidden" name="next" value="{{ request.get_full_path }}">
+          <button class="remove" type="submit" title="Remove from shortlist"><svg viewBox="0 0 16 16" aria-hidden="true"><path d="m4 4 8 8M12 4l-8 8"/></svg><span class="visually-hidden">Remove from shortlist · {{ school.name }}</span></button>
+        </form>
+      </div>
+    </li>
+  {% endwith %}{% endfor %}
+  </ol>
 </section>
 {% empty %}
-<section class="shortlist-empty glass">
+<section class="shortlist-empty card">
   <h2>No colleges saved yet</h2>
-  <p>Use the bookmark beside a college to save it here.</p>
+  <p>Use the bookmark beside a college to save it here. Then rank them: the one you want most goes first.</p>
   <a class="key key-primary" href="{% url 'colleges' %}">Find colleges</a>
 </section>
 {% endfor %}
+{% if items|length > 1 %}
+<form id="compare-form" class="compare-bar" method="get" action="{% url 'shortlist_compare' %}" data-compare-bar data-max="3">
+  <span class="compare-bar-text" data-compare-count aria-live="polite">Pick two or three schools to compare</span>
+  <button class="key" type="submit" data-compare-go>Compare</button>
+</form>
+{% endif %}
+{% if items and sort == "" %}<form hidden data-reorder-token>{% csrf_token %}</form><p class="visually-hidden" role="status" data-reorder-status></p>{% endif %}
 {% endblock %}
