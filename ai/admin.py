@@ -1,6 +1,6 @@
 from django.contrib import admin
 
-from .models import SearchInterpretation, WebSearchCache
+from .models import AIUsage, SearchInterpretation, WebSearchCache
 
 
 @admin.register(SearchInterpretation)
@@ -15,3 +15,17 @@ class WebSearchCacheAdmin(admin.ModelAdmin):
     list_display = ("phrase_key", "filters_key", "created_at")
     search_fields = ("phrase_key",)
     readonly_fields = ("phrase_key", "filters_key", "raw", "citations", "created_at")
+
+
+@admin.register(AIUsage)
+class AIUsageAdmin(admin.ModelAdmin):
+    """Who used how much AI, and when (#49). Read-only: rows are written by ai.usage."""
+
+    list_display = ("user", "task", "created_at")
+    list_filter = ("task", "created_at")
+    search_fields = ("user__username", "user__email")
+    date_hierarchy = "created_at"
+    readonly_fields = ("user", "task", "created_at")
+
+    def has_add_permission(self, request):
+        return False

@@ -25,3 +25,15 @@ def ai_interpretation(context):
     if not pk.isascii() or not pk.isdecimal() or len(pk) > 18:
         return None
     return SearchInterpretation.objects.filter(pk=int(pk), user=request.user).first()
+
+
+@register.simple_tag(takes_context=True)
+def ai_searches_left(context):
+    """AI requests the viewer has left today under the search task's limit (#49), or None."""
+    from ai.usage import daily_limit, remaining
+
+    request = context.get("request")
+    if request is None:
+        return None
+    left = remaining(request.user, "search_parse")
+    return None if left is None else {"left": left, "limit": daily_limit("search_parse")}

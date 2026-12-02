@@ -197,7 +197,8 @@ class AskViewTests(TestCase):
         with fake_ai([AILimitReached()]):
             response = self.ask(text="cheap schools")
         self.assertEqual(response["Location"], "/colleges/")
-        self.assertIn("You've used today's AI searches.", self.messages(response))
+        self.assertIn("You've used today's AI searches. They reset at midnight UTC; the filters below still work.",
+                      self.messages(response))
         self.assertEqual(self.client.session["ai_search_text"], "cheap schools")
 
     def test_logged_out_users_are_sent_to_log_in(self):

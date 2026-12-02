@@ -108,6 +108,24 @@
           ],
           "minimum": 0,
           "maximum": 1
+        },
+        "tags": {
+          "type": [
+            "array",
+            "null"
+          ],
+          "items": {
+            "enum": [
+              "city",
+              "suburb",
+              "town",
+              "rural",
+              "liberal_arts",
+              "religious",
+              "not_religious",
+              "hbcu"
+            ]
+          }
         }
       }
     },
