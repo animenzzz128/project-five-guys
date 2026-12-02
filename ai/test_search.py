@@ -4,7 +4,7 @@ from django.test import SimpleTestCase
 from ai.search import MAX_SIZE, MAX_TUITION, SCHEMA, normalize
 
 ALL = {"CT", "MA", "NY", "CA", "MI"}
-NO_SCHOOL = {"find_school": lambda name: [], "find_majors": lambda keyword: []}
+NO_SCHOOL = {"find_school": lambda name: [], "find_majors": lambda keyword: [], "traits_loaded": lambda: True}
 
 
 def reasons(notes):
@@ -135,3 +135,19 @@ class SchemaTests(SimpleTestCase):
         described = SCHEMA["properties"]["prefer"]["items"]["properties"]["factor"]["description"]
         listed = described.removeprefix("One of: ").partition(".")[0].split(", ")
         self.assertEqual(set(listed), set(FACTORS))
+
+
+class TagTests(SimpleTestCase):
+    def test_tags_become_a_tag_filter(self):
+        params, notes = run(must(tags=["liberal_arts", "rural", "liberal_arts"]))
+        self.assertEqual((params, notes), ({"tag": ["liberal_arts", "rural"]}, []))
+
+    def test_tags_are_noted_when_traits_are_not_loaded(self):
+        params, notes = run(must(tags=["hbcu"]), traits_loaded=lambda: False)
+        self.assertEqual(params, {})
+        self.assertEqual(reasons(notes), {"HBCU": "This trait is not loaded in our data yet"})
+
+    def test_schema_rejects_unknown_tags(self):
+        jsonschema.validate(must(tags=["city", "hbcu"]), SCHEMA)
+        with self.assertRaises(jsonschema.ValidationError):
+            jsonschema.validate(must(tags=["beach"]), SCHEMA)

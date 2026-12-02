@@ -1,0 +1,36 @@
+{% extends "base.html" %}
+{% block title %}About our data · Admit Compass{% endblock %}
+{% block content %}
+<article class="about">
+  <h1>About our data</h1>
+  <p>Admit Compass helps you build a college shortlist from public federal data. Every school and every figure you see comes from the sources below, not from the AI.</p>
+
+  <h2>Where the numbers come from</h2>
+  <ul>
+    <li><b>Schools and figures:</b> the U.S. Department of Education's <a href="https://collegescorecard.ed.gov/data/">College Scorecard</a>{% if release %} ({{ release }}){% endif %}{% if schools %}, {{ schools|floatformat:"0g" }} colleges that award bachelor's degrees{% endif %}. Each college page links to its official Scorecard page so you can check any figure.</li>
+    <li><b>Fields of study:</b> the Scorecard Field of Study file{% if fields %}, {{ fields|floatformat:"0g" }} bachelor's programs{% endif %}. Some programs also link to the school's own catalog page, checked one by one.</li>
+    <li><b>What the figures mean:</b> cost of attendance is the average yearly total for students paying full price (tuition, fees, housing, food, books). Earnings are the median for students working ten years after they started. Graduation rate is the share finishing within six years at four-year schools. Retention is the share of first-year students who return for a second year.</li>
+    <li>A school that does not report a figure shows "Not reported". We never fill gaps with 0 or an average.</li>
+  </ul>
+
+  <h2>How the AI search works</h2>
+  <ol>
+    <li>You describe the college you want in one sentence, in English or Chinese.</li>
+    <li>An AI model turns the sentence into filters (state, cost, size…) and preferences (cheaper, smaller…). It is told never to name schools or invent numbers.</li>
+    <li>Our own server checks those filters and runs them on the database. The results and their order come from the data, and each result says how it meets your filters.</li>
+    <li>Anything we cannot search by, such as campus vibe or weather, is listed under "Can't filter by" instead of being guessed. If nothing matches, we say which requirement we loosened.</li>
+  </ol>
+  <p>Each account can make a limited number of AI requests a day, so the service stays available for everyone. The plain filters are always free to use.</p>
+
+  <h2>What we do not collect</h2>
+  <p>We never ask for race, ethnicity, gender, family income, home address or phone number. Other users cannot see your shortlist or your searches. The sentence you type is sent to the AI model to be understood, so do not include personal details in it.</p>
+
+  <h2>Questions</h2>
+  <details><summary>Is Admit Compass affiliated with any college?</summary><p>No. It is a student project and is not affiliated with, or endorsed by, any college or the Department of Education.</p></details>
+  <details><summary>Can it tell me my chances of admission?</summary><p>No. Admission rates describe a whole applicant pool, not you. Use them to balance your list, and check each school's own admissions pages.</p></details>
+  <details><summary>Why does a school's cost look higher than what I would pay?</summary><p>Cost of attendance is the published full price. Most students pay less after grants and scholarships; each school's net price calculator gives an estimate for your family.</p></details>
+  <details><summary>How current is the data?</summary><p>We load a pinned College Scorecard release{% if release %} ({{ release }}){% endif %}. Federal figures usually describe one or two academic years back.</p></details>
+  <details><summary>Why is a school I know missing?</summary><p>We list institutions that are currently operating and award bachelor's degrees. Schools that only grant certificates, associate or graduate degrees are not included.</p></details>
+  <details><summary>The AI misunderstood my sentence. What can I do?</summary><p>Every filter it set shows as a chip above the results; remove any chip to undo that part, or rephrase the sentence and search again.</p></details>
+</article>
+{% endblock %}
