@@ -34,6 +34,7 @@
   {% if interp %}
   <div class="ai-result" aria-live="polite">
     <p class="ai-asked">You asked: <q>{{ interp.text }}</q>. The filters it set are shown as chips above the results; remove any chip to undo that part.</p>
+    {% include "ai/web_status.html" %}
     {% if interp.notes %}
     {# What the AI could not turn into a filter. A later fallback (e.g. "closest thing we do have") goes in .ai-cant-next. #}
     <div class="ai-cant-block">

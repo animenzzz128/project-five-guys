@@ -1,3 +1,5 @@
+from urllib.parse import urlsplit
+
 from django import forms
 from django.core.paginator import Paginator
 from django.db.models import Case, F, IntegerField, Q, Value, When
@@ -81,10 +83,14 @@ class CollegeFilters(forms.Form):
                                         widget=forms.HiddenInput)
     major = TextListField(required=False)
     prefer = TextListField(required=False)
+    # Web-search fallback (#70): the viewer's own SearchInterpretation whose web results limit the list.
+    web = forms.IntegerField(required=False, min_value=1, max_value=2**63 - 1, widget=forms.HiddenInput)
     similar_to = forms.IntegerField(required=False, min_value=0, max_value=2147483647, widget=forms.HiddenInput)
     tag = forms.MultipleChoiceField(required=False, choices=[(name, tag.label) for name, tag in TAGS.items()],
                                     widget=forms.MultipleHiddenInput)
     sort = forms.ChoiceField(label="Sort by", required=False, choices=SORT_CHOICES)
+
+    web_interp = None  # set by the view: the viewer's SearchInterpretation named by `web`
 
     def clean_prefer(self):
         return [prefer_param(name, weight) for name, weight in parse_prefer(self.cleaned_data["prefer"])]
@@ -136,6 +142,9 @@ class CollegeFilters(forms.Form):
         if values["similar_to"] is not None:
             name = Institution.objects.filter(unitid=values["similar_to"]).values_list("name", flat=True).first()
             add("similar_to", f"Like {name or values['similar_to']}")
+        if values["web"] is not None and self.web_interp is not None:
+            phrases = self.web_interp.web_phrases
+            add("web", "Web: " + "; ".join(phrases) if phrases else "Web search results")
         for name, _ in parse_prefer(values["prefer"]):
             add("prefer", f"Prefers: {FACTORS[name].label}", name, kind="prefer")
         if values["sort"]:
@@ -152,8 +161,35 @@ def _similar_ids(unitid, schools):
     return [result.institution.pk for result in results]
 
 
+def _web_interpretation(request, values):
+    """The viewer's own SearchInterpretation named by `web`, else None (another user's id is ignored)."""
+    from ai.models import SearchInterpretation
+
+    if values.get("web") is None or not request.user.is_authenticated:
+        return None
+    return SearchInterpretation.objects.filter(pk=values["web"], user=request.user).first()
+
+
+def _web_rows(schools, interp):
+    """{pk: {"rank", "reason", "source_url", "host"}} for the interpretation's web results, in their order."""
+    results = interp.web_results if interp is not None else []
+    pks = dict(schools.filter(unitid__in=[row["unitid"] for row in results]).values_list("unitid", "pk"))
+    rows = {}
+    for row in results:
+        if row["unitid"] in pks and pks[row["unitid"]] not in rows:
+            rows[pks[row["unitid"]]] = {"rank": len(rows), "reason": row["reason"], "source_url": row["source_url"],
+                                        "host": urlsplit(row["source_url"]).hostname.removeprefix("www.")}
+    return rows
+
+
 def _candidates(schools, values):
-    """Apply the hard requirements. Returns (queryset, similarity-ordered pks or None)."""
+    """Apply the hard requirements. Returns (queryset, similarity-ordered pks or None).
+
+    `values["web_rows"]` ({pk: ...} from `_web_rows`, set by the view) limits the list to the colleges
+    the web search found (#70).
+    """
+    if values.get("web_rows") is not None:
+        schools = schools.filter(pk__in=list(values["web_rows"]))
     schools = schools.filter(**{lookup: values[key] for key, lookup in LOOKUPS.items()
                                 if values[key] not in (None, "", [])})
     if values["tag"]:
@@ -178,6 +214,8 @@ def _relaxations(form, schools):
         relaxed = CollegeFilters(QueryDict(chip["query"]))
         relaxed.fields["state"].choices = form.fields["state"].choices
         if relaxed.is_valid():
+            if relaxed.cleaned_data["web"] is not None:  # keep the web limit unless this chip removes it
+                relaxed.cleaned_data["web_rows"] = form.cleaned_data.get("web_rows")
             count = _candidates(schools, relaxed.cleaned_data)[0].count()
             if count:
                 suggestions.append({"label": chip["label"], "query": chip["query"], "count": count})
@@ -201,6 +239,8 @@ def colleges(request):
         return render(request, "core/colleges.html", {"form": form, "page": page, "demo": demo, "relax": relax,
                                                   "sort_bar": SORT_BAR, "sort": request.GET.get("sort", "")})
 
+    form.web_interp = _web_interpretation(request, form.cleaned_data)
+    web = form.cleaned_data["web_rows"] = _web_rows(schools, form.web_interp) if form.web_interp else None
     values = form.cleaned_data
     who = compass.viewer(request)
     home_state = "" if who["international"] else who["home"]
@@ -214,6 +254,9 @@ def colleges(request):
             source = Institution.objects.filter(unitid=values["similar_to"]).values_list("name", flat=True).first()
             extra = {pk: (1 - i / max(len(similar) - 1, 1), f"#{i + 1} most similar to {source}")
                      for i, pk in enumerate(similar)}
+        if web:  # web order counts like similarity: earlier = closer to the wish
+            extra = {**{pk: (1 - row["rank"] / max(len(web) - 1, 1), "Named by a web source")
+                        for pk, row in web.items()}, **(extra or {})}
         ranked = rank(candidates, prefer, extra=extra)
         page = Paginator(ranked, PAGE_SIZE).get_page(page_number)
         reasons = {result.pk: result.reasons for result in page.object_list}
@@ -234,6 +277,11 @@ def colleges(request):
                               output_field=IntegerField())
             candidates = candidates.annotate(similar_rank=rank_order)
             order = ["similar_rank", *order]
+        if web:  # the web results' own order, unless the student picks a sort
+            web_order = Case(*[When(pk=pk, then=Value(row["rank"])) for pk, row in web.items()],
+                             output_field=IntegerField())
+            candidates = candidates.annotate(web_rank=web_order)
+            order = ["web_rank", *order]
         if sort in SORT_ORDER:
             order = [SORT_ORDER[sort], *order]
         page = Paginator(with_saved_item(candidates, request.user).order_by(*order), PAGE_SIZE).get_page(page_number)
