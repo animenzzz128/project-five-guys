@@ -24,7 +24,7 @@
 <section class="chat-log glass" aria-label="Conversation" aria-live="polite">
   {% for message in history %}
     {% if message.role == "user" %}
-      <div class="chat-msg chat-user"{% if forloop.revcounter == 2 %} id="latest"{% endif %}>
+      <div class="chat-msg chat-user"{% if forloop.revcounter <= 2 %} id="latest"{% endif %}>
         <p class="chat-who visually-hidden">You asked</p>
         <p class="chat-text">{{ message.text }}</p>
       </div>
@@ -35,7 +35,7 @@
         {% if message.sources %}
         <ol class="chat-sources" aria-label="Sources">
           {% for source in message.sources %}
-          <li><a href="{{ source.url }}"><span class="chat-source-id">{{ source.id }}</span> {{ source.label }}</a></li>
+          <li><a href="{{ source.url }}">{% if source.id %}<span class="chat-source-id">{{ source.id }}</span> {% endif %}{{ source.label }}</a></li>
           {% endfor %}
         </ol>
         {% endif %}

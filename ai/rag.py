@@ -8,7 +8,7 @@ One question takes three steps, and only steps 1 and 3 call the LLM:
 2. `retrieve()` is plain Python and SQL. College names go through
    `match_school`; "find me colleges like ..." reuses the one-sentence search
    (`ai.search.parse_sentence` + `normalize`) and the `/colleges/` ranking via
-   `core.colleges.top_schools`; concept questions search the notes in
+   `top_schools` (the /colleges/ form, filters and ranking); concept questions search the notes in
    `ai/knowledge/*.md`. Each hit becomes a numbered source: [S1] a college
    card, [D1] a note, [P] the student's own profile.
 3. `answer()` gives the model those sources and nothing else, and requires a
@@ -36,7 +36,7 @@ from core.models import Institution, ShortlistItem
 from core.ranking import parse_prefer, rank
 
 from .client import AIBadOutput, AILimitReached, AIUnavailable, complete_json
-from .search import available_states, normalize, parse_sentence
+from .search import _shown_schools, available_states, normalize, parse_sentence
 
 TASK = "chat"
 ROUTE_SCHEMA = json.loads((Path(__file__).parent / "schemas" / "chat_route.json").read_text())
@@ -171,11 +171,7 @@ def route(question, history, user):
 
 # ---------- step 2: retrieve ----------
 
-def listed_schools():
-    """The rows `/colleges/` lists: real federal data once imported, else the demo seed."""
-    schools = Institution.objects.all()
-    real = schools.exclude(data_release=Institution.SAMPLE)
-    return real if real.exists() else schools
+listed_schools = _shown_schools  # the rows /colleges/ lists: real federal data once imported, else the demo seed
 
 
 def top_schools(params, limit):
@@ -211,28 +207,56 @@ def top_schools(params, limit):
     return picked, total
 
 
-def match_school(name, schools=None):
-    """The listed college a student most likely means by `name`, or None. Never guesses between unrelated names.
+MAX_CANDIDATES = 4  # colleges listed when a name is ambiguous
 
-    Order: a known short name, an exact name (any case), then every word of the name inside the college's name;
-    among several partial matches the one with the most undergraduates wins (the main campus of a system).
+
+def _name_words(text):
+    """The distinctive words of a college name: "University of Miami" -> {"miami"}."""
+    return {w for w in re.split(r"[^\w&']+", text.lower()) if len(w) > 1 and w not in NAME_STOPWORDS}
+
+
+@dataclass
+class Match:
+    """What a college name in a question refers to.
+
+    `school` is set when one college is meant; `others` are other colleges with that name in them, shown to the
+    student so a pick is never silent. With no `school`, `others` are the candidates to choose from (maybe none).
+    """
+    school: Institution | None
+    others: list = field(default_factory=list)
+
+
+def match_school(name, schools=None):
+    """Which listed college `name` means. Never picks by size between colleges that share a name.
+
+    1. A known short name (UCLA, MIT) or the exact name, any case: that college.
+    2. Otherwise the colleges whose names contain every distinctive word of `name`:
+       one: that college; else the one whose distinctive words are exactly the student's ("Rice" ->
+       Rice University, not Luther Rice College), with the rest named as `others`; else no pick, and up to
+       MAX_CANDIDATES largest are offered to choose from ("Michigan").
     """
     schools = listed_schools() if schools is None else schools
     name = " ".join(name.split())[:120]
     if not name:
-        return None
+        return Match(None)
     alias = ALIASES.get(name.lower())
     for candidate in ([alias] if alias else []) + [name]:
         exact = schools.filter(name__iexact=candidate).first()
         if exact:
-            return exact
-    words = [w for w in re.split(r"[^\w&']+", name.lower()) if len(w) > 1 and w not in NAME_STOPWORDS]
+            return Match(exact)
+    words = _name_words(name)
     if not words:
-        return None
+        return Match(None)
     partial = schools
     for word in words:
         partial = partial.filter(name__icontains=word)
-    return partial.order_by(F("enrollment_undergrad").desc(nulls_last=True), "name").first()
+    found = list(partial.order_by(F("enrollment_undergrad").desc(nulls_last=True), "name")[:50])
+    if len(found) == 1:
+        return Match(found[0])
+    same = [school for school in found if _name_words(school.name) == words]
+    if len(same) == 1:
+        return Match(same[0], [school for school in found if school != same[0]][:MAX_CANDIDATES])
+    return Match(None, (same or found)[:MAX_CANDIDATES])
 
 
 def _money(value):
@@ -341,28 +365,45 @@ def search_notes(topic, limit=MAX_DOCS):
     return [(stem, heading, body) for _, stem, heading, body in scored[:limit]]
 
 
+@dataclass
+class Lookup:
+    """What retrieval found: the numbered sources, plus how each college name in the question was read."""
+    sources: list
+    not_found: list = field(default_factory=list)   # names with no college at all
+    ambiguous: list = field(default_factory=list)   # (name, [candidate Institutions]) with no pick
+    picked: list = field(default_factory=list)      # (name, chosen Institution, [other Institutions with that name])
+
+
 def retrieve(routed, user):
-    """The numbered sources for a routed question, most relevant first, plus names that matched nothing."""
+    """The numbered sources for a routed question, most relevant first, and how its college names were read."""
     kind = routed["type"]
-    sources, not_found, schools = [], [], []
+    sources, schools = [], []
+    lookup = Lookup(sources)
     if kind in ("school_facts", "compare", "my_profile"):
         pool = listed_schools()
         for name in routed["schools"]:
-            school = match_school(name, pool)
-            if school is None:
-                not_found.append(name)
-            elif school not in schools:
-                schools.append(school)
+            match = match_school(name, pool)
+            if match.school is None:
+                (lookup.ambiguous.append((name, match.others)) if match.others else lookup.not_found.append(name))
+                continue
+            if match.others:
+                lookup.picked.append((name, match.school, match.others))
+            if match.school not in schools:
+                schools.append(match.school)
     elif kind == "find_schools" and routed["search_sentence"]:
         raw = parse_sentence(routed["search_sentence"], user)
         params, _notes = normalize(raw, available_states())
         if params:
             schools, total = top_schools(params, MAX_SCHOOLS)
+            url = f"{reverse('colleges')}?{urlencode(params, doseq=True)}"
             if total:
-                sources.append(Source("D0", f"All {total:,} matching colleges",
-                                      f"{reverse('colleges')}?{urlencode(params, doseq=True)}",
+                sources.append(Source("D0", f"All {total:,} matching colleges", url,
                                       f"[D0] {total:,} colleges in our data match this search; the cards below are "
                                       f"the first {len(schools)} as the Colleges page orders them."))
+            else:
+                sources.append(Source("D0", "This search on the Colleges page", url,
+                                      "[D0] No college in our data matches every part of this search. The Colleges "
+                                      "page at this link shows which single filter to drop to get results."))
     elif kind == "my_list":
         items = (ShortlistItem.objects.filter(shortlist__user=user).select_related("institution")
                  .order_by("shortlist__name", "position", "added_at", "pk"))
@@ -380,7 +421,7 @@ def retrieve(routed, user):
         for i, (stem, heading, body) in enumerate(search_notes(topic), 1):
             sources.append(Source(f"D{i}", heading, f"{reverse('ai_notes')}#{slug(heading)}",
                                   f"[D{i}] {heading}: {body}"))
-    return sources, not_found
+    return lookup
 
 
 def slug(text):
@@ -443,7 +484,32 @@ MESSAGES = {
         "en": "You've used today's AI allowance. It resets at midnight UTC; the Colleges page still works.",
         "zh": "你今天的 AI 次数已用完，将在 UTC 午夜重置；Colleges 页面仍可使用。",
     },
+    "which_one": {
+        "en": "Several colleges in our data match {name}: {options}. Which one do you mean? Ask again with its full name.",
+        "zh": "我们的数据里有好几所学校符合「{name}」：{options}。你指的是哪一所？请用完整校名再问一次。",
+    },
+    "picked": {
+        "en": "I read “{name}” as {school}. If you meant {others}, ask again with the full name.",
+        "zh": "我把「{name}」理解为 {school}；如果你指的是 {others}，请用完整校名再问一次。",
+    },
+    "also_ambiguous": {
+        "en": "“{name}” could be {options}, so I left it out. Ask again with the full name.",
+        "zh": "「{name}」可能指 {options}，所以这次没有算进来，请用完整校名再问一次。",
+    },
 }
+
+
+def _names(schools, language):
+    return ("、" if language == "zh" else "; ").join(school.name for school in schools)
+
+
+def _reading_notes(lookup, language):
+    """Plain lines telling the student how their college names were read, so no pick is silent."""
+    lines = [MESSAGES["picked"][language].format(name=name, school=school.name, others=_names(others, language))
+             for name, school, others in lookup.picked]
+    lines += [MESSAGES["also_ambiguous"][language].format(name=name, options=_names(options, language))
+              for name, options in lookup.ambiguous]
+    return lines
 
 
 def _language_of(text):
@@ -468,13 +534,20 @@ def ask(question, history, user):
         return Reply(MESSAGES["out_of_scope"][language], notice="out_of_scope", route=routed)
 
     try:
-        sources, not_found = retrieve(routed, user)
+        lookup = retrieve(routed, user)
     except AILimitReached:
         return Reply(MESSAGES["limit"][language], notice="limit", route=routed)
     except (AIUnavailable, AIBadOutput):
         return Reply(MESSAGES["unavailable"][language], notice="unavailable", route=routed)
+    sources, not_found = lookup.sources, lookup.not_found
 
     schools = [s for s in sources if s.id.startswith("S")]
+    if routed["type"] in ("school_facts", "compare") and not schools and lookup.ambiguous:
+        name, options = lookup.ambiguous[0]
+        text = MESSAGES["which_one"][language].format(name=name, options=_names(options, language))
+        choices = [{"id": "", "label": school.name, "url": reverse("college_detail", args=[school.unitid])}
+                   for school in options]
+        return Reply(text, sources=choices, notice="no_data", route=routed)
     if routed["type"] in ("school_facts", "compare") and not schools and not_found:
         names = "、".join(not_found) if language == "zh" else ", ".join(f"“{n}”" for n in not_found)
         return Reply(MESSAGES["not_found"][language].format(names=names), notice="no_data", route=routed)
@@ -494,6 +567,9 @@ def ask(question, history, user):
                      route=routed)
     if not_found:
         missing = [*missing, *(f"not in our data: {name}" for name in not_found)]
+    notes = _reading_notes(lookup, language)
+    if notes:
+        text = "\n\n".join([text, *notes])
     by_id = {source.id: source for source in sources}
     return Reply(text, sources=_cards([by_id[i] for i in cited]), route=routed, missing=missing,
                  context="\n".join(source.text for source in sources))

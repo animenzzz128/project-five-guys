@@ -54,19 +54,38 @@ class Schools(TestCase):
         cls.other = get_user_model().objects.create_user(username="kim", email="kim@example.com", password="x")
 
 
-class MatchSchoolTests(Schools):
-    def test_short_name_exact_name_and_partial_name(self):
-        self.assertEqual(rag.match_school("UCLA").unitid, 110662)
-        self.assertEqual(rag.match_school("university of california-san diego").unitid, 110680)
-        self.assertEqual(rag.match_school("Bowdoin").unitid, 500003)
+def add_named(*names):
+    """Colleges that only matter for their names (and size, which must never decide between them)."""
+    for unit, (name, size) in enumerate(names, 600001):
+        Institution.objects.create(unitid=unit, name=name, state="FL", enrollment_undergrad=size,
+                                   data_release="2026-11-02")
 
-    def test_partial_name_prefers_the_largest_campus(self):
-        self.assertEqual(rag.match_school("Michigan").unitid, 500001)
+
+class MatchSchoolTests(Schools):
+    def test_short_name_exact_name_and_single_partial_match(self):
+        self.assertEqual(rag.match_school("UCLA").school.unitid, 110662)
+        self.assertEqual(rag.match_school("university of california-san diego").school.unitid, 110680)
+        self.assertEqual(rag.match_school("Bowdoin").school.unitid, 500003)
+        self.assertEqual(rag.match_school("Bowdoin").others, [])
+
+    def test_shared_name_is_never_decided_by_size(self):
+        match = rag.match_school("Michigan")
+        self.assertIsNone(match.school)
+        self.assertEqual([s.unitid for s in match.others], [500001, 500002])
+
+    def test_name_that_is_exactly_one_colleges_name_wins_and_the_others_are_named(self):
+        add_named(("Miami Dade College", 90000), ("University of Miami", 12000), ("Miami University-Oxford", 17000),
+                  ("Rice University", 4500), ("Luther Rice College & Seminary", 900))
+        miami = rag.match_school("Miami")
+        self.assertEqual(miami.school.name, "University of Miami")
+        self.assertEqual({s.name for s in miami.others}, {"Miami Dade College", "Miami University-Oxford"})
+        self.assertEqual(rag.match_school("Rice").school.name, "Rice University")
 
     def test_unknown_or_empty_name_matches_nothing(self):
-        self.assertIsNone(rag.match_school("Hogwarts School"))
-        self.assertIsNone(rag.match_school("  "))
-        self.assertIsNone(rag.match_school("the university of"))
+        for name in ("Hogwarts School", "  ", "the university of"):
+            match = rag.match_school(name)
+            self.assertIsNone(match.school)
+            self.assertEqual(match.others, [])
 
 
 class CardTests(Schools):
@@ -138,6 +157,29 @@ class AskTests(Schools):
         self.assertEqual(calls.call_count, 1)
         self.assertEqual(reply.notice, "no_data")
         self.assertIn("Hogwarts", reply.text)
+
+    def test_ambiguous_name_asks_which_college_without_a_second_call(self):
+        with fake_ai([route("school_facts", schools=["Michigan"])]) as calls:
+            reply = rag.ask("Michigan tuition?", [], self.user)
+        self.assertEqual(calls.call_count, 1)
+        self.assertIn("Which one do you mean?", reply.text)
+        self.assertEqual([s["url"] for s in reply.sources], ["/colleges/500001/", "/colleges/500002/"])
+
+    def test_a_pick_between_similar_names_is_said_in_the_answer(self):
+        add_named(("Miami Dade College", 90000), ("University of Miami", 12000))
+        with fake_ai([route("school_facts", language="zh", schools=["Miami"]),
+                      {"answer": "迈阿密大学的数据如下 [S1]。", "used_sources": ["S1"]}]):
+            reply = rag.ask("Miami 的学费？", [], self.user)
+        self.assertIn("我把「Miami」理解为 University of Miami", reply.text)
+        self.assertIn("Miami Dade College", reply.text)
+
+    def test_find_schools_with_no_match_points_to_the_colleges_page(self):
+        search = {"intent": "search", "must": {"states": ["CA"], "size_max": 100}}
+        with fake_ai([route("find_schools", search_sentence="tiny colleges in California"), search,
+                      {"answer": "None match all of it [D0].", "used_sources": ["D0"]}]):
+            reply = rag.ask("Tiny colleges in California?", [], self.user)
+        self.assertEqual(reply.sources[0]["label"], "This search on the Colleges page")
+        self.assertTrue(reply.sources[0]["url"].startswith("/colleges/?"))
 
     def test_find_schools_reuses_the_search_and_its_ranking(self):
         search = {"intent": "search", "must": {"states": ["CA"]}, "prefer": [{"factor": "low_cost", "weight": 2}]}

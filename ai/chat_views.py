@@ -39,8 +39,10 @@ def chat(request):
             messages.error(request, f"Keep your question to {rag.MAX_QUESTION} characters or fewer.")
             return redirect("ai_chat")
         session = _latest_session(request.user)
-        reply = rag.ask(question, list(session.messages.all()), request.user)
+        history = list(session.messages.all())
+        # Saved first, so the question survives even if the worker is stopped while the model is still answering.
         ChatMessage.objects.create(session=session, role=ChatMessage.Role.USER, text=question)
+        reply = rag.ask(question, history, request.user)
         ChatMessage.objects.create(session=session, role=ChatMessage.Role.ASSISTANT, text=reply.text,
                                    sources=reply.sources, notice=reply.notice)
         return redirect(f"{reverse('ai_chat')}#latest")
