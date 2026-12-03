@@ -13,14 +13,14 @@
   <form method="post" action="{% url 'ai_chat' %}">
     {% csrf_token %}
     {{ preference_form.as_p }}
-    <button type="submit" name="save_preferences" value="1">Save preferences</button>
+    <button type="submit" name="save_preferences" value="1" class="key">Save preferences</button>
   </form>
 </details>
 <header class="page-head chat-head">
   <div>
     <p class="eyebrow"><span class="spectrum">Ask AI</span></p>
     <h1>Ask about colleges</h1>
-    <p>Answers use only our College Scorecard data, your shortlist and your profile. Every fact links to where it came from.</p>
+    <p>Answers combine College Scorecard records, your saved information, available program records and cited public web summaries. Check linked sources for current facts.</p>
   </div>
   {% if history %}
   <form method="post" action="{% url 'ai_chat' %}">

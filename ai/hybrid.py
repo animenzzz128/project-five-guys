@@ -10,6 +10,7 @@ from django.db.models import Q
 from django.urls import reverse
 
 from accounts.models import AcademicProfile
+from core.compass import ACT_TO_SAT
 from core.models import Institution, Program, ShortlistItem
 
 from .client import AIBadOutput, AILimitReached, AIUnavailable, complete_json_cited
@@ -164,22 +165,57 @@ def deterministic_shortlist(routed, user):
         return pack(text, [summary(len(schools), "Count of distinct schools.")], routed)
     if op == "profile_fit":
         academic = AcademicProfile.for_user(user)
-        sat = academic.sat_total if academic and not academic.test_optional else None
+        sat = (academic.sat_total or ACT_TO_SAT.get(academic.act_composite)) if academic and not academic.test_optional else None
         if not sat:
-            msg = ("请先填写打算提交的 SAT 成绩。" if zh else
-                   "Add a SAT score you intend to submit before comparing academic standing.")
+            msg = ("请先填写打算提交的 SAT 或 ACT 成绩。" if zh else
+                   "Add a SAT or ACT score you intend to submit before comparing academic standing.")
             return pack(msg, [], routed, "no_data")
         vals = [s.sat_average for s in schools if s.sat_average is not None]
         above = sum(sat - val >= 80 for val in vals)
         below = sum(val - sat >= 80 for val in vals)
         near, unknown = len(vals) - above - below, len(schools) - len(vals)
-        detail = f"SAT {sat}; at least 80 above {above}; within 80 {near}; at least 80 below {below}; missing {unknown}."
-        text = (f"你的 SAT 为 {sat}：高于均分至少 80 分的学校有 {above} 所，差值小于 80 分的有 {near} 所，"
+        score_label = "SAT" if academic.sat_total else "ACT converted to SAT-equivalent"
+        detail = f"{score_label} {sat}; at least 80 above {above}; within 80 {near}; at least 80 below {below}; missing {unknown}."
+        text = (f"你的 SAT（或 ACT 换算为 SAT）为 {sat}：高于均分至少 80 分的学校有 {above} 所，差值小于 80 分的有 {near} 所，"
                 f"低于均分至少 80 分的有 {below} 所，缺失均分 {unknown} 所。[D0] 这不是录取概率。" if zh else
-                f"SAT {sat}: at least 80 above average at {above}, within 80 at {near}, at least 80 below at {below}; "
+                f"{score_label} {sat}: at least 80 above average at {above}, within 80 at {near}, at least 80 below at {below}; "
                 f"{unknown} missing. [D0] This is not an admission prediction.")
         card = profile_card(user)
         return pack(text, [summary(len(schools), detail)] + ([card] if card else []), routed)
+    if op == "preference_match":
+        pref = preferences(user)
+        if pref is None or preference_card(user) is None:
+            return pack("Save your preferences in Ask AI first." if not zh else "请先在 Ask AI 保存偏好。", [], routed, "no_data")
+        checks = []
+        if pref.budget is not None:
+            checks.append(("Annual total cost", [(s.cost_attendance is not None and s.cost_attendance <= pref.budget)
+                                                 if s.cost_attendance is not None else None for s in schools]))
+        if pref.states:
+            checks.append(("Preferred state", [(s.state in pref.states) if s.state else None for s in schools]))
+        if pref.ownership:
+            checks.append(("School type", [(str(s.ownership) == pref.ownership) if s.ownership else None for s in schools]))
+        if pref.size_min is not None or pref.size_max is not None:
+            checks.append(("Enrollment range", [
+                ((pref.size_min is None or s.enrollment_undergrad >= pref.size_min) and
+                 (pref.size_max is None or s.enrollment_undergrad <= pref.size_max))
+                if s.enrollment_undergrad is not None else None for s in schools]))
+        if pref.major:
+            matched = set(Program.objects.filter(institution__in=schools, credential_level=3,
+                                                 name__icontains=pref.major).values_list("institution_id", flat=True))
+            # A missing catalog record is unknown, not proof the degree is unavailable.
+            checks.append(("Reported matching bachelor's field", [True if s.pk in matched else None for s in schools]))
+        if not checks:
+            return pack("No comparable preferences saved." if not zh else "尚未保存可比较的偏好。", [], routed, "no_data")
+        lines = []
+        for label, values in checks:
+            lines.append(f"{label}: {sum(v is True for v in values)} match; {sum(v is False for v in values)} do not match; "
+                         f"{sum(v is None for v in values)} unknown.")
+        if pref.priority:
+            lines.append("Saved priority: " + pref.priority + " (not a statistical prediction).")
+        detail = "\n".join(lines)
+        text = ("按已保存偏好计算整个收藏范围；未知表示没有足够数据。\n" if zh else
+                "Compared the full shortlist scope against saved preferences. Unknown means insufficient data.\n")
+        return pack(text + detail + " [D0]", [summary(len(schools), detail), preference_card(user)], routed)
     if op == "budget":
         pref = preferences(user)
         if pref is None or pref.budget is None:
@@ -236,6 +272,10 @@ def shortlist_context(routed, user):
     metric = routed.get("metric")
     if metric in METRICS:
         chosen.sort(key=lambda s: (getattr(s, metric) is None, s.name))
+    if routed.get("topic"):
+        words = {w.lower() for w in re.findall(r"[A-Za-z]{3,}", routed["topic"])}
+        chosen.sort(key=lambda school: -sum(word in (school.name + " " + school.city + " " + school.state).lower()
+                                            for word in words))
     selected = chosen[:MAX_CONTEXT]
     sources = [summary(len(chosen), f"{len(selected)} cards shown. This sample cannot support whole-list extrema.")]
     if routed.get("include_profile") or routed["type"] == "my_profile":
@@ -363,7 +403,10 @@ def numbers(text):
 
 def verify_numeric_claims(text, sources):
     """Conservative per-citation numeric/field check, not semantic entailment."""
+    from .rag import ALIASES
+
     by_id = {s.id: s for s in sources}
+    school_labels = {s.id: s.label.split(" — ", 1)[0].lower() for s in sources if s.id.startswith("S")}
     last = 0
     for match in CITATION.finditer(text):
         clause, last = text[last:match.start()], match.end()
@@ -373,6 +416,14 @@ def verify_numeric_claims(text, sources):
         source = by_id.get(match.group(1))
         if source is None:
             return False
+        if source.id in school_labels:
+            low = clause.lower()
+            mentioned = {sid for sid, name in school_labels.items() if name and name in low}
+            for alias, name in ALIASES.items():
+                if re.search(r"(?<!\w)" + re.escape(alias) + r"(?!\w)", low):
+                    mentioned.update(sid for sid, label in school_labels.items() if label == name.lower())
+            if mentioned and source.id not in mentioned:
+                return False
         fields = [SOURCE_FIELDS[key] for key, hints in FIELD_LABELS.items()
                   if any(hint in clause.lower() for hint in hints)]
         evidence = source.text

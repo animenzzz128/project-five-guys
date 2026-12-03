@@ -76,6 +76,26 @@ class Command(BaseCommand):
             raise CommandError("No such user. Pass --user <username>.")
         cases = [json.loads(line) for line in Path(options["cases"]).read_text(encoding="utf-8").splitlines()
                  if line.strip()]
+        if any(case.get("fixture") == "shortlist" for case in cases):
+            from ai import hybrid
+
+            schools = hybrid.shortlist_schools(user)
+            if len(schools) < 12:
+                raise CommandError("Use a dedicated staging eval account with at least 12 saved schools.")
+            for case in cases:
+                if case.get("fixture") != "shortlist":
+                    continue
+                expect = case["expect"]
+                if expect.get("operation") == "count":
+                    expect["contains"] = [str(len(schools)), "[D0]"]
+                metric = case.get("metric")
+                if metric:
+                    known = [s for s in schools if getattr(s, metric) is not None]
+                    if not known:
+                        raise CommandError(f"Fixture needs a reported value for {metric}.")
+                    target = min if expect.get("operation") == "min" else max
+                    value = target(getattr(s, metric) for s in known)
+                    expect["contains"] = [hybrid.format_metric(value, metric), "[D0]"]
         passed = total = 0
         for number, case in enumerate(cases, 1):
             reply = rag.ask(case["input"], [], user)

@@ -425,3 +425,18 @@ as production; locally they can also run on SQLite.
   staging.
 - **Performance with the full dataset on Render.** Tracked with the data load in
   [#47](https://github.com/animenzzz128/project-five-guys/issues/47).
+
+
+## Hybrid Ask AI (issue #77; depends on #66)
+
+The existing signed-in **Ask AI** navigation tab (/chat/) remains the only AI chat UI. There is no new proactive shortlist advisor. The route schema explicitly describes scope, operation, metric, knowledge topic, optional profile/preferences, and follow-up. User-selected preferences are saved only through a validated POST form; session state stores query descriptors, not stale copies of records.
+
+**Retrieval:** the full authorized shortlist is used for count, extrema, ranking, budget, saved-preference and SAT/ACT comparisons. Named sub-scopes must resolve within that user's list. A bounded factual context never purports to cover all schools; oversized qualitative questions ask for a narrower scope. Structured search and the existing numeric pgvector similarity engine remain available. Program retrieval searches available catalog text and ranks lexical matches; missing catalog fields remain unknown. Current public questions may retrieve provider-cited web summaries. For named-school web retrieval, only public school names/domains and allowlisted public topics go to the web model, and the server checks official domain plus provider citation membership. General find-schools search reuses the existing verified web lookup and stored interpretation links. All chat calls use the chat quota, including the reused search parser.
+
+**Grounding:** deterministic computations cite field-specific college records and a whole-scope summary. Generated numeric clauses are checked against the adjacent cited school/field; unsupported or uncited numbers trigger an unverified fallback. This is not full semantic entailment: a valid web citation does not independently verify the excerpt or every nonnumeric assertion. No admission probability is predicted. The numeric similarity vector is not a semantic text embedding; text retrieval in this first implementation is lexical.
+
+**Evaluation:** unit tests use fake_ai; they never hit the network. On staging, use a dedicated eval account with 12+ saved colleges and real model credentials:
+`python manage.py chat_eval --user <eval-user> --cases ai/evals/shortlist.jsonl --min-score 0.8`
+The eval command derives expected extrema and counts from the account's current database records. Run the general chat eval separately. Record measured results and failures; no live model score has been claimed. Resolve the #66 dependency and its final migration naming before merging; 0004_hybrid_chat merges the existing 0003_chat and 0003_web_search branches.
+
+Related #10 (separate shortlist-page Q&A) and #12 (site-wide preference/search integration) remain separate.

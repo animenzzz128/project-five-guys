@@ -113,7 +113,7 @@ topic: concise English keywords, including program names (translate Chinese).
 For questions about saved schools, set type=my_list and scope=shortlist even when profile or preferences are involved.
 For entire-list operations leave schools empty; only supply names when explicitly restricting the scope.
 operation: min/max for extrema, rank for ranking, count for total, budget for saved annual budget,
-profile_fit for SAT comparisons, compare for a specific metric, or facts for qualitative questions.
+profile_fit for SAT/ACT comparisons, preference_match for fit with saved preferences, compare for a specific metric, or facts for qualitative questions.
 metric: distinguish total cost of attendance, in-state tuition, and out-of-state tuition. If ambiguous, ask to clarify.
 include_profile/use_preferences: true only when relevant. Never invent or write preferences.
 knowledge_topic: program/admission/campus for document or public facts; topic contains the retrieval keywords.
@@ -187,8 +187,9 @@ def route(question, history, user, state=None):
         if raw.get(key) is not None:
             routed[key] = raw[key]
     if raw.get("follow_up") and state and routed["type"] != "out_of_scope":
-        for key in ("scope", "metric", "operation", "knowledge_topic", "topic", "schools"):
-            if not routed.get(key) and state.get(key):
+        for key in ("scope", "metric", "operation", "knowledge_topic", "topic", "schools",
+                    "include_profile", "use_preferences", "web_lookup"):
+            if key not in raw and not routed.get(key) and state.get(key):
                 routed[key] = state[key]
     if routed["type"] != "out_of_scope" and (routed.get("scope") == "shortlist" or
             re.search(r"\b(my shortlist|my saved (schools|colleges)|my list)\b|收藏|选校清单", question, re.I)):
@@ -625,6 +626,10 @@ def ask(question, history, user, state=None):
     if not sources:
         return Reply(MESSAGES["no_data"][language], notice="no_data", route=routed)
 
+    if routed["type"] == "my_list" and len(hybrid.shortlist_schools(user)) > hybrid.MAX_CONTEXT and not routed.get("schools") and not routed.get("knowledge_topic"):
+        msg = ("收藏学校较多。请指定要比较的指标（成本、录取率、毕业率、收入等）或具体学校。" if language == "zh" else
+               "Your list is large. Specify a comparison metric (cost, admission rate, graduation, earnings, etc.) or name particular schools.")
+        return Reply(msg, sources=_cards(sources[:1]), notice="no_data", route=routed)
     try:
         text, cited, missing = answer(question, sources, history, language, user)
     except AILimitReached:
