@@ -1,0 +1,10 @@
+{% extends "base.html" %}
+{# Shown when a form was sent from a page that had expired (#85, accounts.views.csrf_failure). #}
+{% block title %}This page had expired · Admit Compass{% endblock %}
+{% block content %}
+<header class="page-head">
+  <h1>This page had expired</h1>
+  <p>Nothing was sent. This happens when you log in or out in another tab, or come back to a page left open for a long time. Go back, reload the page and try again.</p>
+</header>
+<p><a class="key key-primary" href="{% url 'home' %}">Go to the home page</a></p>
+{% endblock %}
