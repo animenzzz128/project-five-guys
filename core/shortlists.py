@@ -29,6 +29,10 @@ def with_saved_item(schools, user):
     return schools.annotate(saved_item_id=Subquery(items.values("pk")[:1]))
 
 
+def _from_script(request):
+    return request.headers.get("X-Requested-With") == "fetch"
+
+
 def return_page(request):
     target = request.POST.get("next", "")
     if target.startswith("/") and url_has_allowed_host_and_scheme(target, allowed_hosts={request.get_host()},
@@ -233,6 +237,9 @@ def add(request, unitid):
         if not ShortlistItem.objects.filter(shortlist__user=request.user, institution=school).exists():
             personal, _ = Shortlist.objects.get_or_create(user=request.user, name="My shortlist")
             ShortlistItem.objects.get_or_create(shortlist=personal, institution=school)
+    if _from_script(request):  # the bookmark flips in place, so the page keeps its scroll position
+        item = ShortlistItem.objects.filter(shortlist__user=request.user, institution=school).order_by("pk").first()
+        return JsonResponse({"saved": True, "action": reverse("shortlist_remove", args=[item.pk])})
     return redirect(destination)
 
 
@@ -245,5 +252,8 @@ def remove(request, pk):
                              pk=pk, shortlist__user=request.user)
     if request.POST.get("confirm") != "yes":
         return render(request, "core/confirm_remove.html", {"item": item, "next": destination})
+    unitid = item.institution.unitid
     item.delete()
+    if _from_script(request):
+        return JsonResponse({"saved": False, "action": reverse("shortlist_add", args=[unitid])})
     return redirect(destination)

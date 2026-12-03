@@ -468,6 +468,9 @@ VERDICTS = {
 }
 
 
+COUNT_WORDS = {2: "two", 3: "three", 4: "four"}
+
+
 def _verdict(key, schools, rows, values, ranks):
     """The answer to one question as [(text, series or None)], so the page can colour each school's name."""
     n = len(schools)
@@ -484,7 +487,7 @@ def _verdict(key, schools, rows, values, ranks):
         return [("Too close to call on this one.", None)]
     best = ranks.index(1)
     if key == "selective" and all(row.get("tier") for school, row in zip(schools, rows) if school.admission_rate is not None):
-        return [(schools[best].name, best + 1), (f" is your best chance of the {n}.", None)]
+        return [(schools[best].name, best + 1), (f" is your best chance of the {COUNT_WORDS.get(n, n)}.", None)]
     return [(schools[best].name, best + 1), (VERDICTS[key], None)]
 
 

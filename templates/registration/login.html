@@ -8,7 +8,7 @@
   {% include "registration/_auth_intro.html" with cta="Log in" title="Welcome back." %}
 
   <section id="account" class="auth-card" aria-labelledby="login-title">
-        <h2 id="login-title" class="card-title">Welcome back</h2>
+        <h2 id="login-title" class="card-title">Log in</h2>
 
     <form method="post" action="{% url 'login' %}" class="form" novalidate>
       {% csrf_token %}

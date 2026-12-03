@@ -50,7 +50,7 @@ class CollegeSearchTests(TestCase):
 
         response = self.client.get("/colleges/", {"q": "MICH", "state": ["MI", "CA"], "page": 2, "tuition_max": 0})
         chips = {chip["label"]: parse_qs(chip["query"]) for chip in response.context["form"].active_filters()}
-        self.assertEqual(chips["MI"], {"q": ["MICH"], "state": ["CA"], "tuition_max": ["0"]})
+        self.assertEqual(chips["Michigan"], {"q": ["MICH"], "state": ["CA"], "tuition_max": ["0"]})
         self.assertEqual(chips["Tuition ≤ $0"], {"q": ["MICH"], "state": ["MI", "CA"]})
 
     def test_demo_is_labeled_when_only_sample_rows_exist(self):
