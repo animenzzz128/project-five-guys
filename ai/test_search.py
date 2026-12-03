@@ -124,10 +124,6 @@ class SchemaTests(SimpleTestCase):
         jsonschema.validate(reply, SCHEMA)
         self.assertEqual(run(reply), ({}, []))
 
-    def test_unknown_preference_factor_is_rejected(self):
-        with self.assertRaises(jsonschema.ValidationError):
-            jsonschema.validate({"prefer": [{"factor": "good_vibes"}]}, SCHEMA)
-
     def test_flat_v1_fields_are_rejected(self):
         with self.assertRaises(jsonschema.ValidationError):
             jsonschema.validate({"states": ["CT"]}, SCHEMA)
@@ -135,8 +131,10 @@ class SchemaTests(SimpleTestCase):
     def test_schema_factors_match_the_ranking_factors(self):
         from core.ranking import FACTORS
 
-        enum = SCHEMA["properties"]["prefer"]["items"]["properties"]["factor"]["enum"]
-        self.assertEqual(set(enum), set(FACTORS))
+        # Not an enum (#44: one invented factor used to fail the whole sentence); the prompt still lists them.
+        described = SCHEMA["properties"]["prefer"]["items"]["properties"]["factor"]["description"]
+        listed = described.removeprefix("One of: ").partition(".")[0].split(", ")
+        self.assertEqual(set(listed), set(FACTORS))
 
 
 class TagTests(SimpleTestCase):

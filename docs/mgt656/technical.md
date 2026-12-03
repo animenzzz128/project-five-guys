@@ -14,10 +14,9 @@ requests that delivered it and how to see it working, then our testing strategy.
 | 5 | Importing external data: the College Scorecard snapshot and program catalog (Backend) | [#24](https://github.com/animenzzz128/project-five-guys/pull/24), [#28](https://github.com/animenzzz128/project-five-guys/pull/28) | `/programs/`, `/colleges/` |
 | 6 | Retrieval over our own data with pgvector: "Find similar" (AI) | [#32](https://github.com/animenzzz128/project-five-guys/pull/32) | any college → **Find similar** |
 | 7 | Structured LLM output that drives app behavior: one-sentence search (AI) | [#39](https://github.com/animenzzz128/project-five-guys/pull/39), [#45](https://github.com/animenzzz128/project-five-guys/pull/45), [#46](https://github.com/animenzzz128/project-five-guys/pull/46) | `/colleges/` while logged in |
-
 | 8 | Per-user daily AI usage limits (AI / Backend) | [#49](https://github.com/animenzzz128/project-five-guys/issues/49) | `/colleges/` while logged in: "N of 30 AI searches left today" |
-
-Planned: an evaluation set run like tests ([#44](https://github.com/animenzzz128/project-five-guys/issues/44)).
+| 9 | Web-grounded retrieval with server-side verification: wishes no filter covers (AI) | [#72](https://github.com/animenzzz128/project-five-guys/pull/72), [#73](https://github.com/animenzzz128/project-five-guys/pull/73) | `/colleges/`, "colleges with the best dining food" |
+| 10 | An evaluation set run like tests (AI) | [#44](https://github.com/animenzzz128/project-five-guys/issues/44) | `python manage.py ai_eval search_parse` |
 
 ## 1. CI: every pull request is tested and linted
 
@@ -280,7 +279,7 @@ sentence, "cheap" ranks instead of excluding, majors, out-of-scope, empty and
 too-long input, both fallbacks, the limit, logged-out redirect, another user's
 `interp`, chip removal, pagination of ranked results, relax suggestions). Not
 tested automatically: the real model's choices; that is what the evaluation
-set (Sprint 4, `manage.py ai_eval search_parse`) is for.
+set (item 10) is for.
 
 ## 8. Per-user daily AI usage limits (#49)
 
@@ -289,9 +288,13 @@ calls `ai.usage.check_and_record(user, task)` right before the request leaves
 the server. That function locks the user's row, counts the user's `AIUsage`
 rows since 00:00 UTC, and either records one more row or raises
 `AILimitReached`. All tasks share `AI_DAILY_LIMIT` (default 30); a task can get
-its own limit with `AI_DAILY_LIMIT_<TASK>` and is then counted on its own. A
-request that fails before reaching the model (no API key, empty or too-long
-input) records nothing. `/colleges/` shows how many AI searches are left, and
+its own limit with `AI_DAILY_LIMIT_<TASK>` and is then counted on its own. Chat has its
+own default (60 a day, `AI_DAILY_LIMIT_CHAT`) because one question makes two or
+three calls. A request that fails before reaching the model (no API key, empty
+or too-long input) records nothing; one that is sent counts even if OpenRouter
+then fails, so retrying cannot bypass the limit. `AI_DAILY_LIMIT=0` shows "AI
+search is turned off". `python manage.py prune_ai_usage` deletes rows older
+than 30 days. `/colleges/` shows how many AI searches are left, and
 once they are used up it says when they reset while the plain filters keep
 working. Staff see every request under **AI usage** in the Django admin.
 
@@ -303,14 +306,95 @@ import, chat) the same guard for free.
 the UTC daily reset, shared vs per-task limits, a missing key using nothing,
 and the messages on `/colleges/`.
 
+## 9. Wishes no filter covers (#68): web search, verified against our data
+
+**What it is.** Item 7 can only express what our data has columns for. A
+sentence such as "public colleges in California with great food" used to set
+CA + public and list "great food" under *Can't filter by*; "colleges with the
+best dining food" listed every college. Now each such wish is looked up on the
+web and turned into a short list of colleges **from our own data**, each with a
+one-line reason and a link to its source.
+
+**How it works.**
+1. `search_parse` also returns an English `search_phrase` per unsupported wish
+   ("食堂要好吃" → "great campus dining food").
+2. `ai/web_search.py` builds a question from the phrases and the parsed
+   state / public-private filters (never the student's raw sentence: a probe
+   showed the model searching the literal word "Wish" and returning Disney
+   cruise ships) and sends it to `perplexity/sonar`, a web-search model, through
+   the same OpenRouter client (`complete_json_cited`, which also returns the
+   URLs the model actually retrieved, its `url_citation` annotations).
+3. The server keeps a college only if **(a)** it resolves to exactly one row in
+   our list, by website domain against `school_url`, else by exact normalized
+   name, never fuzzily (so "Los Angeles" cannot turn UCLA into Cal State LA);
+   **(b)** its source URL is one the model retrieved; **(c)** it still meets
+   the parsed filters by our own data. Deduplicated, at most 10.
+4. The reply is cached per (phrases, filters) for 7 days (`WebSearchCache`);
+   results and a status (found / none / unavailable / limit) are stored on the
+   student's `SearchInterpretation`, so reopening a link never calls the model.
+5. `/colleges/` limits the list to those colleges (`web=<interp>`, only for its
+   owner) with a **Web source** badge, the reason and a `nofollow` link; a
+   "Web: …" chip removes the limit. With nothing else to filter by, an empty web
+   result shows an honest message instead of every college. If the web model
+   fails, the other filters still apply.
+
+The web only decides *which* colleges and gives a reason and a link; every
+figure on the page still comes from College Scorecard.
+
+**Design decisions (from prototypes).** Exact name matching resolved 6 of 15
+names the model returned; domain-first matching resolved 51 of 52. We measured
+an embedding cache for paraphrased wishes and rejected it for now: "the worst
+campus dining food" scored 0.867 against "the best…", higher than every true
+paraphrase, so no threshold works ([#71](https://github.com/animenzzz128/project-five-guys/issues/71)).
+Cost ≈ $0.0055 per web call, 2–6 s.
+
+**Where.** `ai/web_search.py`, `ai/schemas/web_search.json`, `ai/client.py`
+(`complete_json_cited`), `ai/models.py` (`WebSearchCache`, `web_status`,
+`web_results`), `ai/views.py`, `core/colleges.py`, `core/templates/core/colleges.html`,
+`ai/templates/ai/search_box.html`. Tests: `ai/test_web_search.py` (resolution,
+citations, filters, cache, failures), `ai/test_web_display.py` (page, chip,
+ordering, another user).
+
+## 10. An evaluation set run like tests (#44)
+
+**What it is.** Unit tests mock the model, so they can't say whether the model
+understands students. `python manage.py ai_eval <task>` runs a task's real
+pipeline (real model plus our server rules) over `ai/evals/<task>.jsonl`,
+compares only the keys each case expects (numbers within ±15%, lists as sets,
+`_includes` / `_any` / `_excludes` / `_at_least` / `_at_most` / `absent`),
+prints PASS/FAIL with what differed, and exits non-zero below `--min-score`
+(default 0.8). Tasks register a runner in `ai/evals/registry.py`.
+
+| Task | Cases | Covers | Latest score |
+| --- | --- | --- | --- |
+| `search_parse` | 20 | Chinese input, vague words, preferences vs. requirements, majors, explicit limits, "colleges like X" (known / unknown), name lookup, out of scope, unsupported wishes, regions | **0.85** (17/20), 2026-12-01 |
+| `web_search` | 6 | dining, weather + football, LGBTQ+ friendly, surfing (Chinese), filters respected, a wish nothing fits | **1.00** (6/6), 2026-12-01 |
+
+**What it found.** The first `search_parse` run scored 0.70. It caught: "West
+Coast" mapped to the Mountain West region; "small" / "big" / "学生人数不要太多"
+becoming hard size limits; "earn over $80,000" not becoming a minimum; the
+model nesting `majors` inside `must` and inventing a preference factor called
+`unsupported`, each of which failed the whole sentence. We fixed the prompt
+(West Coast → pacific, size words are preferences, earnings wording) and made
+the server tolerant (nested majors are merged; unknown factors are dropped
+instead of rejecting the reply). Still failing sometimes: "small" / "big" read
+as hard limits, and "hard to get into" becoming an admission-rate cap; the same
+sentence can pass on one run and fail on the next even at temperature 0, which
+is why this is a score, not a unit test.
+
+**How to run.** Needs `OPENROUTER_API_KEY` and the Scorecard data loaded;
+about 35 s and $0.01 for `search_parse`, $0.04 for `web_search`. CI never runs
+it; `ai/test_eval.py` tests the harness, the comparison rules and that every
+case only expects keys the runner reports, with `fake_ai`.
+
 ## Testing strategy
 
-**Levels.** About 240 automated tests run in CI on every pull request.
+**Levels.** About 360 automated tests run in CI on every pull request.
 
 | Level | What it covers | Where |
 | --- | --- | --- |
-| Unit | Pure logic with no web request: search normalization and the LLM client, preference ranking and percentiles, similarity vectors and reasons, Sentry scrubbing | `ai/tests.py`, `ai/test_search.py`, `core/test_ranking.py`, `core/test_similarity.py`, `config/tests.py` |
-| Integration (Django test client + database) | Views, forms, permissions and data rules end to end inside Django: sign-up/log-in, dashboard, A/B counting and `/stats`, filters, shortlist ownership and confirmation, imports and re-imports, the AI search view and its fallbacks | `accounts/tests.py`, `abtest/tests.py`, `core/tests.py`, `core/test_colleges.py`, `core/test_shortlists.py`, `core/test_scorecard.py`, `core/test_catalog_links.py`, `core/test_ai_filters.py`, `ai/test_views.py` |
+| Unit | Pure logic with no web request: search normalization and the LLM client, web-search resolution and citation checks, the evaluation harness, preference ranking and percentiles, similarity vectors and reasons, Sentry scrubbing | `ai/tests.py`, `ai/test_search.py`, `ai/test_web_search.py`, `ai/test_eval.py`, `core/test_ranking.py`, `core/test_similarity.py`, `config/tests.py` |
+| Integration (Django test client + database) | Views, forms, permissions and data rules end to end inside Django: sign-up/log-in, dashboard, A/B counting and `/stats`, filters, shortlist ownership and confirmation, imports and re-imports, the AI search view and its fallbacks | `accounts/tests.py`, `abtest/tests.py`, `core/tests.py`, `core/test_colleges.py`, `core/test_shortlists.py`, `core/test_scorecard.py`, `core/test_catalog_links.py`, `core/test_ai_filters.py`, `ai/test_views.py`, `ai/test_web_display.py` |
 | End to end (real browser) | Flows that need a browser and accessibility (item 3) | `e2e/tests.py` |
 | Offline script tests | Catalog collectors on small inline HTML samples, network calls mocked | `script_tests/` (own workflow) |
 
@@ -331,9 +415,10 @@ as production; locally they can also run on SQLite.
   Scorecard data is a committed snapshot, so no test downloads anything.
 
 **What we don't test automatically, and why.**
-- **The real model's judgement** (whether a sentence is understood well). It is
-  non-deterministic and costs money; it is measured instead by an evaluation set
-  run on demand ([#44](https://github.com/animenzzz128/project-five-guys/issues/44)).
+- **The real model's judgement** (whether a sentence is understood well, whether
+  the web finds good colleges). It is non-deterministic and costs money; it is
+  measured instead by the evaluation set run on demand (item 10: latest scores
+  0.85 and 1.00).
 - **The deployment itself.** Render builds are checked by `/healthz` and a manual
   smoke test on staging before production is promoted.
 - **Visual design** beyond axe and the phone-width check: reviewed by eye on

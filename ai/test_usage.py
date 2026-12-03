@@ -129,3 +129,42 @@ class QuotaOnCollegesPageTests(TestCase):
     def test_logged_out_visitors_see_no_quota(self):
         self.client.logout()
         self.assertNotContains(self.client.get("/colleges/"), "AI searches left")
+
+
+class FollowUpTests(TestCase):
+    @classmethod
+    def setUpTestData(cls):
+        cls.user = get_user_model().objects.create_user(username="lee", password="x")
+
+    def test_chat_has_its_own_default_and_does_not_use_search_quota(self):
+        with mock.patch.dict(os.environ, {"AI_DAILY_LIMIT": "1"}), fake_ai([{"ok": True}, {"ok": True}]):
+            call(self.user, task="chat")
+            call(self.user, task="chat")
+            self.assertEqual(usage.daily_limit("chat"), usage.TASK_DEFAULTS["chat"])
+            self.assertEqual(usage.remaining(self.user, "search_parse"), 1)
+
+    def test_env_overrides_the_chat_default(self):
+        with mock.patch.dict(os.environ, {"AI_DAILY_LIMIT_CHAT": "5"}):
+            self.assertEqual(usage.daily_limit("chat"), 5)
+
+    def test_limit_zero_says_turned_off(self):
+        self.client.force_login(self.user)
+        with mock.patch.dict(os.environ, {"AI_DAILY_LIMIT": "0"}):
+            page = self.client.get("/colleges/")
+            with fake_ai([]):
+                asked = self.client.post("/colleges/ask/", {"text": "cheap"}, follow=True)
+        self.assertContains(page, "AI search is turned off right now")
+        self.assertNotContains(page, "reset at midnight")
+        self.assertContains(asked, "AI search is turned off right now")
+
+    def test_prune_deletes_only_old_rows(self):
+        from io import StringIO
+
+        from django.core.management import call_command
+        old = AIUsage.objects.create(user=self.user, task="search_parse")
+        AIUsage.objects.filter(pk=old.pk).update(created_at=usage.start_of_today() - timedelta(days=40))
+        AIUsage.objects.create(user=self.user, task="search_parse")
+        out = StringIO()
+        call_command("prune_ai_usage", stdout=out)
+        self.assertEqual(AIUsage.objects.count(), 1)
+        self.assertIn("Deleted 1", out.getvalue())

@@ -1,0 +1,20 @@
+{"input": "a mid-sized private school in the northeast under $60k a year where grads earn well", "expect": {"ownership": "2", "size_min": 5000, "size_max": 15000, "max_cost": 60000, "state_includes": ["CT", "MA", "ME", "NH", "RI", "VT"], "prefer_includes": ["high_earnings"]}}
+{"input": "A small public college in Massachusetts", "expect": {"state": ["MA"], "ownership": "1", "prefer_includes": ["small"], "absent": ["size_min", "size_max"]}}
+{"input": "Big public universities with in-state tuition under $15,000", "expect": {"ownership": "1", "tuition_max": 15000, "prefer_includes": ["large"], "absent": ["size_min", "size_max"]}}
+{"input": "加州的私立大学，学生人数不要太多", "expect": {"state": ["CA"], "ownership": "2", "prefer_includes": ["small"], "absent": ["size_min", "size_max"]}}
+{"input": "cheap colleges in Texas", "expect": {"state": ["TX"], "prefer_any": ["low_cost", "low_tuition"], "absent": ["max_cost", "tuition_max"]}}
+{"input": "colleges in Ohio with fewer than 5,000 students", "expect": {"state": ["OH"], "size_max": 5000, "absent": ["size_min"]}}
+{"input": "public universities in Michigan with a strong nursing program", "expect": {"state": ["MI"], "ownership": "1", "major_includes": ["nursing"], "prefer_excludes": ["small", "large"], "absent": ["size_min", "size_max"]}}
+{"input": "I want to study computer science in California", "expect": {"state": ["CA"], "major_includes": ["computer science"], "prefer_excludes": ["small", "large"], "absent": ["size_min", "size_max", "ownership"]}}
+{"input": "想学计算机，学费便宜一点", "expect": {"major_includes": ["computer science"], "prefer_any": ["low_cost", "low_tuition"], "absent": ["max_cost", "tuition_max"]}}
+{"input": "schools where at least 80% of students graduate", "expect": {"min_completion": 0.8}}
+{"input": "hard to get into colleges where graduates earn over $80,000", "expect": {"min_earnings": 80000, "prefer_includes": ["selective"], "absent": ["max_admit"]}}
+{"input": "colleges with an admission rate under 20%", "expect": {"max_admit": 0.2, "absent": ["min_admit"]}}
+{"input": "colleges like Williams College", "expect": {"intent": "similar", "similar_to_name": "Williams College"}}
+{"input": "Yale", "expect": {"intent": "name_lookup", "q": "Yale", "param_count": 1}}
+{"input": "colleges like Hogwarts School of Witchcraft and Wizardry", "expect": {"intent": "similar", "absent": ["similar_to"], "note_count_at_least": 1}}
+{"input": "help me write my Common App essay", "expect": {"intent": "out_of_scope"}}
+{"input": "colleges with great dorms and a beautiful campus", "expect": {"param_count": 0, "unsupported_count_at_least": 1, "search_phrase_count_at_least": 1}}
+{"input": "a college on the West Coast with good weather", "expect": {"state_includes": ["CA", "OR", "WA"], "unsupported_count_at_least": 1, "search_phrase_count_at_least": 1}}
+{"input": "成本低、毕业后收入高的公立大学，在纽约州", "expect": {"state": ["NY"], "ownership": "1", "prefer_includes": ["high_earnings"], "prefer_any": ["low_cost", "low_tuition"]}}
+{"input": "private colleges in Pennsylvania or New Jersey under $50k total cost, not too hard to get into", "expect": {"state": ["PA", "NJ"], "ownership": "2", "max_cost": 50000, "prefer_includes": ["accessible"], "absent": ["min_admit", "max_admit"]}}

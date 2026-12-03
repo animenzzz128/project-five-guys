@@ -5,6 +5,12 @@ from ai.models import SearchInterpretation
 register = template.Library()
 
 
+@register.filter
+def web_row(rows, pk):
+    """The web-search row for college `pk` from `{pk: row}`, or None (#70)."""
+    return rows.get(pk) if rows else None
+
+
 @register.simple_tag(takes_context=True)
 def ai_interpretation(context):
     """The viewer's own SearchInterpretation named by ?interp=, else None.
@@ -30,4 +36,7 @@ def ai_searches_left(context):
     if request is None:
         return None
     left = remaining(request.user, "search_parse")
-    return None if left is None else {"left": left, "limit": daily_limit("search_parse")}
+    if left is None:
+        return None
+    limit = daily_limit("search_parse")
+    return {"left": left, "limit": limit, "off": limit == 0}

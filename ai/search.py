@@ -54,11 +54,11 @@ intent:
 must = hard requirements, things a college has to satisfy:
 - places the student names: states (two-letter codes) or regions (northeast = New England, mid_atlantic, south,
   midwest, southwest, west = Mountain West, pacific). "The Northeast" / "the East Coast" in everyday speech means
-  both northeast and mid_atlantic.
+  both northeast and mid_atlantic. "The West Coast" means pacific, never west (west is only the Mountain West).
 - control: "public" or "private", only when stated.
 - explicit numbers or limits: "under $40k a year" -> max_cost 40000; "in-state tuition under $15k" -> max_tuition
   15000; "fewer than 5,000 students" -> size_max 5000; "at least 20,000 students" -> size_min 20000;
-  admission and graduation rates as fractions 0-1; min_earnings in US dollars.
+  admission and graduation rates as fractions 0-1; "grads earn over $80,000" -> min_earnings 80000.
 - "mid-sized" is a range the student means literally: size_min 5000 and size_max 15000.
 - tags, only when stated: "city" (in a city, urban), "suburb", "town" (small town), "rural" (countryside),
   "liberal_arts" (a liberal arts college), "religious" (a Christian / Catholic / church-affiliated school),
@@ -72,14 +72,19 @@ factors, weight 1 (nice to have), 2 (important) or 3 (the student stresses it, e
   "good salaries"), high_completion ("people actually graduate"), high_retention, low_debt ("graduate without much
   debt"), selective ("prestigious", "hard to get into"), accessible ("not too hard to get into", "easy to get
   in"), small ("small", "close-knit"), large ("big school", "lots of students").
+Size words without a number ("small", "big", "not too many students", "学生人数不要太多") are only these
+preferences, never size_min or size_max; just "mid-sized" or an explicit number is a must.
 Do not also turn a preference into a must number.
 
-majors: fields of study the student wants, in plain English as they would appear in a U.S. catalog
+majors (a top-level field, never inside must): fields of study the student wants, in plain English as they would appear in a U.S. catalog
 ("computer science", "nursing", "mechanical engineering"); translate Chinese ("计算机" -> "computer science").
 
 unsupported: every wish none of the above can express (campus vibe, weather, sports, dorms, safety, religion,
-specific clubs, ...), as {"phrase": the student's own words, "reason": a short reason}. Never squeeze these into
-other fields. Leave any field the sentence does not mention null or empty."""
+specific clubs, ...), as {"phrase": the student's own words, "reason": a short reason, "search_phrase": the same wish
+as a short English phrase completing "colleges known for ..." (e.g. "食堂好吃" -> "the best campus dining food",
+"great weather" -> "great weather all year"; keep negations and degrees exactly), or null when it is not about what a
+college is like}. Never squeeze these into other fields. Leave any field the sentence does not mention null or
+empty."""
 
 
 def parse_sentence(text, user):
@@ -185,7 +190,7 @@ def normalize(raw, states_with_colleges, find_school=find_school, find_majors=ma
         params["prefer"] = [prefer_param(factor, weight) for factor, weight in weights.items()]
 
     majors = []
-    for keyword in raw.get("majors") or []:
+    for keyword in [*(raw.get("majors") or []), *(must.get("majors") or [])]:  # the model sometimes nests them
         keyword = " ".join(keyword.split()).lower()[:60]
         if not keyword or keyword in majors or len(majors) == MAX_MAJORS:
             continue
