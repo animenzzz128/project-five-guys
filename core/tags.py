@@ -29,15 +29,25 @@ from django.db.models import Q
 class Tag:
     label: str  # chip and "why it matches" text
     query: Q
+    test: object = None  # school -> bool, the same rule as `query` for one loaded row
+
+    def matches(self, school):
+        return bool(self.test and self.test(school))
+
+
+def _locale(low, high):
+    return lambda school: school.locale is not None and low <= school.locale <= high
 
 
 TAGS = {
-    "city": Tag("In a city", Q(locale__gte=11, locale__lte=13)),
-    "suburb": Tag("In a suburb", Q(locale__gte=21, locale__lte=23)),
-    "town": Tag("In a town", Q(locale__gte=31, locale__lte=33)),
-    "rural": Tag("Rural campus", Q(locale__gte=41, locale__lte=43)),
+    "city": Tag("In a city", Q(locale__gte=11, locale__lte=13), _locale(11, 13)),
+    "suburb": Tag("In a suburb", Q(locale__gte=21, locale__lte=23), _locale(21, 23)),
+    "town": Tag("In a town", Q(locale__gte=31, locale__lte=33), _locale(31, 33)),
+    "rural": Tag("Rural campus", Q(locale__gte=41, locale__lte=43), _locale(41, 43)),
     "liberal_arts": Tag("Liberal arts college", Q(carnegie_basic=21)),
     "religious": Tag("Religious affiliation", Q(religious_affiliation__isnull=False)),
+    # Scorecard RELAFFIL -1/-2 ("not applicable" / not reported) are stored as empty, so this also includes
+    # schools that simply did not report an affiliation. A school must at least be in the trait data.
     "not_religious": Tag("No religious affiliation", Q(religious_affiliation__isnull=True, locale__isnull=False)),
     "hbcu": Tag("HBCU", Q(hbcu=True)),
 }

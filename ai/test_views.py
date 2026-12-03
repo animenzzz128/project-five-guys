@@ -84,6 +84,52 @@ class AskViewTests(TestCase):
                                   "Cost ≤ $60,000", "Prefers: higher earnings"})
         self.assertContains(response, "AI understood:")
 
+    def test_zero_results_relax_and_say_what_changed(self):
+        # Every Massachusetts college costs more than $20k: the cost limit becomes "lower cost first".
+        reply = {"intent": "search", "must": {"states": ["MA"], "max_cost": 20000}}
+        with fake_ai([reply]):
+            response = self.client.post(URL, {"text": "Massachusetts under $20k"}, follow=True)
+        self.assertEqual([school.name for school in response.context["page"]], ["Small Public College"])
+        interp = SearchInterpretation.objects.get()
+        self.assertEqual(interp.params["prefer"], ["low_cost:3"])
+        self.assertNotIn("max_cost", interp.params)
+        self.assertTrue(interp.notes[0]["relaxed"])
+        self.assertContains(response, "No college matched everything you asked for, so we loosened:")
+        self.assertContains(response, "total cost under $20,000")
+        self.assertNotContains(response, "Can&#x27;t filter by:")
+
+    def test_zero_results_after_loosening_keep_the_original_filters(self):
+        reply = {"intent": "search", "must": {"states": ["MA"], "max_cost": 20000}, "majors": ["nursing"]}
+        Program.objects.create(institution=Institution.objects.get(unitid=2), name="Registered Nursing",
+                               degree="Bachelor's degree", cip_code="5138", credential_level=3)  # only in MI
+        with fake_ai([reply]):
+            response = self.client.post(URL, {"text": "nursing in Massachusetts under $20k"}, follow=True)
+        interp = SearchInterpretation.objects.get()
+        self.assertEqual(interp.params, {"state": ["MA"], "max_cost": "20000", "major": ["nursing"]})
+        self.assertNotContains(response, "so we loosened")
+
+    def test_results_show_why_each_college_matches(self):
+        with fake_ai([{"must": {"control": "public", "size_max": 5000}}]):
+            response = self.client.post(URL, {"text": "a small public college"}, follow=True)
+        self.assertEqual(response.context["page"][0].match_reasons, ["Public", "3,000 undergraduates"])
+        self.assertContains(response, "3,000 undergraduates")
+
+    def test_vague_sentence_offers_clickable_rewrites(self):
+        reply = {"intent": "search", "clarify": {"question": "What matters most to you?",
+                                                 "suggestions": ["A small college in New England",
+                                                                 "A public university under $30k a year"]}}
+        with fake_ai([reply]):
+            response = self.client.post(URL, {"text": "a good school"}, follow=True)
+        self.assertContains(response, "What matters most to you?")
+        self.assertContains(response, 'name="example" value="A public university under $30k a year"')
+
+    def test_clarify_is_hidden_when_filters_were_set(self):
+        reply = {"intent": "search", "must": {"states": ["MA"]},
+                 "clarify": {"question": "What matters most to you?", "suggestions": ["x"]}}
+        with fake_ai([reply]):
+            response = self.client.post(URL, {"text": "Massachusetts"}, follow=True)
+        self.assertNotContains(response, "What matters most to you?")
+
     def test_similar_to_name_is_resolved_against_our_colleges(self):
         with fake_ai([{"intent": "similar", "similar_to_name": "coastal private college"},
                       {"intent": "similar", "similar_to_name": "Hogwarts"}]):

@@ -80,3 +80,16 @@ class ImportTraitsTests(TestCase):
     def test_missing_file_is_skipped(self):
         with mock.patch.object(import_scorecard, "TRAITS", Path("/nonexistent/traits.csv.gz")):
             self.assertEqual(import_scorecard.import_traits({}), 0)
+
+
+class TagReasonsTests(TestCase):
+    @classmethod
+    def setUpTestData(cls):
+        school(1, "Hilltop Liberal Arts", locale=41, carnegie_basic=21)
+        school(2, "Downtown University", locale=11, carnegie_basic=21)
+
+    def test_each_result_lists_the_tags_it_meets(self):
+        response = self.client.get("/colleges/", {"tag": ["liberal_arts", "city", "rural"]})
+        reasons = {row.name: row.match_reasons for row in response.context["page"]}
+        self.assertEqual(reasons["Hilltop Liberal Arts"], ["Liberal arts college", "Rural campus"])
+        self.assertEqual(reasons["Downtown University"], ["Liberal arts college", "In a city"])

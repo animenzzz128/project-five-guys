@@ -10,7 +10,7 @@ from . import compass
 from .models import Institution, Program
 from .ranking import FACTORS, match_majors, parse_prefer, prefer_param, rank
 from .similarity import NotComparable, similar_institutions
-from .tags import TAGS, tag_query
+from .tags import EXCLUSIVE, TAGS, tag_query
 from .shortlists import with_saved_item
 
 
@@ -222,6 +222,76 @@ def _relaxations(form, schools):
     return sorted(suggestions, key=lambda suggestion: -suggestion["count"])[:MAX_RELAX]
 
 
+def filter_form(params, schools):
+    """A bound CollegeFilters for {name: str | list[str]} params, with `schools`' states as choices."""
+    data = QueryDict(mutable=True)
+    for key, value in params.items():
+        data.setlist(key, value if isinstance(value, list) else [value])
+    form = CollegeFilters(data)
+    form.fields["state"].choices = [(state, state) for state in
+                                    schools.exclude(state="").values_list("state", flat=True).distinct()]
+    return form
+
+
+def count_matches(params, schools):
+    """How many of `schools` pass the hard requirements in `params` (None if the params are invalid)."""
+    form = filter_form(params, schools)
+    if not form.is_valid():
+        return None
+    return _candidates(schools, form.cleaned_data)[0].count()
+
+
+MAX_MUST_REASONS = 4
+
+
+def majors_offered(schools, keywords):
+    """{school pk: [the requested major keywords that school offers as a bachelor's program]}, request order."""
+    pks = [school.pk for school in schools]
+    offered = {pk: [] for pk in pks}
+    if not keywords or not pks:
+        return offered
+    for keyword in keywords:
+        codes = [code for code, _ in match_majors(keyword)]
+        rows = (Program.objects.filter(credential_level=3, cip_code__in=codes, institution__in=pks)
+                .values_list("institution", flat=True).distinct())
+        for pk in rows:
+            offered[pk].append(keyword)
+    return offered
+
+
+def must_reasons(school, values, majors=None):
+    """Short "✓" lines saying how `school` meets each hard requirement in `values` (cleaned filters).
+
+    Only called for schools that passed the filters, so every compared figure is reported.
+    """
+    reasons = []
+    if values["state"]:
+        reasons.append(f"In {school.state}")
+    if values["ownership"]:
+        reasons.append(school.get_ownership_display())
+    if values["max_cost"] is not None:
+        reasons.append(f"Cost ${school.cost_attendance:,} ≤ ${values['max_cost']:,}")
+    if values["tuition_max"] is not None:
+        reasons.append(f"In-state tuition ${school.tuition_in_state:,} ≤ ${values['tuition_max']:,}")
+    if values["size_min"] is not None or values["size_max"] is not None:
+        reasons.append(f"{school.enrollment_undergrad:,} undergraduates")
+    if values["min_admit"] is not None or values["max_admit"] is not None:
+        reasons.append(f"Admission rate {float(school.admission_rate):.0%}")
+    if values["min_earnings"] is not None:
+        reasons.append(f"Earnings ${school.median_earnings_10yr:,} ≥ ${values['min_earnings']:,}")
+    if values["min_completion"] is not None:
+        reasons.append(f"Graduation rate {float(school.completion_rate_150):.0%} ≥ {float(values['min_completion']):.0%}")
+    offered = values["major"] if majors is None else majors.get(school.pk, [])
+    if offered:  # only the requested majors this school actually offers (the filter needs any one of them)
+        reasons.append("Offers " + " / ".join(offered))
+    places = [name for name in values["tag"] if name in EXCLUSIVE[0]]
+    for name in values["tag"]:
+        if name in places and not TAGS[name].matches(school):
+            continue  # several place tags are any-of: only the one(s) this school meets
+        reasons.append(TAGS[name].label)
+    return reasons[:MAX_MUST_REASONS]
+
+
 def colleges(request):
     schools = Institution.objects.all()
     # Staging can start with only the demo seed. Once imported, show real schools.
@@ -262,8 +332,9 @@ def colleges(request):
         reasons = {result.pk: result.reasons for result in page.object_list}
         found = {school.pk: school for school in
                  with_saved_item(Institution.objects.filter(pk__in=list(reasons)), request.user)}
+        majors = majors_offered(found.values(), values["major"])
         for school in found.values():
-            school.match_reasons = reasons[school.pk]
+            school.match_reasons = must_reasons(school, values, majors) + reasons[school.pk]
         page.object_list = [found[result.pk] for result in page.object_list]
     else:
         order = list(DEFAULT_ORDER)
@@ -285,6 +356,10 @@ def colleges(request):
         if sort in SORT_ORDER:
             order = [SORT_ORDER[sort], *order]
         page = Paginator(with_saved_item(candidates, request.user).order_by(*order), PAGE_SIZE).get_page(page_number)
+        page.object_list = list(page.object_list)
+        majors = majors_offered(page.object_list, values["major"])
+        for school in page.object_list:
+            school.match_reasons = must_reasons(school, values, majors)
     if not page.paginator.count:
         relax = _relaxations(form, schools)
     return render(request, "core/colleges.html", {"form": form, "page": page, "demo": demo, "relax": relax,
