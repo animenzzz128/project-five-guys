@@ -35,8 +35,8 @@ from core.colleges import CollegeFilters, _candidates
 from core.models import Institution
 from core.ranking import parse_prefer, rank
 
-from . import hybrid, web_search
-from .client import AIBadOutput, AILimitReached, AIUnavailable, complete_json
+from . import hybrid, usage, web_search
+from .client import AIBadOutput, AILimitReached, AIUnavailable, complete_json, deadline, time_left
 from .models import SearchInterpretation
 from .search import _shown_schools, available_states, normalize, parse_sentence
 
@@ -50,7 +50,16 @@ MAX_SCHOOLS = 5   # college cards per answer
 MAX_DOCS = 3      # knowledge notes per answer
 HISTORY_TURNS = 2  # earlier question/answer pairs the model sees
 ROUTE_TIMEOUT = 10
-ANSWER_TIMEOUT = 10  # bounded to leave room for optional web and semantic retrieval
+PARSE_TIMEOUT = 10
+ANSWER_TIMEOUT = 10
+WEB_TIMEOUT = 20           # web-search models (perplexity/sonar) are slower than the chat model
+OFFICIAL_WEB_TIMEOUT = 20
+EMBED_TIMEOUT = 6
+# gunicorn kills a request at 90 s (#65). Every model call in one question, retries included, ends by
+# QUESTION_SECONDS; an optional call starts only if ANSWER_RESERVE is still left for the answer after it.
+QUESTION_SECONDS = 60
+ANSWER_RESERVE = 12
+MIN_CALLS = 2  # route + answer: the fewest calls a question needs to be answered
 
 CITATION = hybrid.CITATION
 
@@ -174,8 +183,9 @@ def route(question, history, user, state=None):
     prompt = f"<conversation>\n{_history_text(history)}\n</conversation>\n<question>\n{question}\n</question>"
     if state:
         prompt += "\n<prior_state>" + json.dumps(state, ensure_ascii=False) + "</prior_state>"
+    # One attempt: a retry here would double the slowest step for every question.
     raw = complete_json(task=TASK, system=ROUTE_PROMPT, user=prompt, schema=ROUTE_SCHEMA, user_obj=user,
-                        timeout=ROUTE_TIMEOUT)
+                        timeout=ROUTE_TIMEOUT, attempts=1)
     routed = {
         "type": raw["type"],
         "language": raw["language"],
@@ -408,6 +418,7 @@ class Lookup:
     not_found: list = field(default_factory=list)   # names with no college at all
     ambiguous: list = field(default_factory=list)   # (name, [candidate Institutions]) with no pick
     picked: list = field(default_factory=list)      # (name, chosen Institution, [other Institutions with that name])
+    parse_failed: bool = False                      # the description could not be turned into filters
 
 
 def retrieve(routed, user):
@@ -427,16 +438,23 @@ def retrieve(routed, user):
             if match.school not in schools:
                 schools.append(match.school)
     elif kind == "find_schools" and routed["search_sentence"]:
-        raw = parse_sentence(routed["search_sentence"], user, task=TASK, timeout=10)
+        try:
+            raw = parse_sentence(routed["search_sentence"], user, task=TASK, timeout=PARSE_TIMEOUT)
+        except (AIUnavailable, AIBadOutput):
+            # No filters to search with: point to the Colleges page instead of spending the answer call.
+            lookup.parse_failed = True
+            return lookup
         params, notes = normalize(raw, available_states())
         phrases = web_search.phrases_from(raw)
         web_results, status = [], ""
-        if phrases:
+        if phrases and can_spend_optional(user, WEB_TIMEOUT):
             try:
-                web_results = web_search.lookup(phrases, params, user, task=TASK, timeout=10)
+                web_results = web_search.lookup(phrases, params, user, task=TASK, timeout=WEB_TIMEOUT)
                 status = "found" if web_results else "none"
             except (AIUnavailable, AIBadOutput, AILimitReached):
                 status = "unavailable"
+        elif phrases:
+            status = "unavailable"  # not enough time or allowance left: the wish stays unconfirmed
         if params or phrases:
             ids = [row["unitid"] for row in web_results] if status == "found" else ([] if phrases and not params else None)
             schools, total = top_schools(params, MAX_SCHOOLS, allowed_ids=ids)
@@ -554,6 +572,11 @@ MESSAGES = {
         "en": "You've used today's AI allowance. It resets at midnight UTC; the Colleges page still works.",
         "zh": "你今天的 AI 次数已用完，将在 UTC 午夜重置；Colleges 页面仍可使用。",
     },
+    "parse_failed": {
+        "en": "I couldn't turn that description into search filters just now. You can set the filters yourself on the "
+              "Colleges page, or try again in a minute.",
+        "zh": "AI 暂时没能把你的描述转成筛选条件。你可以在 Colleges 页面手动筛选，或稍后再试。",
+    },
     "which_one": {
         "en": "Several colleges in our data match {name}: {options}. Which one do you mean? Ask again with its full name.",
         "zh": "我们的数据里有好几所学校符合「{name}」：{options}。你指的是哪一所？请用完整校名再问一次。",
@@ -590,8 +613,32 @@ def _cards(sources):
     return [{"id": s.id, "label": s.label, "url": s.url} for s in sources]
 
 
+def calls_left(user):
+    """Chat requests `user` may still make today, or None when not limited."""
+    return usage.remaining(user, TASK)
+
+
+def can_spend_optional(user, seconds):
+    """True when an optional call (web search, embeddings) still leaves time and allowance for the answer."""
+    left_calls, left_time = calls_left(user), time_left()
+    return ((left_calls is None or left_calls >= 2) and
+            (left_time is None or left_time >= seconds + ANSWER_RESERVE))
+
+
 def ask(question, history, user, state=None):
-    """Answer one question end to end. Never raises an AI error."""
+    """Answer one question end to end, within QUESTION_SECONDS. Never raises an AI error.
+
+    Before spending anything it checks the student can afford the calls this question needs, so the
+    allowance never runs out halfway with nothing to show for it.
+    """
+    left = calls_left(user)
+    if left is not None and left < MIN_CALLS:
+        return Reply(MESSAGES["limit"][_language_of(question)], notice="limit")
+    with deadline(QUESTION_SECONDS):
+        return _ask(question, history, user, state)
+
+
+def _ask(question, history, user, state):
     language = _language_of(question)
     try:
         routed = route(question, history, user, state=state)
@@ -607,6 +654,10 @@ def ask(question, history, user, state=None):
     if direct is not None:
         return direct
 
+    needed = 2 if routed["type"] == "find_schools" else 1  # (parse +) answer; optional calls are checked later
+    left = calls_left(user)
+    if left is not None and left < needed:
+        return Reply(MESSAGES["limit"][language], notice="limit", route=routed)
     try:
         lookup = retrieve(routed, user)
     except AILimitReached:
@@ -614,6 +665,9 @@ def ask(question, history, user, state=None):
     except (AIUnavailable, AIBadOutput):
         return Reply(MESSAGES["unavailable"][language], notice="unavailable", route=routed)
     sources, not_found = lookup.sources, lookup.not_found
+    if lookup.parse_failed:
+        link = {"id": "", "label": "Colleges page", "url": reverse("colleges")}
+        return Reply(MESSAGES["parse_failed"][language], sources=[link], notice="unavailable", route=routed)
 
     schools = [s for s in sources if s.id.startswith("S")]
     if routed["type"] in ("school_facts", "compare") and not schools and lookup.ambiguous:

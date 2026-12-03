@@ -7,7 +7,7 @@ import requests
 from django.db import connection
 from pgvector.django import CosineDistance
 
-from .client import AIBadOutput, AILimitReached, AIUnavailable
+from .client import AIBadOutput, AILimitReached, AIUnavailable, _bounded
 from .knowledge_models import ProgramEmbedding
 from .usage import check_and_record
 
@@ -40,6 +40,7 @@ def embed_texts(texts, user=None, timeout=8):
         raise AIUnavailable("No embedding API key configured.")
     if not texts or len(texts) > 32:
         raise ValueError("Embedding batches must contain 1 to 32 texts.")
+    timeout = _bounded(timeout)  # out of time: stop before the request is counted
     if user is not None:
         check_and_record(user, "chat")
     try:
@@ -74,9 +75,13 @@ def dense_programs(topic, schools, user):
         "program", "program__institution")
     if not rows.exists():
         return []
+    from .rag import EMBED_TIMEOUT, can_spend_optional
+
+    if not can_spend_optional(user, EMBED_TIMEOUT):
+        return []
     try:
         # Only the bounded program-retrieval keywords from the router, no profile/list/history.
-        query = embed_texts([topic[:120]], user=user, timeout=6)[0]
+        query = embed_texts([topic[:120]], user=user, timeout=EMBED_TIMEOUT)[0]
     except (AIUnavailable, AIBadOutput, AILimitReached):
         return []
     if connection.vendor == "postgresql":
