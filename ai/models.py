@@ -2,6 +2,7 @@ from django.conf import settings
 from django.db import models
 
 from .chat_models import ChatMessage, ChatPreference, ChatSession  # noqa: F401
+from .knowledge_models import ProgramEmbedding  # noqa: F401
 
 
 class WebSearchCache(models.Model):

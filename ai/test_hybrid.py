@@ -135,3 +135,34 @@ class HybridTests(TestCase):
         self.assertFalse(hybrid.verify_numeric_claims("Admission rate 80% [S1].", sources))
         self.assertFalse(hybrid.verify_numeric_claims("Test College A cost $31,000 [S2].", sources))
         self.assertFalse(hybrid.verify_numeric_claims("The cost is $30,000.", sources))
+
+
+    def test_document_quote_must_exist_in_cited_source(self):
+        source = rag.Source("K1", "Program", "https://collegea.edu/cs", "[K1] Courses: machine learning.")
+        raw = {"answer": "Machine learning [K1].",
+               "evidence": [{"source_id": "K1", "claim": "Machine learning", "quote": "Courses: machine learning."}]}
+        self.assertTrue(hybrid.verify_document_evidence(raw, [source]))
+        raw["evidence"][0]["quote"] = "Invented curriculum"
+        self.assertFalse(hybrid.verify_document_evidence(raw, [source]))
+
+    def test_semantic_rank_fusion_and_stale_index(self):
+        from unittest.mock import patch
+
+        from ai import embeddings
+        from ai.knowledge_models import ProgramEmbedding
+
+        first = Program.objects.create(institution=self.schools[0], name="Computer Science", degree="Bachelor",
+                                       summary="Algorithms", credential_level=3)
+        second = Program.objects.create(institution=self.schools[1], name="Data Science", degree="Bachelor",
+                                        summary="Machine learning", credential_level=3)
+        vector = [1.0] + [0.0] * (embeddings.DIMENSIONS - 1)
+        ProgramEmbedding.objects.create(program=second, model=embeddings.MODEL,
+                                        content_hash=embeddings.content_hash(second), vector=vector)
+        self.assertEqual(embeddings.fuse([first, second], [second]), [second, first])
+        with patch.dict("os.environ", {"ASK_AI_SEMANTIC_RETRIEVAL": "1"}), \
+                patch("ai.embeddings.embed_texts", return_value=[vector]):
+            self.assertEqual(embeddings.dense_programs("learning", self.schools[:2], self.user), [second])
+            second.summary = "Changed content"
+            second.save(update_fields=["summary"])
+            self.assertEqual(embeddings.dense_programs("learning", self.schools[:2], self.user), [])
+            self.assertEqual(embeddings.dense_programs("learning", self.schools[:1], self.user), [])

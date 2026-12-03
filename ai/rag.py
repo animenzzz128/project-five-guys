@@ -50,7 +50,7 @@ MAX_SCHOOLS = 5   # college cards per answer
 MAX_DOCS = 3      # knowledge notes per answer
 HISTORY_TURNS = 2  # earlier question/answer pairs the model sees
 ROUTE_TIMEOUT = 10
-ANSWER_TIMEOUT = 15  # route 10 + search 15 + answer 15, each retried once at most: under gunicorn's 90 s
+ANSWER_TIMEOUT = 10  # bounded to leave room for optional web and semantic retrieval
 
 CITATION = hybrid.CITATION
 
@@ -474,7 +474,7 @@ def retrieve(routed, user):
         if pref:
             sources.append(pref)
     sources += [school_card(school, f"S{i}") for i, school in enumerate(schools, 1)]
-    sources += hybrid.program_sources(routed, schools)
+    sources += hybrid.program_sources(routed, schools, user)
     if kind != "find_schools":
         sources += hybrid.official_web_sources(routed, schools, user)
     if kind == "concept" or (kind != "out_of_scope" and not sources):
@@ -496,8 +496,17 @@ def answer(question, sources, history, language, user):
     listing = "\n\n".join(source.text for source in sources)
     prompt = (f"language: {language}\n<sources>\n{listing}\n</sources>\n"
               f"<conversation>\n{_history_text(history)}\n</conversation>\n<question>\n{question}\n</question>")
-    raw = complete_json(task=TASK, system=ANSWER_PROMPT, user=prompt, schema=ANSWER_SCHEMA, user_obj=user,
+    document_grounding = any(source.id.startswith(("K", "W")) for source in sources)
+    schema = ANSWER_SCHEMA
+    system = ANSWER_PROMPT
+    if document_grounding:
+        schema = {**ANSWER_SCHEMA, "required": [*ANSWER_SCHEMA["required"], "evidence"]}
+        system += (" For every cited catalog or web claim, supply evidence: source_id, claim (verbatim substring of "
+                   "your answer), quote (verbatim supporting source excerpt). Do not invent a quote.")
+    raw = complete_json(task=TASK, system=system, user=prompt, schema=schema, user_obj=user,
                         timeout=ANSWER_TIMEOUT)
+    if document_grounding and not hybrid.verify_document_evidence(raw, sources):
+        raise AIBadOutput("Document citation evidence did not match retrieved text.")
     given = {source.id for source in sources}
     text = CITATION.sub(lambda m: m.group(0) if m.group(1) in given else "", raw["answer"]).strip()
     text = re.sub(r"[ \t]{2,}", " ", text)

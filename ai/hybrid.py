@@ -287,7 +287,7 @@ def shortlist_context(routed, user):
         if pref:
             sources.append(pref)
     sources.extend(school_card(s, f"S{i}") for i, s in enumerate(selected, 1))
-    sources.extend(program_sources(routed, chosen))
+    sources.extend(program_sources(routed, chosen, user))
     sources.extend(official_web_sources(routed, selected, user))
     return sources, []
 
@@ -300,7 +300,7 @@ def safe_url(url):
         return False
 
 
-def program_sources(routed, schools):
+def program_sources(routed, schools, user=None):
     """Rank available catalog text lexically and retain the original school and source."""
     from .rag import Source
 
@@ -323,8 +323,11 @@ def program_sources(routed, schools):
         if score:
             ranked.append((score, p))
     ranked.sort(key=lambda row: (-row[0], row[1].institution.name, row[1].name))
+    from .embeddings import dense_programs, fuse
+
+    programs = fuse([p for _, p in ranked], dense_programs(routed.get("topic", ""), schools, user))
     found = []
-    for i, (_, p) in enumerate(ranked[:6], 1):
+    for i, p in enumerate(programs, 1):
         url = p.catalog_url if safe_url(p.catalog_url) else reverse("college_detail", args=[p.institution.unitid])
         text = f"[K{i}] {p.institution.name} — {p.name} ({p.degree})"
         for label, value in (("Summary", p.summary), ("Courses", p.core_courses),
@@ -438,3 +441,28 @@ def verify_numeric_claims(text, sources):
 def route_state(routed):
     keys = ("type", "language", "scope", "schools", "metric", "operation", "topic", "knowledge_topic")
     return {key: routed[key] for key in keys if routed.get(key) is not None}
+
+
+
+def verify_document_evidence(raw, sources):
+    """Require a verbatim supporting excerpt for each cited catalog/web source.
+
+    The server can check quotation provenance and association, not semantic
+    entailment or the accuracy of the provider's web summary itself.
+    """
+    answer = raw.get("answer", "")
+    required = {sid for sid in CITATION.findall(answer) if sid.startswith(("K", "W"))}
+    by_id = {s.id: s for s in sources}
+    covered = set()
+    for item in raw.get("evidence", []):
+        sid = item["source_id"]
+        source = by_id.get(sid)
+        claim, quote = item["claim"].strip(), item["quote"].strip()
+        if not source or not claim or not quote:
+            return False
+        if claim not in answer or " ".join(quote.split()) not in " ".join(source.text.split()):
+            return False
+        if sid in required and f"[{sid}]" not in answer:
+            return False
+        covered.add(sid)
+    return required <= covered
