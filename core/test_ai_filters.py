@@ -168,3 +168,29 @@ class HybridRankingTests(TestCase):
         self.assertEqual([option["label"] for option in relax], ["Private nonprofit"])
         self.assertEqual(relax[0]["count"], 1)
         self.assertContains(response, "Without “Private nonprofit”: 1 college")
+
+
+class MajorReasonTests(TestCase):
+    """Regression (#62 review): a school is credited only with the requested majors it offers."""
+
+    @classmethod
+    def setUpTestData(cls):
+        both = Institution.objects.create(unitid=901, name="Both College", data_release="Federal")
+        nursing = Institution.objects.create(unitid=902, name="Nursing Only College", data_release="Federal")
+        for school, code, name in ((both, "5138", "Registered Nursing."), (both, "1419", "Mechanical Engineering."),
+                                   (nursing, "5138", "Registered Nursing.")):
+            Program.objects.create(institution=school, cip_code=code, name=name, credential_level=3,
+                                   degree="Bachelor's degree")
+
+    def reasons(self, **params):
+        response = self.client.get("/colleges/", params)
+        return {school.name: school.match_reasons for school in response.context["page"]}
+
+    def test_offers_lists_only_the_majors_this_school_has(self):
+        reasons = self.reasons(major=["nursing", "engineering"])
+        self.assertEqual(reasons["Nursing Only College"], ["Offers nursing"])
+        self.assertEqual(reasons["Both College"], ["Offers nursing / engineering"])
+
+    def test_same_with_preference_ranking(self):
+        reasons = self.reasons(major=["nursing", "engineering"], prefer="low_cost:1")
+        self.assertEqual(reasons["Nursing Only College"][0], "Offers nursing")

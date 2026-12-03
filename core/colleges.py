@@ -244,7 +244,22 @@ def count_matches(params, schools):
 MAX_MUST_REASONS = 4
 
 
-def must_reasons(school, values):
+def majors_offered(schools, keywords):
+    """{school pk: [the requested major keywords that school offers as a bachelor's program]}, request order."""
+    pks = [school.pk for school in schools]
+    offered = {pk: [] for pk in pks}
+    if not keywords or not pks:
+        return offered
+    for keyword in keywords:
+        codes = [code for code, _ in match_majors(keyword)]
+        rows = (Program.objects.filter(credential_level=3, cip_code__in=codes, institution__in=pks)
+                .values_list("institution", flat=True).distinct())
+        for pk in rows:
+            offered[pk].append(keyword)
+    return offered
+
+
+def must_reasons(school, values, majors=None):
     """Short "✓" lines saying how `school` meets each hard requirement in `values` (cleaned filters).
 
     Only called for schools that passed the filters, so every compared figure is reported.
@@ -266,8 +281,9 @@ def must_reasons(school, values):
         reasons.append(f"Earnings ${school.median_earnings_10yr:,} ≥ ${values['min_earnings']:,}")
     if values["min_completion"] is not None:
         reasons.append(f"Graduation rate {float(school.completion_rate_150):.0%} ≥ {float(values['min_completion']):.0%}")
-    if values["major"]:
-        reasons.append("Offers " + " / ".join(values["major"]))
+    offered = values["major"] if majors is None else majors.get(school.pk, [])
+    if offered:  # only the requested majors this school actually offers (the filter needs any one of them)
+        reasons.append("Offers " + " / ".join(offered))
     places = [name for name in values["tag"] if name in EXCLUSIVE[0]]
     for name in values["tag"]:
         if name in places and not TAGS[name].matches(school):
@@ -316,8 +332,9 @@ def colleges(request):
         reasons = {result.pk: result.reasons for result in page.object_list}
         found = {school.pk: school for school in
                  with_saved_item(Institution.objects.filter(pk__in=list(reasons)), request.user)}
+        majors = majors_offered(found.values(), values["major"])
         for school in found.values():
-            school.match_reasons = must_reasons(school, values) + reasons[school.pk]
+            school.match_reasons = must_reasons(school, values, majors) + reasons[school.pk]
         page.object_list = [found[result.pk] for result in page.object_list]
     else:
         order = list(DEFAULT_ORDER)
@@ -340,8 +357,9 @@ def colleges(request):
             order = [SORT_ORDER[sort], *order]
         page = Paginator(with_saved_item(candidates, request.user).order_by(*order), PAGE_SIZE).get_page(page_number)
         page.object_list = list(page.object_list)
+        majors = majors_offered(page.object_list, values["major"])
         for school in page.object_list:
-            school.match_reasons = must_reasons(school, values)
+            school.match_reasons = must_reasons(school, values, majors)
     if not page.paginator.count:
         relax = _relaxations(form, schools)
     return render(request, "core/colleges.html", {"form": form, "page": page, "demo": demo, "relax": relax,
