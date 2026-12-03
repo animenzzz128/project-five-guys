@@ -646,7 +646,7 @@ def ask(question, history, user, state=None):
     except (AIUnavailable, AIBadOutput):
         return Reply(MESSAGES["unavailable_with_sources"][language], sources=_cards(sources), notice="unavailable",
                      route=routed)
-    if not hybrid.verify_numeric_claims(text, sources):
+    if not hybrid.verify_numeric_claims(text, sources, question):
         message = ("无法核实生成答案中的数字；请查看下列数据来源。" if language == "zh" else
                    "I could not verify the numbers in the generated answer. Please check the sources below.")
         return Reply(message, sources=_cards(sources), notice="unverified", route=routed,

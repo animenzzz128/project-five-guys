@@ -136,6 +136,35 @@ class HybridTests(TestCase):
         self.assertFalse(hybrid.verify_numeric_claims("Test College A cost $31,000 [S2].", sources))
         self.assertFalse(hybrid.verify_numeric_claims("The cost is $30,000.", sources))
 
+    def test_numeric_verification_accepts_how_people_write_numbers_but_not_other_values(self):
+        ucla = rag.Source("S1", "University of California-Los Angeles", "/colleges/110662/",
+                          "[S1] University of California-Los Angeles\nAdmission rate: 9%\n"
+                          "Cost of attendance per year: $38,517")
+        ucsd = rag.Source("S2", "University of California-San Diego", "/colleges/110680/",
+                          "[S2] University of California-San Diego\nAdmission rate: 24%\n"
+                          "Cost of attendance per year: $36,125")
+        sources = [ucla, ucsd]
+        accepted = (
+            "UC San Diego 一年总花费 36,125 美元 [S2]，UCLA 38,517 美元 [S1]。",   # currency as a word
+            "UCLA costs about $38.5k a year [S1].",                              # rounded
+            "UCLA's cost of attendance for 1 year is $38,517 [S1].",              # a small count
+            "UCLA admits 9.0% [S1].",
+            "UC San Diego costs $36,125 [S2], UCLA $38,517 [S1], about $2,400 less.",  # gap of two cited costs
+        )
+        for text in accepted:
+            self.assertTrue(hybrid.verify_numeric_claims(text, sources), text)
+        self.assertTrue(hybrid.verify_numeric_claims("UCLA costs $38,517 [S1], above your $35,000 limit.", sources,
+                                                     question="Which is under $35,000 a year?"))
+        rejected = (
+            "UCLA admits 12% [S1].",                     # a valid citation with the wrong value
+            "UCLA costs $39,500 a year [S1].",           # more than rounding away
+            "UCLA costs $38,517 [S1], about $5,000 more than average.",  # an uncited figure from nowhere
+            "UCLA admits 9% [S1], 15 points below UCSD.",  # percentage gaps are not derived for free
+            "UCLA costs $38,517 [S1], under your $35,000 limit.",  # the limit was never stated
+        )
+        for text in rejected:
+            self.assertFalse(hybrid.verify_numeric_claims(text, sources), text)
+
 
     def test_document_quote_must_exist_in_cited_source(self):
         source = rag.Source("K1", "Program", "https://collegea.edu/cs", "[K1] Courses: machine learning.")

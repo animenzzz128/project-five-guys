@@ -392,23 +392,77 @@ def official_web_sources(routed, schools, user):
     return found
 
 
+MONEY_WORDS = ("美元", "dollars", "dollar", "usd")
+SCALE = {"k": Decimal(1000), "万": Decimal(10000)}
+MONEY_TOLERANCE = Decimal("0.01")    # "about $38.5k" for $38,517: rounding, not a different figure
+PERCENT_TOLERANCE = Decimal("0.5")   # "9%" for 9.4%; percentages are compared in points
+SMALL_COUNT = 12                     # "3 schools", "1 year", "6 years": counts and periods, not data claims
+
+
 def numbers(text):
+    """Every number in `text` as (value, unit), unit "%", "money" or "". "$38.5k" and "38,500 美元" are money."""
     values = set()
-    for raw in NUMBER.findall(CITATION.sub("", text)):
+    for match in NUMBER.finditer(CITATION.sub("", text)):
+        raw, tail = match.group(0), match.string[match.end():match.end() + 8].lower()
         value = raw.strip().replace(",", "").replace(" ", "")
         unit = "%" if value.endswith("%") else "money" if value.startswith("$") else ""
+        if not unit and tail.lstrip().startswith(MONEY_WORDS):
+            unit = "money"
+        scale = Decimal(1)
+        next_char = tail[:1]
+        if next_char in SCALE and not tail[1:2].isalpha():
+            scale = SCALE[next_char]
         try:
-            values.add((Decimal(value.strip("$%")), unit))
+            values.add((Decimal(value.strip("$%")) * scale, unit))
         except ArithmeticError:
             continue
     return values
 
 
-def verify_numeric_claims(text, sources):
-    """Conservative per-citation numeric/field check, not semantic entailment."""
+def _same(claim, fact):
+    """True when a stated number is the source's figure, allowing for how people write it."""
+    (value, unit), (known, known_unit) = claim, fact
+    if (unit == "%") != (known_unit == "%"):
+        return False
+    if unit == "%":
+        return abs(value - known) <= PERCENT_TOLERANCE
+    if value == known:
+        return True
+    return known != 0 and abs(value - known) / abs(known) <= MONEY_TOLERANCE
+
+
+def _supported(claim, facts):
+    return any(_same(claim, fact) for fact in facts)
+
+
+def _small_count(claim):
+    value, unit = claim
+    return unit == "" and value == value.to_integral_value() and 0 <= value <= SMALL_COUNT
+
+
+def _differences(facts):
+    """Gaps between two cited dollar or count figures ("about $2,400 less"). Never percentages."""
+    plain = sorted({value for value, unit in facts if unit != "%"})
+    return {(abs(a - b), "money") for i, a in enumerate(plain) for b in plain[i + 1:] if a != b}
+
+
+def verify_numeric_claims(text, sources, question=""):
+    """Conservative per-citation numeric/field check, not semantic entailment.
+
+    A number next to a citation must be in that source (the cited school's line for the named field), up to
+    rounding and how the currency is written. A number with no citation passes only if it is a small count, a
+    number the student wrote in the question, or the gap between two dollar/count figures the answer cited.
+    """
     from .rag import ALIASES
 
     by_id = {s.id: s for s in sources}
+    cited = [by_id[sid] for sid in dict.fromkeys(CITATION.findall(text)) if sid in by_id]
+    derived = _differences({fact for source in cited for fact in numbers(source.text)})
+    asked = numbers(question)
+
+    def free(claim):
+        return _small_count(claim) or _supported(claim, asked) or _supported(claim, derived)
+
     school_labels = {s.id: s.label.split(" — ", 1)[0].lower() for s in sources if s.id.startswith("S")}
     last = 0
     for match in CITATION.finditer(text):
@@ -433,9 +487,10 @@ def verify_numeric_claims(text, sources):
         if fields and source.id.startswith("S"):
             evidence = "\n".join(line for line in evidence.splitlines()[1:]
                                  if any(line.lower().startswith(label) for label in fields))
-        if not values <= numbers(evidence):
+        facts = numbers(evidence)
+        if not all(_supported(claim, facts) or free(claim) for claim in values):
             return False
-    return not numbers(text[last:])
+    return all(free(claim) for claim in numbers(text[last:]))
 
 
 def route_state(routed):
