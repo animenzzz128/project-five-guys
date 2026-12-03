@@ -49,8 +49,14 @@ def check(case, reply):
         results.append(("says_missing", said == expect["says_missing"]))
     if "notice" in expect:
         results.append(("notice", reply.notice == expect["notice"]))
+    if reply.notice in {"unavailable", "limit", "unverified"}:
+        results.append(("successful_grounded_answer", False))
     if reply.context:
         results.append(("faithful_numbers", not unsupported_numbers(reply) - numbers(case["input"])))
+    if "operation" in expect:
+        results.append(("operation", reply.route.get("operation") == expect["operation"]))
+    if "contains" in expect:
+        results.append(("contains", all(str(value).lower() in reply.text.lower() for value in expect["contains"])))
     return results
 
 

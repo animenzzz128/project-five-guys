@@ -12,6 +12,7 @@ class ChatSession(models.Model):
 
     user = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.CASCADE, related_name="chat_sessions")
     created_at = models.DateTimeField(auto_now_add=True)
+    state = models.JSONField(default=dict, blank=True)
 
     class Meta:
         app_label = "ai"
@@ -41,3 +42,20 @@ class ChatMessage(models.Model):
 
     def __str__(self):
         return f"{self.role}: {self.text[:60]}"
+
+
+class ChatPreference(models.Model):
+    """Preferences explicitly saved by a student for Ask AI; never model-written."""
+
+    user = models.OneToOneField(settings.AUTH_USER_MODEL, on_delete=models.CASCADE, related_name="chat_preference")
+    budget = models.PositiveIntegerField(null=True, blank=True)
+    states = models.JSONField(default=list, blank=True)
+    size_min = models.PositiveIntegerField(null=True, blank=True)
+    size_max = models.PositiveIntegerField(null=True, blank=True)
+    major = models.CharField(max_length=120, blank=True)
+    ownership = models.CharField(max_length=1, blank=True, choices=[("1", "Public"), ("2", "Private nonprofit"), ("3", "Private for-profit")])
+    priority = models.CharField(max_length=20, blank=True, choices=[
+        ("cost", "Cost"), ("major", "Major"), ("location", "Location"), ("size", "Size")])
+
+    class Meta:
+        app_label = "ai"

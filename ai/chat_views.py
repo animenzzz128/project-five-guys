@@ -9,14 +9,18 @@ from django.contrib.auth.decorators import login_required
 from django.shortcuts import redirect, render
 from django.urls import reverse
 
-from . import rag
-from .chat_models import ChatMessage, ChatSession
+from . import hybrid, rag
+from .chat_forms import ChatPreferenceForm
+from .chat_models import ChatMessage, ChatPreference, ChatSession
 
 EXAMPLES = (
     "UCLA 和 UC San Diego 哪个一年总花费更低？",
     "What is Bowdoin College's graduation rate?",
     "Public universities in Texas where graduates earn well",
     "What does retention rate mean?",
+    "Which college on my shortlist has the lowest total cost?",
+    "Compare my SAT with the schools on my shortlist.",
+    "Which schools on my shortlist exceed my saved budget?",
 )
 
 
@@ -26,6 +30,17 @@ def _latest_session(user):
 
 @login_required
 def chat(request):
+    pref = ChatPreference.objects.filter(user=request.user).first()
+    form = ChatPreferenceForm(instance=pref)
+    if request.method == "POST" and "save_preferences" in request.POST:
+        form = ChatPreferenceForm(request.POST, instance=pref)
+        if form.is_valid():
+            saved = form.save(commit=False)
+            saved.user = request.user
+            saved.save()
+            messages.success(request, "Ask AI preferences saved.")
+            return redirect(reverse("ai_chat") + "#preferences")
+        return _page(request, form)
     if request.method == "POST":
         if "new" in request.POST:
             ChatSession.objects.create(user=request.user)
@@ -42,13 +57,21 @@ def chat(request):
         history = list(session.messages.all())
         # Saved first, so the question survives even if the worker is stopped while the model is still answering.
         ChatMessage.objects.create(session=session, role=ChatMessage.Role.USER, text=question)
-        reply = rag.ask(question, history, request.user)
+        reply = rag.ask(question, history, request.user, state=session.state)
+        if reply.route and reply.route.get("type") != "out_of_scope":
+            session.state = hybrid.route_state(reply.route)
+            session.save(update_fields=["state"])
         ChatMessage.objects.create(session=session, role=ChatMessage.Role.ASSISTANT, text=reply.text,
                                    sources=reply.sources, notice=reply.notice)
         return redirect(f"{reverse('ai_chat')}#latest")
 
+    return _page(request, form)
+
+
+def _page(request, form):
     session = ChatSession.objects.filter(user=request.user).first()
     return render(request, "ai/chat.html", {
+        "preference_form": form,
         "history": list(session.messages.all()) if session else [],
         "examples": EXAMPLES,
         "prefill": " ".join(request.GET.get("q", "").split())[:rag.MAX_QUESTION],

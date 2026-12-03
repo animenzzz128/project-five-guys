@@ -7,6 +7,15 @@
 {% block main_class %}chat-page{% endblock %}
 
 {% block content %}
+<details id="preferences" class="card"{% if preference_form.errors %} open{% endif %}>
+  <summary>My Ask AI preferences (optional)</summary>
+  <p>These settings help Ask AI answer personal questions. They are private and change only when you save them.</p>
+  <form method="post" action="{% url 'ai_chat' %}">
+    {% csrf_token %}
+    {{ preference_form.as_p }}
+    <button type="submit" name="save_preferences" value="1">Save preferences</button>
+  </form>
+</details>
 <header class="page-head chat-head">
   <div>
     <p class="eyebrow"><span class="spectrum">Ask AI</span></p>
