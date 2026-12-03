@@ -34,7 +34,9 @@ FOUND = cited({"schools": [web_school("UC Davis", "ucdavis.edu", "Davis dining w
                            web_school("UMass Amherst", "umass.edu", "UMass tops food lists.")]}, [SRC])
 
 
-class WebResultsPageTests(TestCase):
+class WebPageTestCase(TestCase):
+    """Five colleges, a signed-in student and a helper that asks with faked model replies."""
+
     @classmethod
     def setUpTestData(cls):
         cls.user = get_user_model().objects.create_user(username="sam", email="sam@example.com", password="x")
@@ -53,6 +55,9 @@ class WebResultsPageTests(TestCase):
 
     def names(self, response):
         return [school.name for school in response.context["page"]]
+
+
+class WebResultsPageTests(WebPageTestCase):
 
     def test_found_colleges_are_listed_first_with_badge_reason_and_link(self):
         location = self.ask(parse_reply(control="public", states=["CA"]), FOUND)
@@ -73,7 +78,9 @@ class WebResultsPageTests(TestCase):
         page = self.client.get(self.ask(nothing, cited({"schools": []}, []), text="a quidditch team on the moon"))
         self.assertEqual(self.names(page), [])
         self.assertContains(page, "no source named a college in our list that fits")
-        self.assertContains(page, "Try describing it with what we can filter by")
+        # The web-only notice (#83) offers the conditions instead of repeating them in the status line.
+        self.assertContains(page, "Only web sources back this search.")
+        self.assertNotContains(page, "Try describing it with what we can filter by")
 
     def test_web_failure_keeps_the_structured_results_with_a_message(self):
         location = self.ask(parse_reply(control="public", states=["CA"]), AIUnavailable("down"))
@@ -125,3 +132,45 @@ class WebResultsPageTests(TestCase):
     def test_interpretation_records_status(self):
         self.ask(parse_reply(control="public", states=["CA"]), FOUND)
         self.assertEqual(SearchInterpretation.objects.get().web_status, "found")
+
+
+class WebOnlyNoticeTests(WebPageTestCase):
+    """A sentence with only web wishes says so and offers filterable conditions (#83)."""
+
+    NOTICE = "Only web sources back this search."
+
+    def test_found_with_no_filter_shows_the_notice_and_condition_chips(self):
+        page = self.client.get(self.ask(parse_reply(), FOUND, text="colleges with great food"))
+        self.assertContains(page, self.NOTICE)
+        self.assertContains(page, "as a reference, not a filtered result")
+        self.assertContains(page, 'data-ask-add="in California"', count=2)  # under the box and in the notice
+        self.assertContains(page, "Searched the web for")  # the web lookup still ran and is reported
+
+    def test_unavailable_web_with_no_filter_still_shows_the_notice(self):
+        page = self.client.get(self.ask(parse_reply(), AIUnavailable("down"), text="colleges with great food"))
+        self.assertContains(page, "Web search is unavailable right now")
+        self.assertContains(page, self.NOTICE)
+
+    def test_any_filter_means_no_notice(self):
+        page = self.client.get(self.ask(parse_reply(control="public", states=["CA"]), FOUND))
+        self.assertNotContains(page, self.NOTICE)
+        none = self.client.get(self.ask(parse_reply(states=["CA"]), cited({"schools": []}, [])))
+        self.assertNotContains(none, self.NOTICE)
+        self.assertContains(none, "Try describing it with what we can filter by")
+
+    def test_plain_filter_search_without_web_lookup_has_no_notice(self):
+        reply = {"intent": "search", "must": {"states": ["CA"]}}
+        page = self.client.get(self.ask(reply, text="colleges in California"))
+        self.assertNotContains(page, self.NOTICE)
+        self.assertNotContains(page, "Searched the web for")
+
+
+class WebOnlyPropertyTests(TestCase):
+    def test_web_only_needs_a_web_status_and_no_params(self):
+        def interp(status, params):
+            return SearchInterpretation(text="x", raw_json={}, params=params, notes=[], web_status=status)
+        self.assertTrue(interp("found", {}).web_only)
+        self.assertTrue(interp("none", {}).web_only)
+        self.assertTrue(interp("limit", {}).web_only)
+        self.assertFalse(interp("found", {"state": ["CA"]}).web_only)
+        self.assertFalse(interp("", {}).web_only)

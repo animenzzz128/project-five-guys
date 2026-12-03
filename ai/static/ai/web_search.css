@@ -6,3 +6,6 @@
 }
 .web-source { margin: 6px 0 0; font-size: .8125rem; font-weight: 400; line-height: 1.4; color: var(--ink-2); overflow-wrap: anywhere; }
 .web-source a { color: var(--tint-ink); }
+/* Web-only search: nothing in the sentence was a filter (#83). */
+.ai-web-only { margin: 10px 0 0; padding: 10px 12px; border-radius: 12px; background: var(--fill); overflow-wrap: anywhere; }
+.ai-web-only > p { margin: 0; }
