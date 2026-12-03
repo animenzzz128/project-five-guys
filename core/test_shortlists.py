@@ -26,6 +26,17 @@ class ShortlistFlowTests(TestCase):
         self.assertContains(response, "Log in to save")
         self.assertNotContains(response, 'action="/shortlist/add/100/"')
 
+    def test_bookmark_flips_in_place_for_the_page_script(self):
+        self.client.force_login(self.student)
+        fetch = {"X-Requested-With": "fetch"}
+        saved = self.client.post("/shortlist/add/101/", headers=fetch).json()
+        item = ShortlistItem.objects.get(institution__unitid=101, shortlist__user=self.student)
+        self.assertEqual(saved, {"saved": True, "action": reverse("shortlist_remove", args=[item.pk])})
+        self.assertEqual(self.client.post("/shortlist/add/101/", headers=fetch).json(), saved)  # no duplicate
+        removed = self.client.post(saved["action"], {"confirm": "yes"}, headers=fetch).json()
+        self.assertEqual(removed, {"saved": False, "action": "/shortlist/add/101/"})
+        self.assertFalse(ShortlistItem.objects.filter(pk=item.pk).exists())
+
     def test_save_twenty_duplicate_and_confirmed_removal(self):
         self.client.force_login(self.student)
         for n in range(20):
@@ -308,7 +319,7 @@ class CompareTests(TestCase):
         Institution.objects.filter(unitid=1).update(sat_average=1100)
         Institution.objects.filter(unitid=2).update(sat_average=1500)
         response = self.client.get(self.url, {"ids": ["1", "2"]})
-        self.assertEqual(self.verdicts(response)["selective"], "Alpha is your best chance of the 2.")
+        self.assertEqual(self.verdicts(response)["selective"], "Alpha is your best chance of the two.")
         self.assertContains(response, "Likely for you")
 
     def test_fewer_than_two_saved_shows_what_to_do(self):

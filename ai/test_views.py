@@ -80,7 +80,7 @@ class AskViewTests(TestCase):
         names = [school.name for school in response.context["page"]]
         self.assertEqual(names, ["Coastal Private College"])
         labels = {chip["label"] for chip in response.context["form"].active_filters()}
-        self.assertEqual(labels, {"CT", "MA", "NH", "Private nonprofit", "Students ≥ 5,000", "Students ≤ 15,000",
+        self.assertEqual(labels, {"Connecticut", "Massachusetts", "New Hampshire", "Private nonprofit", "Students ≥ 5,000", "Students ≤ 15,000",
                                   "Cost ≤ $60,000", "Prefers: higher earnings"})
         self.assertContains(response, "AI understood:")
 

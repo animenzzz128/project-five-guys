@@ -60,7 +60,7 @@
           <button class="move" type="submit" name="direction" value="down"{% if forloop.last %} disabled{% endif %} title="Move down"><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M3.5 6 8 10.5 12.5 6"/></svg><span class="visually-hidden">Move {{ school.name }} down</span></button>
         </form>
         {% endif %}
-        {# Pick two or three to compare. These boxes belong to the compare form at the bottom of the page. #}
+        {# Pick two to four to compare. These boxes belong to the compare form at the bottom of the page. #}
         <label class="pick"><input type="checkbox" name="ids" value="{{ school.unitid }}" form="compare-form" data-pick><span class="pick-off">Compare</span><span class="pick-on">✓ Comparing</span><span class="visually-hidden"> {{ school.name }}</span></label>
         <form class="remove-form" method="post" action="{% url 'shortlist_remove' item.pk %}" data-confirm-remove="{{ school.name }}">
           {% csrf_token %}<input type="hidden" name="next" value="{{ request.get_full_path }}">
@@ -79,8 +79,8 @@
 </section>
 {% endfor %}
 {% if items|length > 1 %}
-<form id="compare-form" class="compare-bar" method="get" action="{% url 'shortlist_compare' %}" data-compare-bar data-max="3">
-  <span class="compare-bar-text" data-compare-count aria-live="polite">Pick two or three schools to compare</span>
+<form id="compare-form" class="compare-bar" method="get" action="{% url 'shortlist_compare' %}" data-compare-bar data-max="4">
+  <span class="compare-bar-text" data-compare-count aria-live="polite">Pick two to four schools to compare</span>
   <button class="key" type="submit" data-compare-go>Compare</button>
 </form>
 {% endif %}
