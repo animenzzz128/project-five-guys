@@ -106,7 +106,7 @@
     // "Your best chance" only when every chosen school has your chance worked out; otherwise the values
     // mix chances and plain admit rates, so the server has already ranked by admit rate alone.
     var personal = q.dataset.axis === "selective" && reported.every(function (cell) { return cell.dataset.personal; });
-    verdict.appendChild(document.createTextNode(personal ? " is your best chance of the " + cells.length + "." : q.dataset.tail));
+    verdict.appendChild(document.createTextNode(personal ? " is your best chance of the " + (["", "", "two", "three", "four"][cells.length] || cells.length) + "." : q.dataset.tail));
   }
 
   function render(added) {
@@ -534,9 +534,9 @@
   input.addEventListener("blur", function () { clearInterval(timer); timer = setInterval(flip, 2800); });
 })();
 
-// Shortlist: pick two or three schools to compare. The boxes and the bar are a
+// Shortlist: pick two to four schools to compare. The boxes and the bar are a
 // plain form, so it works without this. The script counts the picks, stops at
-// three, and only shows the bar once something is picked.
+// four, and only shows the bar once something is picked.
 (function () {
   "use strict";
   var bar = document.querySelector("[data-compare-bar]");
@@ -544,7 +544,7 @@
   var boxes = Array.prototype.slice.call(document.querySelectorAll("[data-pick]"));
   var count = bar.querySelector("[data-compare-count]");
   var go = bar.querySelector("[data-compare-go]");
-  var max = parseInt(bar.getAttribute("data-max"), 10) || 3;
+  var max = parseInt(bar.getAttribute("data-max"), 10) || 4;
 
   document.documentElement.classList.add("can-pick");
   function refresh() {
@@ -553,7 +553,7 @@
     bar.classList.toggle("is-on", picked.length > 0);
     go.disabled = picked.length < 2;
     go.textContent = picked.length >= 2 ? "Compare " + picked.length + " schools" : "Compare";
-    count.textContent = picked.length === 0 ? "Pick two or three schools to compare"
+    count.textContent = picked.length === 0 ? "Pick two to four schools to compare"
       : picked.length === 1 ? "1 picked. Pick one more"
       : picked.length === max ? max + " picked, the most at once" : picked.length + " picked";
   }
@@ -900,6 +900,11 @@
       var confirm = document.createElement("input");
       confirm.type = "hidden"; confirm.name = "confirm"; confirm.value = "yes";
       form.appendChild(confirm);
+      if (form.classList.contains("bookmark-form") && window.flipBookmark) {
+        dialog.close();
+        window.flipBookmark(form);
+        return;
+      }
       form.setAttribute("data-confirmed", "");
       form.submit();
     });
@@ -916,5 +921,42 @@
     dialog.titleNode.textContent = "Remove " + form.getAttribute("data-confirm-remove") + "?";
     dialog.showModal();
     dialog.keepButton.focus(); // the safe choice has focus, so Enter keeps the school
+  });
+})();
+
+// Saving or un-saving from a list flips the bookmark in place, so you keep your
+// place on the page. If the request fails, the form posts the normal way.
+(function () {
+  "use strict";
+  if (!window.fetch) return;
+  var LABELS = { true: "Remove from shortlist", false: "Add to shortlist" };
+
+  window.flipBookmark = function (form) {
+    var button = form.querySelector(".save");
+    var name = form.getAttribute("data-school") || "";
+    form.classList.add("is-busy");
+    fetch(form.action, { method: "POST", body: new FormData(form), headers: { "X-Requested-With": "fetch" }, credentials: "same-origin" })
+      .then(function (response) { if (!response.ok) throw new Error(response.status); return response.json(); })
+      .then(function (data) {
+        form.action = data.action;
+        form.classList.toggle("is-saved", data.saved);
+        var confirm = form.querySelector("input[name=confirm]");
+        if (confirm) confirm.remove();
+        if (data.saved) form.setAttribute("data-confirm-remove", name);
+        else form.removeAttribute("data-confirm-remove");
+        button.title = LABELS[data.saved];
+        var hidden = button.querySelector(".visually-hidden");
+        if (hidden) hidden.textContent = LABELS[data.saved] + " · " + name;
+        form.classList.remove("is-busy");
+        if (data.saved) { form.classList.add("just-saved"); setTimeout(function () { form.classList.remove("just-saved"); }, 500); }
+      })
+      .catch(function () { form.setAttribute("data-confirmed", ""); form.submit(); });
+  };
+
+  document.addEventListener("submit", function (event) {
+    var form = event.target.closest && event.target.closest("form.bookmark-form");
+    if (!form || form.hasAttribute("data-confirm-remove") || form.hasAttribute("data-confirmed")) return;
+    event.preventDefault();
+    if (!form.classList.contains("is-busy")) window.flipBookmark(form);
   });
 })();

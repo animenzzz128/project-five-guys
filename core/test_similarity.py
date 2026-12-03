@@ -64,7 +64,7 @@ class RankingTests(SimilarityFixture):
             self.assertGreaterEqual(len(result.reasons), 2)
             self.assertLessEqual(len(result.reasons), 3)
         near = next(r for r in similar_institutions(1) if r.institution == self.near)
-        self.assertIn({"label": "Similar size", "detail": "5,200 undergraduates (Source College: 5,000)"},
+        self.assertIn({"label": "Similar size", "detail": "5,200 undergraduates, vs 5,000"},
                       near.reasons)
 
     def test_too_little_data_is_not_comparable(self):

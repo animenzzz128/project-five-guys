@@ -226,6 +226,9 @@ button, input, select, textarea { font: inherit; color: inherit; }
 .has-lit .shape-area { fill-opacity: .06; }
 .shape-dot.is-lit { transform: scale(2.1); }
 .shape-labels span.is-lit { background: var(--brand-wash); color: var(--on-brand-wash); }
+.answers { list-style: none; margin: 20px 0 0; padding: 0; border-top: 2px solid var(--line); }
+.answers > li { display: grid; grid-template-columns: minmax(0, 9.5rem) minmax(0, 1fr); gap: 4px 16px; padding: 14px 0; border-bottom: 1px solid var(--hair); align-items: start; }
+.answers .q { color: var(--ink-2); font-weight: 500; }
 .answers > li { transition: background-color .15s ease, box-shadow .15s ease; }
 .answers > li.is-lit { background: var(--card); box-shadow: inset 4px 0 0 var(--tint); padding-left: 12px; }
 .answers > li:focus-visible { outline-offset: -3px; }
@@ -262,6 +265,7 @@ button, input, select, textarea { font: inherit; color: inherit; }
 .tier-likely .meter-bars { color: var(--on-likely); }
 /* Reach, target and likely inside a sentence: the same three fills. */
 .tier-word { display: inline-block; padding: 0 .28em; border-radius: .22em; white-space: nowrap; }
+.tier-word + .tier-word { margin-left: .12em; }
 .tier-word.tier-likely { background: var(--likely); color: var(--on-likely); }
 .tier-word.tier-target { background: var(--target); color: var(--on-target); }
 .tier-word.tier-reach { background: var(--reach); color: var(--on-reach); }
@@ -452,7 +456,9 @@ a.chip:hover { border-color: var(--line); }
   font: 700 clamp(2.1rem, 6.4vw, 5.25rem)/1.12 var(--display);
   letter-spacing: -.04em; max-width: 17em; text-wrap: balance;
 }
-.sentence-first { font-size: clamp(1.5rem, 3.6vw, 2.75rem); margin-bottom: .5em; opacity: .95; }
+.sentence-first { font-size: clamp(1.5rem, 3.6vw, 2.75rem); margin-bottom: .5em; }
+/* An open menu sits above the lines that follow. No opacity or transform on .sentence-line: either would trap the menu under the next line. */
+.blank:has(.blank-button[aria-expanded="true"]) { z-index: 50; }
 .blank { position: relative; display: inline-block; max-width: 100%; vertical-align: baseline; }
 .blank select {
   appearance: none; -webkit-appearance: none; field-sizing: content;
@@ -650,6 +656,13 @@ a.state:hover, a.state:focus-visible { transform: scale(1.14); outline: 2px soli
 .quick-answers .meter-more { font-size: .8125rem; }
 .quick-none { margin: 12px 0 0; color: var(--ink-3); font-size: .9375rem; }
 .college-row { border-top: 1px solid var(--line); padding: 20px 0; }
+.similar-list { list-style: none; margin: 0; padding: 0; }
+.similar-list .college-row-head { display: flex; justify-content: space-between; align-items: flex-start; gap: 16px; }
+.similar-hint { margin-top: 4px; color: var(--ink-3); font-size: .875rem; }
+.similar-reasons { list-style: none; margin: 14px 0 0; padding: 0; display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 13rem), 1fr)); gap: 10px 24px; }
+.similar-reasons b { display: block; margin-bottom: 2px; font-size: .8125rem; font-weight: 600; color: var(--ink-3); }
+.similar-reasons li { font-size: .9375rem; }
+.similar-more { display: inline-block; margin-top: 14px; font-size: .875rem; font-weight: 650; color: var(--ink-2); }
 .college-identity h3 { font-size: 1.25rem; }
 .college-identity h3 a { text-decoration: none; }
 .college-identity h3 a:hover { text-decoration: underline; }
