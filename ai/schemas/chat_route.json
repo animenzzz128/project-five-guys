@@ -4,26 +4,108 @@
   "description": "What kind of question a student asked the college chat, and what to look up for it.",
   "type": "object",
   "additionalProperties": false,
-  "required": ["type", "language"],
+  "required": [
+    "type",
+    "language"
+  ],
   "properties": {
     "type": {
-      "enum": ["school_facts", "compare", "find_schools", "my_list", "my_profile", "concept", "out_of_scope"]
+      "enum": [
+        "school_facts",
+        "compare",
+        "find_schools",
+        "my_list",
+        "my_profile",
+        "concept",
+        "out_of_scope"
+      ]
     },
     "language": {
-      "enum": ["en", "zh"]
+      "enum": [
+        "en",
+        "zh"
+      ]
     },
     "schools": {
-      "type": ["array", "null"],
+      "type": [
+        "array",
+        "null"
+      ],
       "maxItems": 5,
-      "items": {"type": "string", "minLength": 1, "maxLength": 120}
+      "items": {
+        "type": "string",
+        "minLength": 1,
+        "maxLength": 120
+      }
     },
     "search_sentence": {
-      "type": ["string", "null"],
+      "type": [
+        "string",
+        "null"
+      ],
       "maxLength": 300
     },
     "topic": {
-      "type": ["string", "null"],
+      "type": [
+        "string",
+        "null"
+      ],
       "maxLength": 120
+    },
+    "scope": {
+      "enum": [
+        "shortlist",
+        "catalog",
+        null
+      ]
+    },
+    "operation": {
+      "enum": [
+        "facts",
+        "min",
+        "max",
+        "rank",
+        "count",
+        "budget",
+        "compare",
+        "profile_fit",
+        null
+      ]
+    },
+    "metric": {
+      "enum": [
+        "cost_attendance",
+        "tuition_in_state",
+        "tuition_out_of_state",
+        "admission_rate",
+        "completion_rate_150",
+        "retention_rate",
+        "median_earnings_10yr",
+        "enrollment_undergrad",
+        "sat_average",
+        "median_debt",
+        null
+      ]
+    },
+    "include_profile": {
+      "type": "boolean"
+    },
+    "use_preferences": {
+      "type": "boolean"
+    },
+    "knowledge_topic": {
+      "enum": [
+        "program",
+        "admission",
+        "campus",
+        null
+      ]
+    },
+    "web_lookup": {
+      "type": "boolean"
+    },
+    "follow_up": {
+      "type": "boolean"
     }
   }
 }

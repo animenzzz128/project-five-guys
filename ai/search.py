@@ -87,9 +87,9 @@ college is like}. Never squeeze these into other fields. Leave any field the sen
 empty."""
 
 
-def parse_sentence(text, user):
+def parse_sentence(text, user, *, task="search_parse", timeout=15):
     """Ask the LLM for the sentence's intent. Raises ai.client.AIUnavailable / AIBadOutput / AILimitReached."""
-    return complete_json(task="search_parse", system=SYSTEM_PROMPT, user=text, schema=SCHEMA, user_obj=user)
+    return complete_json(task=task, system=SYSTEM_PROMPT, user=text, schema=SCHEMA, user_obj=user, timeout=timeout)
 
 
 def _shown_schools():
