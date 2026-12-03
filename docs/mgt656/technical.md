@@ -437,7 +437,18 @@ The existing signed-in **Ask AI** navigation tab (/chat/) remains the only AI ch
 
 **Evaluation:** unit tests use fake_ai; they never hit the network. On staging, use a dedicated eval account with 12+ saved colleges and real model credentials:
 `python manage.py chat_eval --user <eval-user> --cases ai/evals/shortlist.jsonl --min-score 0.8`
-The eval command derives expected extrema and counts from the account's current database records. Run the general chat eval separately. Record measured results and failures; no live model score has been claimed. Resolve the #66 dependency and its final migration naming before merging; 0004_hybrid_chat merges the existing 0003_chat and 0003_web_search branches.
+The eval command derives expected extrema and counts from the account's current database records. Run the general chat eval separately. Live results are recorded below. Resolve the #66 dependency and its final migration naming before merging; 0004_hybrid_chat merges the existing 0003_chat and 0003_web_search branches.
+
+**Time and allowance budget:** every model request in one question, retries included, shares a 60 s deadline (`ai.client.deadline`; gunicorn kills a request at 90 s, #65). The route call is tried once. Web search gets 20 s and, like official-site search and embeddings, runs only when 12 s and one call of allowance would still be left for the answer. The chat checks the student can afford the question before spending anything. An answer that fails the numeric check gets one retry with the reason; a second failure shows the sources with "could not verify".
+
+**Live evaluation, 2026-12-03** (real model `openai/gpt-4o-mini` + `perplexity/sonar`; same code as this PR; real College Scorecard import of 2,462 colleges; dedicated `eval-chat` account with 15 saved colleges, a made-up profile and preferences; run locally because the free Render plan has no shell):
+
+| Set | First run | After fixes | Remaining failures |
+|---|---|---|---|
+| `ai/evals/chat.jsonl` (17 cases) | 39/45 checks = 87% | **42/43 = 98%** | "Does Bowdoin have good dorms?": the answer correctly says our data has no dorm information but cites no college, so the `schools` check fails |
+| `ai/evals/shortlist.jsonl` (4 cases) | 18/20 = 90% | **18/20 = 90%** | "highest earnings / graduation rate" routed as `rank` instead of `max`; the server-computed answer is still correct (it lists the whole ranking with the top school first) |
+
+What the first run found and how it was fixed: (1) numbers written without a citation were refused, now retried once with the reason; (2) the 1% money tolerance let a neighbouring school's figure pass ($41,664 for $41,373), so only round numbers ("$38.5k", "$41,000") may differ from the source, by half their rounding unit; (3) plain figure questions sometimes asked for web search and a catalog quote check, so a question with a metric now skips both; (4) a made-up college was routed out of scope, now it is a `school_facts` question that says we don't have it. Latency over 21 questions: median 2.3 s, mean 3.4 s, max 8.4 s; 1 to 4 model calls per question.
 
 Related #10 (separate shortlist-page Q&A) and #12 (site-wide preference/search integration) remain separate.
 

@@ -60,6 +60,9 @@ EMBED_TIMEOUT = 6
 QUESTION_SECONDS = 60
 ANSWER_RESERVE = 12
 MIN_CALLS = 2  # route + answer: the fewest calls a question needs to be answered
+RETRY_FEEDBACK = ("Your previous answer was rejected: every number must be copied exactly from one source and be "
+                  "followed immediately by that source's citation, like $41,373 [S1]. Do not add numbers that are "
+                  "not in the sources.")
 
 CITATION = hybrid.CITATION
 
@@ -112,6 +115,8 @@ type:
 - "my_profile": about how the student's own grades or test scores sit at colleges, or which fit them.
 - "concept": what a term or figure means, where the data comes from, or what this website can do.
 - "out_of_scope": anything else (writing essays, visas, chit-chat, predicting an admission decision).
+A question about a named college is never out_of_scope, even if the name looks unknown or made up: use
+"school_facts" so the server can say whether we have it.
 
 language: "zh" if the question is mainly Chinese, else "en".
 schools: every college the question names, as the official English name when you know it (translate Chinese names,
@@ -210,6 +215,12 @@ def route(question, history, user, state=None):
             routed["include_profile"] = True
         if re.search(r"\b(my (budget|preferences|priorities))\b|我的(预算|偏好)", question, re.I):
             routed["use_preferences"] = True
+    if routed.get("metric") and routed["type"] in ("school_facts", "compare", "my_profile"):
+        # A figure we hold in our own table: no web search or catalog evidence step (the model sometimes asks
+        # for both, which costs a slow call and then fails the quote check for a plain number).
+        routed.pop("web_lookup", None)
+        if routed.get("knowledge_topic") in ("program", "admission"):
+            routed.pop("knowledge_topic")
     return routed
 
 
@@ -509,11 +520,16 @@ def slug(text):
 
 # ---------- step 3: answer ----------
 
-def answer(question, sources, history, language, user):
-    """The model's cited answer as (text, cited ids, missing). Raises the ai.client errors."""
+def answer(question, sources, history, language, user, feedback=""):
+    """The model's cited answer as (text, cited ids, missing). Raises the ai.client errors.
+
+    `feedback` says why a previous attempt was rejected, for the one retry `_ask` allows.
+    """
     listing = "\n\n".join(source.text for source in sources)
     prompt = (f"language: {language}\n<sources>\n{listing}\n</sources>\n"
               f"<conversation>\n{_history_text(history)}\n</conversation>\n<question>\n{question}\n</question>")
+    if feedback:
+        prompt += f"\n<feedback>\n{feedback}\n</feedback>"
     document_grounding = any(source.id.startswith(("K", "W")) for source in sources)
     schema = ANSWER_SCHEMA
     system = ANSWER_PROMPT
@@ -700,8 +716,14 @@ def _ask(question, history, user, state):
     except (AIUnavailable, AIBadOutput):
         return Reply(MESSAGES["unavailable_with_sources"][language], sources=_cards(sources), notice="unavailable",
                      route=routed)
+    if not hybrid.verify_numeric_claims(text, sources, question) and can_spend_optional(user, ANSWER_TIMEOUT):
+        # One more try with the reason: the usual miss is a correct number written without its [S1].
+        try:
+            text, cited, missing = answer(question, sources, history, language, user, feedback=RETRY_FEEDBACK)
+        except (AIUnavailable, AIBadOutput, AILimitReached):
+            pass
     if not hybrid.verify_numeric_claims(text, sources, question):
-        message = ("无法核实生成答案中的数字；请查看下列数据来源。" if language == "zh" else
+        message =("无法核实生成答案中的数字；请查看下列数据来源。" if language == "zh" else
                    "I could not verify the numbers in the generated answer. Please check the sources below.")
         return Reply(message, sources=_cards(sources), notice="unverified", route=routed,
                      missing=["numeric claim not supported"], context="\n".join(s.text for s in sources))

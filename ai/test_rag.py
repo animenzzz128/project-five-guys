@@ -244,7 +244,7 @@ class AskTests(Schools):
         history = [ChatMessage(session=session, role="user", text="Tell me about Bowdoin"),
                    ChatMessage(session=session, role="assistant", text="Bowdoin admits 7% [S1].")]
         with fake_ai([route("school_facts", schools=["Bowdoin College"]),
-                      {"answer": "84% [S1]", "used_sources": ["S1"]}]) as calls:
+                      {"answer": "Not reported [S1].", "used_sources": ["S1"]}]) as calls:
             rag.ask("And its graduation rate?", history, self.user)
         self.assertIn("Student: Tell me about Bowdoin", sent(calls, 0))
 
@@ -321,4 +321,5 @@ class ChatEvalCommandTests(Schools):
         case = {"input": "UCLA admission rate?", "expect": {"type": "school_facts"}}
         with self.assertRaises(CommandError):
             self.run_eval([case], [route("school_facts", schools=["UCLA"]),
+                                   {"answer": "UCLA admits 12% [S1].", "used_sources": ["S1"]},
                                    {"answer": "UCLA admits 12% [S1].", "used_sources": ["S1"]}], min_score="1")

@@ -158,6 +158,7 @@ class HybridTests(TestCase):
         rejected = (
             "UCLA admits 12% [S1].",                     # a valid citation with the wrong value
             "UCLA costs $39,500 a year [S1].",           # more than rounding away
+            "UCLA costs $38,650 a year [S1].",           # exact-looking, so it must be exact (a neighbour's figure)
             "UCLA costs $38,517 [S1], about $5,000 more than average.",  # an uncited figure from nowhere
             "UCLA admits 9% [S1], 15 points below UCSD.",  # percentage gaps are not derived for free
             "UCLA costs $38,517 [S1], under your $35,000 limit.",  # the limit was never stated

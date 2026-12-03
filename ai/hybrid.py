@@ -398,7 +398,6 @@ def official_web_sources(routed, schools, user):
 
 MONEY_WORDS = ("美元", "dollars", "dollar", "usd")
 SCALE = {"k": Decimal(1000), "万": Decimal(10000)}
-MONEY_TOLERANCE = Decimal("0.01")    # "about $38.5k" for $38,517: rounding, not a different figure
 PERCENT_TOLERANCE = Decimal("0.5")   # "9%" for 9.4%; percentages are compared in points
 SMALL_COUNT = 12                     # "3 schools", "1 year", "6 years": counts and periods, not data claims
 
@@ -430,9 +429,21 @@ def _same(claim, fact):
         return False
     if unit == "%":
         return abs(value - known) <= PERCENT_TOLERANCE
-    if value == known:
-        return True
-    return known != 0 and abs(value - known) / abs(known) <= MONEY_TOLERANCE
+    return abs(value - known) <= _rounding(value) / 2
+
+
+def _rounding(value):
+    """How coarsely a number was written: 38,500 -> 100, 41,000 -> 1000, 41,373 -> 1. Never coarser than 1000.
+
+    A round number may stand for the exact figure ("about $38.5k" for $38,517); an exact-looking one must match
+    exactly, so a neighbouring school's $41,664 never passes for $41,373.
+    """
+    if value != value.to_integral_value():
+        return Decimal(0)
+    whole, unit = int(abs(value)), 1
+    while whole and whole % 10 == 0 and unit < 1000:
+        whole, unit = whole // 10, unit * 10
+    return Decimal(unit)
 
 
 def _supported(claim, facts):
@@ -515,6 +526,8 @@ def verify_document_evidence(raw, sources):
     covered = set()
     for item in raw.get("evidence", []):
         sid = item["source_id"]
+        if not sid.startswith(("K", "W")):
+            continue  # school cards and notes are checked by verify_numeric_claims, not by quotes
         source = by_id.get(sid)
         claim, quote = item["claim"].strip(), item["quote"].strip()
         if not source or not claim or not quote:

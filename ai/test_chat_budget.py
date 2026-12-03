@@ -94,3 +94,32 @@ class BudgetTests(TestCase):
         worst = (rag.ROUTE_TIMEOUT + 2 * rag.PARSE_TIMEOUT + rag.WEB_TIMEOUT + 2 * rag.ANSWER_TIMEOUT)
         self.assertLessEqual(min(worst, rag.QUESTION_SECONDS), 60)
         self.assertLess(rag.QUESTION_SECONDS + 10, 90)  # gunicorn --timeout 90 (#65), with room for the database
+
+
+class AnswerQualityTests(BudgetTests):
+    def test_a_figure_question_never_triggers_web_search(self):
+        replies = [route("school_facts", schools=["UCLA"], metric="admission_rate", knowledge_topic="program",
+                         web_lookup=True),
+                   {"answer": "UCLA admits 9% [S1].", "used_sources": ["S1"],
+                    "evidence": [{"source_id": "S1", "claim": "Admission rate: 9%", "quote": "Admission rate: 9%"}]}]
+        reply, calls = self.ask("What is UCLA's admission rate?", replies)
+        self.assertEqual(calls.call_count, 2)  # route and answer only
+        self.assertEqual(reply.notice, "")
+        self.assertEqual(reply.text, "UCLA admits 9% [S1].")
+
+    def test_an_uncited_answer_gets_one_retry_with_the_reason(self):
+        replies = [route("school_facts", schools=["UCLA"]),
+                   {"answer": "UCLA costs $38,517 a year.", "used_sources": []},
+                   {"answer": "UCLA costs $38,517 a year [S1].", "used_sources": ["S1"]}]
+        reply, calls = self.ask("How much does UCLA cost?", replies)
+        self.assertEqual(calls.call_count, 3)
+        self.assertIn("<feedback>", calls.call_args_list[2].args[0]["messages"][-1]["content"])
+        self.assertEqual(reply.notice, "")
+        self.assertEqual(reply.text, "UCLA costs $38,517 a year [S1].")
+
+    def test_a_second_unsupported_answer_is_still_refused(self):
+        replies = [route("school_facts", schools=["UCLA"]),
+                   {"answer": "UCLA admits 12% [S1].", "used_sources": ["S1"]},
+                   {"answer": "UCLA admits 12% [S1].", "used_sources": ["S1"]}]
+        reply, calls = self.ask("UCLA admission rate?", replies)
+        self.assertEqual(reply.notice, "unverified")
