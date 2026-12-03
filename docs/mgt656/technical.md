@@ -14,9 +14,9 @@ requests that delivered it and how to see it working, then our testing strategy.
 | 5 | Importing external data: the College Scorecard snapshot and program catalog (Backend) | [#24](https://github.com/animenzzz128/project-five-guys/pull/24), [#28](https://github.com/animenzzz128/project-five-guys/pull/28) | `/programs/`, `/colleges/` |
 | 6 | Retrieval over our own data with pgvector: "Find similar" (AI) | [#32](https://github.com/animenzzz128/project-five-guys/pull/32) | any college → **Find similar** |
 | 7 | Structured LLM output that drives app behavior: one-sentence search (AI) | [#39](https://github.com/animenzzz128/project-five-guys/pull/39), [#45](https://github.com/animenzzz128/project-five-guys/pull/45), [#46](https://github.com/animenzzz128/project-five-guys/pull/46) | `/colleges/` while logged in |
-| 8 | Per-user daily AI usage limits (AI / Backend) | [#49](https://github.com/animenzzz128/project-five-guys/issues/49) | `/colleges/` while logged in: "N of 30 AI searches left today" |
+| 8 | Per-user daily AI usage limits (AI / Backend) | [#60](https://github.com/animenzzz128/project-five-guys/pull/60), [#74](https://github.com/animenzzz128/project-five-guys/pull/74) (issue [#49](https://github.com/animenzzz128/project-five-guys/issues/49)) | `/colleges/` while logged in: "N of 30 AI searches left today" |
 | 9 | Web-grounded retrieval with server-side verification: wishes no filter covers (AI) | [#72](https://github.com/animenzzz128/project-five-guys/pull/72), [#73](https://github.com/animenzzz128/project-five-guys/pull/73) | `/colleges/`, "colleges with the best dining food" |
-| 10 | An evaluation set run like tests (AI) | [#44](https://github.com/animenzzz128/project-five-guys/issues/44) | `python manage.py ai_eval search_parse` |
+| 10 | An evaluation set run like tests (AI) | [#75](https://github.com/animenzzz128/project-five-guys/pull/75) (issue [#44](https://github.com/animenzzz128/project-five-guys/issues/44)) | `python manage.py ai_eval search_parse` |
 
 ## 1. CI: every pull request is tested and linted
 
