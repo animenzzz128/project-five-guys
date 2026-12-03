@@ -36,4 +36,7 @@ def ai_searches_left(context):
     if request is None:
         return None
     left = remaining(request.user, "search_parse")
-    return None if left is None else {"left": left, "limit": daily_limit("search_parse")}
+    if left is None:
+        return None
+    limit = daily_limit("search_parse")
+    return {"left": left, "limit": limit, "off": limit == 0}

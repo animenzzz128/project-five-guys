@@ -48,7 +48,7 @@
   </div>
   {% endif %}
   {% ai_searches_left as quota %}
-  {% if quota %}<p class="ai-search-quota">{% if quota.left %}{{ quota.left }} of {{ quota.limit }} AI searches left today.{% else %}You've used today's {{ quota.limit }} AI searches. They reset at midnight UTC; plain filters still work.{% endif %}</p>{% endif %}
+  {% if quota %}<p class="ai-search-quota">{% if quota.off %}AI search is turned off right now; the filters below still work.{% elif quota.left %}{{ quota.left }} of {{ quota.limit }} AI searches left today.{% else %}You've used today's {{ quota.limit }} AI searches. They reset at midnight UTC; plain filters still work.{% endif %}</p>{% endif %}
   <p class="ai-search-note">AI only turns your words into the filters below; every result and figure comes from College Scorecard data.</p>
   {% endif %}
 </section>

@@ -288,9 +288,13 @@ calls `ai.usage.check_and_record(user, task)` right before the request leaves
 the server. That function locks the user's row, counts the user's `AIUsage`
 rows since 00:00 UTC, and either records one more row or raises
 `AILimitReached`. All tasks share `AI_DAILY_LIMIT` (default 30); a task can get
-its own limit with `AI_DAILY_LIMIT_<TASK>` and is then counted on its own. A
-request that fails before reaching the model (no API key, empty or too-long
-input) records nothing. `/colleges/` shows how many AI searches are left, and
+its own limit with `AI_DAILY_LIMIT_<TASK>` and is then counted on its own. Chat has its
+own default (60 a day, `AI_DAILY_LIMIT_CHAT`) because one question makes two or
+three calls. A request that fails before reaching the model (no API key, empty
+or too-long input) records nothing; one that is sent counts even if OpenRouter
+then fails, so retrying cannot bypass the limit. `AI_DAILY_LIMIT=0` shows "AI
+search is turned off". `python manage.py prune_ai_usage` deletes rows older
+than 30 days. `/colleges/` shows how many AI searches are left, and
 once they are used up it says when they reset while the plain filters keep
 working. Staff see every request under **AI usage** in the Django admin.
 
