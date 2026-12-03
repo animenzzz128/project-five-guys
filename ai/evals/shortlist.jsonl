@@ -1,0 +1,4 @@
+{"input":"How many distinct colleges are in my shortlist?","fixture":"shortlist","expect":{"type":"my_list","operation":"count","notice":""}}
+{"input":"Which of all my shortlisted colleges has the lowest annual total cost of attendance?","fixture":"shortlist","metric":"cost_attendance","expect":{"type":"my_list","operation":"min","notice":""}}
+{"input":"我的所有收藏院校中，哪所学校的入学十年后收入中位数最高？","fixture":"shortlist","metric":"median_earnings_10yr","expect":{"type":"my_list","operation":"max","notice":""}}
+{"input":"Which saved college has the highest graduation rate?","fixture":"shortlist","metric":"completion_rate_150","expect":{"type":"my_list","operation":"max","notice":""}}

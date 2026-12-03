@@ -1,0 +1,76 @@
+{% extends "base.html" %}
+{% load static ai_chat %}
+{# Ask AI: answers only from our data, every fact cited (RAG). Owner: C. #}
+
+{% block title %}Ask AI · Admit Compass{% endblock %}
+{% block extra_head %}<link rel="stylesheet" href="{% static 'ai/chat.css' %}">{% endblock %}
+{% block main_class %}chat-page{% endblock %}
+
+{% block content %}
+<details id="preferences" class="card"{% if preference_form.errors %} open{% endif %}>
+  <summary>My Ask AI preferences (optional)</summary>
+  <p>These settings help Ask AI answer personal questions. They are private and change only when you save them.</p>
+  <form method="post" action="{% url 'ai_chat' %}">
+    {% csrf_token %}
+    {{ preference_form.as_p }}
+    <button type="submit" name="save_preferences" value="1" class="key">Save preferences</button>
+  </form>
+</details>
+<header class="page-head chat-head">
+  <div>
+    <p class="eyebrow"><span class="spectrum">Ask AI</span></p>
+    <h1>Ask about colleges</h1>
+    <p>Answers combine College Scorecard records, your saved information, available program records and cited public web summaries. Check linked sources for current facts.</p>
+  </div>
+  {% if history %}
+  <form method="post" action="{% url 'ai_chat' %}">
+    {% csrf_token %}
+    <button type="submit" name="new" value="1" class="key">New chat</button>
+  </form>
+  {% endif %}
+</header>
+
+<section class="chat-log glass" aria-label="Conversation" aria-live="polite">
+  {% for message in history %}
+    {% if message.role == "user" %}
+      <div class="chat-msg chat-user"{% if forloop.revcounter <= 2 %} id="latest"{% endif %}>
+        <p class="chat-who visually-hidden">You asked</p>
+        <p class="chat-text">{{ message.text }}</p>
+      </div>
+    {% else %}
+      <div class="chat-msg chat-ai{% if message.notice %} chat-notice-{{ message.notice }}{% endif %}">
+        <p class="chat-who"><span class="chat-badge" aria-hidden="true">AI</span><span class="visually-hidden">Answer</span></p>
+        <p class="chat-text">{{ message|with_citations }}</p>
+        {% if message.sources %}
+        <ol class="chat-sources" aria-label="Sources">
+          {% for source in message.sources %}
+          <li><a href="{{ source.url }}">{% if source.id %}<span class="chat-source-id">{{ source.id }}</span> {% endif %}{{ source.label }}</a></li>
+          {% endfor %}
+        </ol>
+        {% endif %}
+      </div>
+    {% endif %}
+  {% empty %}
+    <div class="chat-empty">
+      <p><b>Ask anything about U.S. colleges in our data.</b> Facts about one college, a comparison, colleges that fit a description, your shortlist, or what a figure means. English or Chinese.</p>
+    </div>
+  {% endfor %}
+</section>
+
+<form method="post" action="{% url 'ai_chat' %}" class="chat-form glass" data-chat-form>
+  {% csrf_token %}
+  <label for="chat-text" class="visually-hidden">Your question (English or Chinese)</label>
+  <div class="chat-row">
+    <textarea id="chat-text" name="text" rows="2" maxlength="{{ max_question }}" required
+              placeholder="e.g. Which is cheaper per year, UCLA or UC San Diego?">{{ prefill }}</textarea>
+    <button type="submit" class="key key-primary" data-chat-submit>Ask</button>
+  </div>
+  <p class="chat-examples">Try:
+    {% for example in examples %}<button type="submit" name="example" value="{{ example }}" formnovalidate>{{ example }}</button>{% endfor %}
+  </p>
+  <p class="chat-busy" data-chat-busy hidden role="status"><span class="chat-dot" aria-hidden="true"></span>Looking up our data and writing an answer. This can take up to half a minute.</p>
+  <p class="chat-note">AI can make mistakes: check any figure on the linked college page. It never predicts admission decisions. <a href="{% url 'ai_notes' %}">How the data works</a></p>
+</form>
+{% endblock %}
+
+{% block extra_js %}<script src="{% static 'ai/chat.js' %}" defer></script>{% endblock %}

@@ -14,11 +14,13 @@ Configuration comes from the environment, never from git:
 Tests never reach the network: wrap them in `ai.testing.fake_ai`.
 """
 
+import contextvars
 import json
 import logging
 import math
 import os
 import time
+from contextlib import contextmanager
 
 import jsonschema
 import requests
@@ -44,6 +46,39 @@ class AILimitReached(Exception):
     """The user has used up their AI allowance (raised by ai.usage.check_and_record)."""
 
 
+MIN_CALL_SECONDS = 2  # no point starting a request with less time than this
+_deadline = contextvars.ContextVar("ai_deadline", default=None)
+
+
+@contextmanager
+def deadline(seconds):
+    """Bound every model request made inside the block (retries included) to `seconds` in total.
+
+    Used by the chat so one question, however many calls it makes, ends before gunicorn's worker timeout.
+    """
+    token = _deadline.set(time.monotonic() + seconds)
+    try:
+        yield
+    finally:
+        _deadline.reset(token)
+
+
+def time_left():
+    """Seconds left in the current `deadline` block, or None outside one."""
+    end = _deadline.get()
+    return None if end is None else max(end - time.monotonic(), 0.0)
+
+
+def _bounded(timeout):
+    """`timeout`, cut to the time left; raises AIUnavailable when too little is left to try."""
+    left = time_left()
+    if left is None:
+        return timeout
+    if left < MIN_CALL_SECONDS:
+        raise AIUnavailable("Out of time for this question")
+    return min(timeout, left)
+
+
 class Reply(str):
     """Reply text from `_send`, plus the `url_citation` URLs OpenRouter attached (web-search models)."""
 
@@ -55,12 +90,14 @@ class Reply(str):
         return reply
 
 
-def complete_json(*, task: str, system: str, user: str, schema: dict, user_obj, timeout: float = 15) -> dict:
+def complete_json(*, task: str, system: str, user: str, schema: dict, user_obj, timeout: float = 15,
+                  attempts: int = 2) -> dict:
     """Ask the model for a JSON object matching `schema` and return it.
 
     Raises AIUnavailable, AIBadOutput or AILimitReached; never returns invalid data.
     """
-    return _complete(task=task, system=system, user=user, schema=schema, user_obj=user_obj, timeout=timeout)[0]
+    return _complete(task=task, system=system, user=user, schema=schema, user_obj=user_obj, timeout=timeout,
+                     attempts=attempts)[0]
 
 
 def complete_json_cited(*, task: str, system: str, user: str, schema: dict, user_obj, model: str,
@@ -74,7 +111,7 @@ def complete_json_cited(*, task: str, system: str, user: str, schema: dict, user
                      model=model, json_mode=json_mode)
 
 
-def _complete(*, task, system, user, schema, user_obj, timeout, model=None, json_mode=True):
+def _complete(*, task, system, user, schema, user_obj, timeout, model=None, json_mode=True, attempts=2):
     api_key = os.environ.get("OPENROUTER_API_KEY", "").strip()
     model = model or os.environ.get("OPENROUTER_MODEL", "").strip() or DEFAULT_MODEL
     started = time.monotonic()
@@ -83,6 +120,11 @@ def _complete(*, task, system, user, schema, user_obj, timeout, model=None, json
         if not api_key:
             outcome = "unavailable"
             raise AIUnavailable("OPENROUTER_API_KEY is not set")
+        try:
+            _bounded(timeout)  # out of time: stop before the request is counted
+        except AIUnavailable:
+            outcome = "out_of_time"
+            raise
         try:
             usage.check_and_record(user_obj, task)
         except AILimitReached:
@@ -93,19 +135,19 @@ def _complete(*, task, system, user, schema, user_obj, timeout, model=None, json
             {"role": "system", "content": _with_schema(system, schema)},
             {"role": "user", "content": user},
         ]
-        for attempt in (1, 2):
+        for attempt in range(1, attempts + 1):
             payload = {"model": model, "messages": messages, "temperature": 0}
             if json_mode:
                 payload["response_format"] = {"type": "json_object"}
             try:
-                content = _send(payload, api_key=api_key, timeout=timeout)
+                content = _send(payload, api_key=api_key, timeout=_bounded(timeout))
             except AIUnavailable:
                 outcome = "unavailable"
                 raise
             try:
                 result = _parse(content, schema)
             except AIBadOutput as error:
-                if attempt == 2:
+                if attempt == attempts:
                     outcome = "bad_output"
                     raise
                 messages = [
