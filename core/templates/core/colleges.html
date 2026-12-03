@@ -90,6 +90,7 @@
             <a class="board-name" href="{% url 'college_detail' school.unitid %}">{{ school.name }}</a>
             <span class="board-place"><i class="region-dot {{ school|region_class }}" aria-hidden="true"></i>{% if school.city %}{{ school.city }}, {% endif %}{{ school.state|default:"State not reported" }} · {{ school.get_ownership_display|default:"School type not reported" }}</span>
             {% if school.match_reasons %}<ul class="match-reasons" aria-label="Why it matches">{% for reason in school.match_reasons %}<li>{{ reason }}</li>{% endfor %}</ul>{% endif %}
+            {% include "core/web_source.html" %}
             {% include "core/find_similar_link.html" %}
           </th>
           {% school_cells school as cells %}

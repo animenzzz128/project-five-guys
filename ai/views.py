@@ -11,7 +11,8 @@ from core.models import Institution
 
 from .client import AIBadOutput, AILimitReached, AIUnavailable
 from .models import SearchInterpretation
-from .search import MAX_NAME, MAX_TEXT, shown_schools, available_states, normalize, parse_sentence, relax
+from .search import MAX_NAME, MAX_TEXT, available_states, normalize, parse_sentence, relax, shown_schools
+from .usage import daily_limit
 
 SESSION_TEXT = "ai_search_text"  # keeps the box filled after any outcome
 UNAVAILABLE = "AI search is unavailable right now, showing a plain name search."
@@ -41,7 +42,10 @@ def ask(request):
     try:
         raw = parse_sentence(text, request.user)
     except AILimitReached:
-        messages.warning(request, "You've used today's AI searches. They reset at midnight UTC; the filters below still work.")
+        if daily_limit("search_parse") == 0:
+            messages.info(request, "AI search is turned off right now; the filters below still work.")
+        else:
+            messages.warning(request, "You've used today's AI searches. They reset at midnight UTC; the filters below still work.")
         return _colleges()
     except (AIUnavailable, AIBadOutput):
         # Fall back to a name search only when the words really are part of a
@@ -65,5 +69,27 @@ def ask(request):
         notes = relaxed + notes
     interpretation = SearchInterpretation.objects.create(
         user=request.user, text=text, raw_json=raw, params=params, notes=notes,
+        **_web_fallback(raw, params, request.user),
     )
-    return _colleges({**params, "interp": interpretation.pk})
+    query = {**params, "interp": interpretation.pk}
+    # Found colleges limit the list. With nothing else to filter by, an empty web result limits it too,
+    # so "colleges with great food" never falls back to every college (#70).
+    if interpretation.web_status == "found" or (interpretation.web_status and not params):
+        query["web"] = interpretation.pk
+    return _colleges(query)
+
+
+def _web_fallback(raw, params, user):
+    """Look up the wishes no filter could express on the web (#69): {web_status, web_results} to store."""
+    from . import web_search
+
+    phrases = web_search.phrases_from(raw)
+    if not phrases or raw.get("intent") not in ("search", "similar", None):
+        return {"web_status": "", "web_results": []}
+    try:
+        results = web_search.lookup(phrases, params, user)
+    except AILimitReached:
+        return {"web_status": "limit", "web_results": []}
+    except (AIUnavailable, AIBadOutput):
+        return {"web_status": "unavailable", "web_results": []}
+    return {"web_status": "found" if results else "none", "web_results": results}

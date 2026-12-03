@@ -1,0 +1,6 @@
+{"input": "加州的公立大学，食堂要好吃", "expect": {"web_status": "found", "result_count_at_least": 3, "result_states": ["CA"], "result_ownership": ["1"]}}
+{"input": "colleges with the best dining food", "expect": {"web_status": "found", "result_count_at_least": 5, "result_names_any": ["University of Massachusetts-Amherst", "University of California-Los Angeles"]}}
+{"input": "a small private college in the northeast with a strong LGBTQ+ friendly community", "expect": {"web_status": "found", "result_count_at_least": 3, "result_ownership": ["2"]}}
+{"input": "I want great weather all year and a big D1 football culture in Texas", "expect": {"web_status": "found", "result_states": ["TX"], "result_names_any": ["Texas A&M University-College Station", "The University of Texas at Austin"]}}
+{"input": "学校要离海边近，能冲浪", "expect": {"web_status": "found", "result_names_any": ["University of California-San Diego", "University of California-Santa Cruz", "University of California-Santa Barbara"]}}
+{"input": "public colleges in Ohio known for a campus built on the Moon", "expect": {"result_count_at_most": 0}}

@@ -3,6 +3,8 @@
 Every AI feature calls `complete_json`. It sends a chat request to OpenRouter
 from the server (never from browser JavaScript), asks for a JSON object, and
 returns it only after it validates against the caller's JSON Schema.
+`complete_json_cited` does the same with a chosen model (e.g. a web-search
+model) and also returns the URLs the model actually retrieved.
 
 Configuration comes from the environment, never from git:
 
@@ -42,13 +44,39 @@ class AILimitReached(Exception):
     """The user has used up their AI allowance (raised by ai.usage.check_and_record)."""
 
 
+class Reply(str):
+    """Reply text from `_send`, plus the `url_citation` URLs OpenRouter attached (web-search models)."""
+
+    citations: tuple = ()
+
+    def __new__(cls, content, citations=()):
+        reply = super().__new__(cls, content)
+        reply.citations = tuple(citations)
+        return reply
+
+
 def complete_json(*, task: str, system: str, user: str, schema: dict, user_obj, timeout: float = 15) -> dict:
     """Ask the model for a JSON object matching `schema` and return it.
 
     Raises AIUnavailable, AIBadOutput or AILimitReached; never returns invalid data.
     """
+    return _complete(task=task, system=system, user=user, schema=schema, user_obj=user_obj, timeout=timeout)[0]
+
+
+def complete_json_cited(*, task: str, system: str, user: str, schema: dict, user_obj, model: str,
+                        timeout: float = 30, json_mode: bool = False) -> tuple[dict, list[str]]:
+    """Like `complete_json` with an explicit `model`; returns (data, cited URLs of the accepted reply).
+
+    `json_mode` sends `response_format: json_object`; web-search models such as perplexity/sonar
+    don't take it, so it is off by default here and the schema in the prompt does the work.
+    """
+    return _complete(task=task, system=system, user=user, schema=schema, user_obj=user_obj, timeout=timeout,
+                     model=model, json_mode=json_mode)
+
+
+def _complete(*, task, system, user, schema, user_obj, timeout, model=None, json_mode=True):
     api_key = os.environ.get("OPENROUTER_API_KEY", "").strip()
-    model = os.environ.get("OPENROUTER_MODEL", "").strip() or DEFAULT_MODEL
+    model = model or os.environ.get("OPENROUTER_MODEL", "").strip() or DEFAULT_MODEL
     started = time.monotonic()
     outcome = "error"
     try:
@@ -66,12 +94,9 @@ def complete_json(*, task: str, system: str, user: str, schema: dict, user_obj, 
             {"role": "user", "content": user},
         ]
         for attempt in (1, 2):
-            payload = {
-                "model": model,
-                "messages": messages,
-                "temperature": 0,
-                "response_format": {"type": "json_object"},
-            }
+            payload = {"model": model, "messages": messages, "temperature": 0}
+            if json_mode:
+                payload["response_format"] = {"type": "json_object"}
             try:
                 content = _send(payload, api_key=api_key, timeout=timeout)
             except AIUnavailable:
@@ -91,7 +116,7 @@ def complete_json(*, task: str, system: str, user: str, schema: dict, user_obj, 
                 ]
                 continue
             outcome = "ok" if attempt == 1 else "ok_after_retry"
-            return result
+            return result, list(getattr(content, "citations", ()))
     finally:
         latency_ms = round((time.monotonic() - started) * 1000)
         logger.info("ai task=%s model=%s latency_ms=%d outcome=%s", task, model, latency_ms, outcome)
@@ -104,7 +129,7 @@ def _with_schema(system, schema):
 
 
 def _send(payload, *, api_key, timeout):
-    """POST one chat request and return the reply text.  The only network call."""
+    """POST one chat request and return the reply text as a `Reply`.  The only network call."""
     headers = {"Authorization": f"Bearer {api_key}", "X-Title": "Admit Compass"}
     try:
         response = requests.post(OPENROUTER_URL, json=payload, headers=headers, timeout=timeout)
@@ -129,7 +154,18 @@ def _send(payload, *, api_key, timeout):
         raise AIUnavailable("OpenRouter reply had an unexpected shape") from error
     if not isinstance(content, str):
         raise AIUnavailable("OpenRouter reply had no text content")
-    return content
+    return Reply(content, _citations(choice["message"]))
+
+
+def _citations(message):
+    """URLs of the message's `url_citation` annotations, in order, without duplicates."""
+    urls = []
+    for note in message.get("annotations") or []:
+        cited = note.get("url_citation") if isinstance(note, dict) and note.get("type") == "url_citation" else None
+        url = cited.get("url") if isinstance(cited, dict) else None
+        if isinstance(url, str) and url not in urls:
+            urls.append(url)
+    return urls
 
 
 class _NonFinite(Exception):

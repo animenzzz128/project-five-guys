@@ -6,8 +6,12 @@ request that never reaches the model never uses up the allowance.
 
 Every task shares one daily limit, `AI_DAILY_LIMIT` (default 30). A task can
 have its own limit instead, through `AI_DAILY_LIMIT_<TASK>` (for example
-`AI_DAILY_LIMIT_SEARCH_PARSE=20`); such a task is then counted on its own and
-not against the shared limit. A limit of 0 turns that AI feature off. Days are
+`AI_DAILY_LIMIT_SEARCH_PARSE=20`), or a default in `TASK_DEFAULTS` (chat: 60);
+such a task is then counted on its own and not against the shared limit.
+
+A request counts once it is about to be sent, even if OpenRouter then times out
+or fails: that is deliberate, so retrying a failing request cannot bypass the
+limit. `python manage.py prune_ai_usage` deletes rows older than 30 days. A limit of 0 turns that AI feature off. Days are
 UTC days: the count resets at 00:00 UTC.
 
 Anonymous callers (`user_obj` None or not logged in) are not limited here,
@@ -21,6 +25,9 @@ from django.contrib.auth import get_user_model
 from django.db import transaction
 
 DEFAULT_DAILY_LIMIT = 30
+# Tasks that have their own limit even when no AI_DAILY_LIMIT_<TASK> is set. One chat question makes two or
+# three LLM calls, so chat is counted on its own instead of eating the "AI searches left" shown under search.
+TASK_DEFAULTS = {"chat": 60}
 
 
 def _env_limit(name, default):
@@ -39,7 +46,7 @@ def _task_env(task):
 
 def own_limit(task):
     """The task's own daily limit, or None when it shares the common one."""
-    return _env_limit(_task_env(task), None)
+    return _env_limit(_task_env(task), TASK_DEFAULTS.get(task))
 
 
 def daily_limit(task=None):
