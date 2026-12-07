@@ -83,7 +83,9 @@ majors (a top-level field, never inside must): fields of study the student wants
 
 clarify (a separate field; intent stays "search"): only when the sentence asks for colleges but NOTHING in it sets a
 requirement, preference, major, similar school or unsupported wish ("a good school", "帮我找学校"). Any of those means
-clarify is null: "cs major", "想学数学", "good university in Boston" and "colleges with great food" need no clarify.
+clarify is null: "a nursing major", "想学经济", "a good college in Denver" need none. A concrete wish about what a
+college is like (food, dorms, weather, sports, safety, campus life) is never vague: it goes in unsupported below, and
+clarify stays null ("colleges with nice dorms" -> unsupported, no clarify).
 When used: a short question asking what matters most, and 2-3 complete example sentences the student could send
 instead, built from their own words and in the same language as their sentence (English in, English out).
 
