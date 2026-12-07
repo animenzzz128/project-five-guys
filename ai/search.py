@@ -50,6 +50,8 @@ intent:
 - "similar": they want colleges like a named school; put that name in similar_to_name exactly as written.
 - "name_lookup": they only typed (part of) a college name; put it in name_query.
 - "out_of_scope": not a request to find colleges (essays, visas, chit-chat). Leave everything else empty.
+intent is only ever one of these four. "clarify" is never an intent: it is a separate field (below), and a sentence
+that needs it is still intent "search".
 
 must = hard requirements, things a college has to satisfy:
 - places the student names: states (two-letter codes) or regions (northeast = New England, mid_atlantic, south,
@@ -79,9 +81,11 @@ Do not also turn a preference into a must number.
 majors (a top-level field, never inside must): fields of study the student wants, in plain English as they would appear in a U.S. catalog
 ("computer science", "nursing", "mechanical engineering"); translate Chinese ("计算机" -> "computer science").
 
-clarify: only when the sentence asks for colleges but is too vague to set any requirement, preference or major
-("a good school", "帮我找学校"): a short question asking what matters most, and 2-3 complete example sentences the
-student could send instead, in the student's language, built from their own words. Otherwise null.
+clarify (a separate field; intent stays "search"): only when the sentence asks for colleges but NOTHING in it sets a
+requirement, preference, major, similar school or unsupported wish ("a good school", "帮我找学校"). Any of those means
+clarify is null: "cs major", "想学数学", "good university in Boston" and "colleges with great food" need no clarify.
+When used: a short question asking what matters most, and 2-3 complete example sentences the student could send
+instead, built from their own words and in the same language as their sentence (English in, English out).
 
 unsupported: every wish none of the above can express (campus vibe, weather, sports, dorms, safety, religion,
 specific clubs, ...), as {"phrase": the student's own words, "reason": a short reason, "search_phrase": the same wish
@@ -93,7 +97,12 @@ empty."""
 
 def parse_sentence(text, user, *, task="search_parse", timeout=15):
     """Ask the LLM for the sentence's intent. Raises ai.client.AIUnavailable / AIBadOutput / AILimitReached."""
-    return complete_json(task=task, system=SYSTEM_PROMPT, user=text, schema=SCHEMA, user_obj=user, timeout=timeout)
+    raw = complete_json(task=task, system=SYSTEM_PROMPT, user=text, schema=SCHEMA, user_obj=user, timeout=timeout)
+    # The model sometimes puts "clarify" in intent instead of in its own field (#93). The schema accepts it so the
+    # reply isn't thrown away as bad output ("AI unavailable"); everything after this sees a plain search.
+    if raw.get("intent") == "clarify":
+        raw["intent"] = "search"
+    return raw
 
 
 def shown_schools():
