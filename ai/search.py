@@ -47,8 +47,9 @@ answer the question yourself, never name or recommend schools, and never invent 
 
 intent:
 - "search": they describe the kind of college they want (the usual case).
-- "similar": they want colleges like a named school; put that name in similar_to_name exactly as written.
-- "name_lookup": they only typed (part of) a college name; put it in name_query.
+- "similar": they want colleges like a named school; put that name in similar_to_name as written, but a name in
+  another language goes in as the college's English name (斯坦福 -> Stanford).
+- "name_lookup": they only typed (part of) a college name; put it in name_query, in English the same way.
 - "out_of_scope": not a request to find colleges (essays, visas, chit-chat). Leave everything else empty.
 
 must = hard requirements, things a college has to satisfy:
@@ -116,8 +117,24 @@ def traits_loaded():
 
 
 def find_school(name):
-    """UNITIDs of the listed colleges whose name matches `name`, ignoring case (at most two)."""
-    return list(shown_schools().filter(name__iexact=name.strip()).values_list("unitid", flat=True)[:2])
+    """UNITIDs of the listed colleges `name` means: one when it is clear, several when the name is shared, else none.
+
+    Uses Ask AI's matcher (#87), so "Yale", "UCLA" and "University of Michigan" work, not only the exact official
+    name. Imported here because ai.rag imports this module.
+    """
+    from .rag import match_school
+
+    match = match_school(name)
+    if match.school:
+        return [match.school.unitid]
+    return [school.unitid for school in match.others]
+
+
+def full_name(name):
+    """The catalog name for a known short name ("MIT"), else `name` as typed."""
+    from .rag import ALIASES
+
+    return ALIASES.get(name.lower(), name)
 
 
 def _whole(value, high):
@@ -149,7 +166,7 @@ def normalize(raw, states_with_colleges, find_school=find_school, find_majors=ma
     must = raw.get("must") or {}
     params, notes = {}, []
 
-    name = (raw.get("name_query") or "").strip()[:MAX_NAME]
+    name = full_name((raw.get("name_query") or "").strip())[:MAX_NAME]
     if name:
         params["q"] = name
 

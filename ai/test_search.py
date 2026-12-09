@@ -1,7 +1,8 @@
 import jsonschema
 from django.test import SimpleTestCase
 
-from ai.search import MAX_SIZE, MAX_TUITION, SCHEMA, normalize, relax
+from ai.search import MAX_SIZE, MAX_TUITION, SCHEMA, find_school, normalize, relax
+from ai.test_rag import Schools
 
 ALL = {"CT", "MA", "NY", "CA", "MI"}
 NO_SCHOOL = {"find_school": lambda name: [], "find_majors": lambda keyword: [], "traits_loaded": lambda: True}
@@ -109,6 +110,31 @@ class SimilarTests(SimpleTestCase):
         params, notes = run({"similar_to_name": "Westminster College"}, find_school=lambda name: [1, 2])
         self.assertEqual(params, {})
         self.assertEqual(notes[0]["reason"], "Several colleges have that name")
+
+
+class FindSchoolTests(Schools):
+    """The "like X" school is found the way Ask AI finds one (#87), not only by its exact official name."""
+
+    def test_short_names_and_names_without_the_campus_are_found(self):
+        self.assertEqual(find_school("UCLA"), [110662])
+        self.assertEqual(find_school("University of Michigan"), [500001])
+        self.assertEqual(find_school("bowdoin"), [500003])
+
+    def test_a_name_several_colleges_share_is_ambiguous(self):
+        self.assertEqual(find_school("Michigan"), [500001, 500002])
+
+    def test_an_unknown_name_finds_nothing(self):
+        self.assertEqual(find_school("Hogwarts"), [])
+
+
+class NameLookupTests(SimpleTestCase):
+    def test_a_short_name_searches_the_full_name(self):
+        params, _ = run({"intent": "name_lookup", "name_query": "MIT"})
+        self.assertEqual(params, {"q": "Massachusetts Institute of Technology"})
+
+    def test_other_names_are_searched_as_typed(self):
+        params, _ = run({"intent": "name_lookup", "name_query": "Bowdoin"})
+        self.assertEqual(params, {"q": "Bowdoin"})
 
 
 class UnsupportedTests(SimpleTestCase):
