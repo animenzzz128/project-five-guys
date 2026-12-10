@@ -209,6 +209,14 @@ filter by**. The LLM never names a school or a number the student sees.
    validated with `jsonschema`, one retry with the validation error, then
    `AIUnavailable` / `AIBadOutput` / `AILimitReached`. Logs task, model,
    latency and outcome, never the key.
+   The one-sentence search uses its own model, `anthropic/claude-haiku-5.5`
+   (`ai/search.py: SEARCH_MODEL`, override with `OPENROUTER_SEARCH_MODEL`).
+   It was chosen on 88 eval cases run twice per model (Dec 2026): passes
+   48/48 for gpt-4o-mini (8 replies needed a retry), 51/51 gemini-2.5-flash-lite
+   (4 failed even after the retry), 56/58 gpt-6-luna, 59/60
+   deepseek-v4.1-flash (p95 4 s), 60/60 claude-haiku-5.5 (no malformed reply,
+   median 1.1 s). Strict structured output did not raise accuracy for any
+   model and lowered gpt-4o-mini to 39/41, so it is not used.
 2. **Intent** (`ai/schemas/search_parse.json`, prompt in `ai/search.py`):
    `intent` (search, similar, name_lookup, out_of_scope); `must` = hard
    requirements (places, public/private, explicit limits such as "under $40k");

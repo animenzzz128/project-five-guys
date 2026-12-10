@@ -17,6 +17,7 @@ plain server code, so every result and every figure comes from our database:
 """
 
 import json
+import os
 from pathlib import Path
 
 from core.models import Institution
@@ -25,6 +26,16 @@ from core.tags import TAGS
 
 from .client import complete_json
 from .regions import LABELS, REGIONS
+
+# The model that reads the sentence. claude-haiku-5.5 passed 60 of 88 eval cases in both of two runs, against 48 for
+# the old default gpt-4o-mini, with no malformed replies, lower latency (median 1.1 s) and a lower price (#87).
+# OPENROUTER_SEARCH_MODEL overrides it; OPENROUTER_MODEL (used by the other AI features) does not.
+SEARCH_MODEL = "anthropic/claude-haiku-5.5"
+
+
+def search_model():
+    return os.environ.get("OPENROUTER_SEARCH_MODEL", "").strip() or SEARCH_MODEL
+
 
 SCHEMA = json.loads((Path(__file__).parent / "schemas" / "search_parse.json").read_text())
 MAX_TEXT = 300
@@ -99,7 +110,8 @@ empty."""
 
 def parse_sentence(text, user, *, task="search_parse", timeout=15):
     """Ask the LLM for the sentence's intent. Raises ai.client.AIUnavailable / AIBadOutput / AILimitReached."""
-    raw = complete_json(task=task, system=SYSTEM_PROMPT, user=text, schema=SCHEMA, user_obj=user, timeout=timeout)
+    raw = complete_json(task=task, system=SYSTEM_PROMPT, user=text, schema=SCHEMA, user_obj=user, timeout=timeout,
+                        model=search_model())
     # The model sometimes puts "clarify" in intent instead of in its own field (#93). The schema accepts it so the
     # reply isn't thrown away as bad output ("AI unavailable"); everything after this sees a plain search.
     if raw.get("intent") == "clarify":
