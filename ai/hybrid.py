@@ -165,14 +165,21 @@ def deterministic_shortlist(routed, user):
                 f"There are {len(schools)} distinct schools in the selected shortlist scope. [D0]")
         return pack(text, [summary(len(schools), "Count of distinct schools.")], routed)
     if op == "profile_fit":
+        comparable = [s for s in schools if not test_blind(s) and not s.is_sample]
+        excluded = len(schools) - len(comparable)
+        if not comparable:
+            detail = f"All {excluded} selected schools are test-blind or demo records; no SAT/ACT comparison applies."
+            text = ("所选学校均不考虑 SAT/ACT，或属于示例数据，因此这里不做标化成绩对照；无需为此补填成绩。[D0]" if zh else
+                    "The selected schools do not consider SAT/ACT or are demo records. "
+                    "No score comparison applies; you do not need to add test scores for this comparison. [D0]")
+            return pack(text, [summary(len(schools), detail)], routed, "no_data")
         academic = AcademicProfile.for_user(user)
         sat = (academic.sat_total or ACT_TO_SAT.get(academic.act_composite)) if academic and not academic.test_optional else None
         if not sat:
             msg = ("请先填写打算提交的 SAT 或 ACT 成绩。" if zh else
                    "Add a SAT or ACT score you intend to submit before comparing academic standing.")
             return pack(msg, [], routed, "no_data")
-        excluded = sum(test_blind(s) or s.is_sample for s in schools)
-        vals = [s.sat_average for s in schools if s.sat_average is not None and not test_blind(s) and not s.is_sample]
+        vals = [s.sat_average for s in comparable if s.sat_average is not None]
         above = sum(sat - val >= 80 for val in vals)
         below = sum(val - sat >= 80 for val in vals)
         near, unknown = len(vals) - above - below, len(schools) - len(vals) - excluded

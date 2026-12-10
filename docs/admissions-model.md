@@ -4,6 +4,23 @@
 
 交付跟踪：[学生录取分析 #99](https://github.com/animenzzz128/project-five-guys/issues/99)、[历史模型与文档 #100](https://github.com/animenzzz128/project-five-guys/issues/100)，由 [PR #98](https://github.com/animenzzz128/project-five-guys/pull/98) 实现。[当前个人概率验证 #101](https://github.com/animenzzz128/project-five-guys/issues/101) 是独立后续工作，本 PR 不关闭。
 
+## 交付速览：数据 → 用途 → 看见什么
+
+**当前交付是学生证据页和 staff 研究计算器，尚未提供面向普通学生的个人录取概率或个人综合分。**
+
+| 数据与来源 | 本版做了什么 | 最后谁看到什么 |
+|---|---|---|
+| 美国教育部 College Scorecard，复用仓库已有 2,462 所学校快照 | 读取学校历史录取率、SAT 均分，不用于拟合个人 beta | 学生看到历史学校率与来源；有可比较成绩时看到本人和学校均分的差 |
+| UCLA 官网 2025 first-year profile，新整理六个学院的申请/录取人数 | 计算录取人数 ÷ 申请人数 | 学生看到学院历史率表，例如工程 2,241 / 33,052 = 6.78% |
+| 学生自己填的 Profile：GPA、SAT/ACT、课程、活动、荣誉 | 显示成绩、填写数量、缺失和待评估项 | 学生看到资料对照及模板化说明；**没有分析活动文字并生成个人强弱评价** |
+| ChanceyNN 作者公开的 CMU 案例文件：82 行 GPA、旧 SAT2400、录取/拒绝标签 | 67 行拟合正则逻辑回归，15 行留出检验；保存版本化系数 | 只有 staff 可手工试算：历史 GPA 4.0 + SAT2400 2100 → 46.9% 实验输出 |
+
+案例来自第三方作者手工收集的公开文件，不是 CMU 官方提供，也不是 Academic Index 或 College Board 的个人案例库；真实性和代表性未独立核验。原始案例没有活动、荣誉、文书字段，因此这些因素没有进入概率公式。不是把上述四类数据合并训练了一个全美模型。
+
+学生页面入口是学校详情 → Admission outlook：历史率卡片、GPA/标化对照、待评估信息；个人概率显示 **Not yet validated**。staff 另进入 Historical CMU model lab，手工填旧口径成绩后看到百分比和限制说明。已有 Reach/Target/Likely 仍是简化规划规则，不是这个实验模型的预测，也不是个人综合竞争力评分。
+
+定性部分目前是**信息状态和判断边界的说明**；定量部分包括**官方历史比例、成绩差值、staff 历史实验百分比**。尚未实现的两项是：面向学生的完整个人强弱评价，以及经过验证的当前个人录取概率。下面各节展开来源与方法。
+
 ## 1. 产品目标与入口
 
 帮助学生理解目标学校的录取背景、自己的可比较信息和仍需评估的因素，然后建立更合理的 shortlist。**当前没有经过验证的个人录取概率**；不把学校整体录取率当成个人概率。
@@ -90,7 +107,7 @@ GPA 范围 3.10–4.56，28 行超过 4，量表混杂；SAT 是旧 2400 制，�
 |---|---|
 | 群体定量 | 历史学校率；有明确人数时 `admits / applicants`；注明学校、群体、年份和来源 |
 | 个人描述性定量 | 原始 GPA 及所填量表；可比较且选择提交时的 SAT/ACT 等值分与均分差；不是百分位或概率 |
-| 定性 | 列出已填信息与待评估项：活动数量不等于影响力，课程数量不等于 rigor，缺失不等于差 |
+| 定性 | 模板化地列出已填信息与待评估项；未读取活动/荣誉描述来评估质量。活动数量不等于影响力，课程数量不等于 rigor，缺失不等于差 |
 | 历史实验定量 | staff 手工输入旧口径，返回 `sample_percent`、`model_version`、`status=historical_experiment_only` |
 | 当前个人概率 | `personal_probability=null`，`probability_status=not_validated`，显示 **Not yet validated** |
 
