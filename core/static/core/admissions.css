@@ -1,6 +1,11 @@
 .outlook-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 1.25rem; }
 .outlook-card { border: 1px solid var(--line, #999); border-radius: 1.2rem; padding: clamp(1rem, 3vw, 2rem); margin-bottom: 1.25rem; }
 .outlook-card h2 { margin-top: 0; font-size: 1.35rem; }
+.outlook-card h3 { margin-top: 1.15rem; }
+.outlook-card p { margin: .65rem 0; }
+.outlook-actions { display: flex; flex-wrap: wrap; gap: .5rem; margin: 1rem 0; }
+.outlook-details { margin: 1rem 0; }
+.outlook-details summary { cursor: pointer; font-weight: 650; }
 .outlook-number { font-size: clamp(2.5rem, 6vw, 4rem); font-weight: 750; margin: .5rem 0; }
 .outlook-status { font-size: 1.5rem; font-weight: 700; }
 .outlook-facts { margin: 0; }

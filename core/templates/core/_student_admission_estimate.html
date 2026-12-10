@@ -1,0 +1,25 @@
+<section class="outlook-card" aria-labelledby="experiment-title">
+  <h2 id="experiment-title">Your profile in a historical sample model</h2>
+  <p><strong>Experimental 2019 sample estimate — not your current chance of admission.</strong></p>
+  {% if experiment.status == "ready" %}
+    <p class="outlook-number">{{ experiment.sample_percent|floatformat:0 }}%</p>
+    <p>Estimated reported acceptance within the 2019 A2C survey sample, using your saved SAT and unweighted GPA.</p>
+    <p>Resampling range: <strong>{{ experiment.range_low|floatformat:0 }}–{{ experiment.range_high|floatformat:0 }}%</strong>. This measures model instability, not a confidence interval for your admission chance.</p>
+    <h3>Why this number?</h3>
+    <ul>{% for factor in experiment.factors %}<li>Your {{ factor.label }} is <strong>{{ factor.value }}</strong>. Compared with the model reference of {{ factor.reference }}, this factor leaves the sample estimate <strong>{{ factor.direction }}</strong>, holding the other score fixed.</li>{% endfor %}</ul>
+    <p>The reference profile (SAT 1500, GPA 3.90) gives {{ experiment.reference_percent|floatformat:0 }}% in the same model. These are associations in survey answers, not causal effects or a recommended target score.</p>
+    <p><strong>Only SAT and GPA affect this number.</strong> Course rigor, activities, honors, essays, recommendations, application round and intended major are not modeled.</p>
+    <details class="outlook-details"><summary>Evidence, ranges and model limitations</summary>
+    <h3>What supports it?</h3>
+    <p>{{ experiment.n }} usable applications to this school: {{ experiment.accepted }} accepted and {{ experiment.rejected }} rejected. The unadjusted sample acceptance proportion is {{ experiment.sample_rate|floatformat:0 }}%; that is also not the school's official rate.</p>
+    <p>Observed input ranges: SAT {{ experiment.ranges.sat.0 }}–{{ experiment.ranges.sat.1 }}; unweighted GPA {{ experiment.ranges.gpa.0 }}–{{ experiment.ranges.gpa.1 }}. Evidence is sparse, especially near the edges.</p>
+    <h3>What could change the real outcome?</h3>
+    <p>The survey is self-selected and did not verify score submission, GPA comparability, applicant identities or first-year versus transfer status. No numerical adjustments are invented for these factors.</p>
+    <p>The resampling range is the middle 95% of 200 applicant-group resamples. It does not cover selection bias or changes since 2019.</p>
+    <p>Profile saved {{ experiment.profile_updated|date:"M j, Y H:i" }}. Editing it changes the next calculation; it does not train a new model.</p>
+    </details>
+  {% else %}<p>{{ experiment.reason }}</p>{% endif %}
+  <div class="outlook-actions">{% if user.is_authenticated %}<a class="key" href="{% url 'profile_edit' %}">Update my profile</a><a class="key" href="{% url 'admission_experiments' %}">See covered schools</a>
+  {% else %}<a class="key" href="{% url 'login' %}?next={{ request.path|urlencode }}">Log in to try my profile</a>{% endif %}</div>
+  <p class="source-line"><a href="{{ experiment.source_url }}">2019 A2C survey and author</a> · <a href="{{ experiment.guide_url }}">Formula and validation</a> · {{ experiment.version }}</p>
+</section>

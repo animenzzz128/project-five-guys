@@ -7,10 +7,11 @@ from django.shortcuts import get_object_or_404, render
 from django.views.decorators.cache import never_cache
 from django.views.decorators.http import require_http_methods, require_safe
 
-from accounts.models import AcademicProfile
+from accounts.models import AcademicProfile, Profile
 
 from .admissions import METHOD_URL, assess, experimental_probability
 from .models import Institution
+from .student_admissions import GUIDE_URL, AdmissionDataUnavailable, load_model, student_estimate
 
 logger = logging.getLogger(__name__)
 
@@ -29,8 +30,33 @@ class HistoricalExperimentForm(forms.Form):
 @require_safe
 def admission_outlook(request, unitid):
     school = get_object_or_404(Institution, unitid=unitid)
-    evidence = assess(school, AcademicProfile.for_user(request.user))
-    return render(request, "core/admission_outlook.html", {"school": school, "evidence": evidence})
+    academic = AcademicProfile.for_user(request.user)
+    account = Profile.for_user(request.user)
+    evidence = assess(school, academic)
+    experiment = student_estimate(school, academic, account.applicant_type if account else None)
+    return render(request, "core/admission_outlook.html",
+                  {"school": school, "evidence": evidence, "experiment": experiment})
+
+
+@never_cache
+@login_required
+@require_safe
+def admission_experiments(request):
+    academic, account = AcademicProfile.for_user(request.user), Profile.for_user(request.user)
+    rows, unavailable = [], False
+    try:
+        model = load_model()
+        schools = {str(s.unitid): s for s in Institution.objects.filter(unitid__in=model["schools"])}
+        for unitid, entry in model["schools"].items():
+            school = schools.get(unitid)
+            experiment = student_estimate(school, academic, account.applicant_type if account else None,
+                                          model=model) if school else None
+            rows.append({"name": entry["name"], "school": school, "experiment": experiment, "n": entry["n"]})
+    except AdmissionDataUnavailable:
+        logger.error("Student admissions artifact unavailable or invalid")
+        unavailable = True
+    return render(request, "core/admission_experiments.html",
+                  {"rows": rows, "unavailable": unavailable, "guide_url": GUIDE_URL})
 
 
 @never_cache

@@ -165,6 +165,51 @@ class AccessibilityTests(BrowserTestCase):
 
 
 class AdmissionFlowTests(BrowserTestCase):
+    def test_student_profile_to_sample_estimate_and_profile_update(self):
+        from accounts.models import ApplicantType, Profile
+
+        student = get_user_model().objects.create_user("sample-student", password="test-browser-password")
+        Profile.objects.create(user=student, applicant_type=ApplicantType.HIGH_SCHOOL)
+        Institution.objects.create(unitid=130794, name="Yale University", data_release="2026", state="CT")
+        Institution.objects.create(unitid=123961, name="University of Southern California", data_release="2026")
+        Institution.objects.create(unitid=217156, name="Brown University", data_release="2026")
+        self.page.goto(self.url("/login/"))
+        self.page.locator("#id_username").fill("sample-student")
+        self.page.locator("#id_password").fill("test-browser-password")
+        self.page.get_by_role("button", name="Log in", exact=True).click()
+        self.page.goto(self.url("/profile/edit/"))
+        self.page.get_by_label("Unweighted GPA", exact=True).fill("3.90")
+        self.page.get_by_label("SAT total", exact=True).fill("1500")
+        self.page.get_by_role("button", name="Save profile", exact=True).click()
+        self.page.get_by_role("link", name="Explore admission estimates", exact=True).click()
+        self.assertEqual(self.page.get_by_text("21%", exact=True).count(), 1)
+        violations = Axe().run(self.page).response["violations"]
+        self.assertEqual([v["id"] for v in violations if v["impact"] in BLOCKING_IMPACTS], [])
+        self.page.set_viewport_size({"width": 375, "height": 812})
+        self.assertFalse(self.page.evaluate("document.documentElement.scrollWidth > innerWidth"))
+        preview = os.environ.get("ADMISSIONS_PREVIEW_DIR")
+        if preview:
+            Path(preview).mkdir(parents=True, exist_ok=True)
+            self.page.screenshot(path=str(Path(preview) / "student-schools-phone.png"), full_page=True)
+        self.page.get_by_role("link", name="Explore Yale University evidence", exact=True).click()
+        self.assertEqual(self.page.get_by_role("heading", name="Why this number?").count(), 1)
+        self.assertEqual(self.page.get_by_text("Experimental 2019 sample estimate — not your current chance of admission.",
+                                             exact=True).count(), 1)
+        violations = Axe().run(self.page).response["violations"]
+        self.assertEqual([v["id"] for v in violations if v["impact"] in BLOCKING_IMPACTS], [])
+        if preview:
+            self.page.set_viewport_size({"width": 1280, "height": 900})
+            self.page.screenshot(path=str(Path(preview) / "student-sat1600-desktop.png"), full_page=True)
+        self.page.set_viewport_size({"width": 375, "height": 812})
+        self.assertFalse(self.page.evaluate("document.documentElement.scrollWidth > innerWidth"))
+        if preview:
+            self.page.screenshot(path=str(Path(preview) / "student-sat1600-phone.png"), full_page=True)
+        self.page.goto(self.url("/profile/edit/"))
+        self.page.get_by_label("Unweighted GPA", exact=True).fill("4.00")
+        self.page.get_by_role("button", name="Save profile", exact=True).click()
+        self.page.get_by_role("link", name="Explore admission estimates", exact=True).click()
+        self.assertEqual(self.page.get_by_text("31%", exact=True).count(), 1)
+
     def test_ucla_phone_view_and_staff_historical_calculator(self):
         Institution.objects.create(unitid=110662, name="University of California-Los Angeles", state="CA",
                                    data_release="2026", admission_rate="0.09")
