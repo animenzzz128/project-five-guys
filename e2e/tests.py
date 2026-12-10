@@ -10,9 +10,11 @@ Locally, install the browser once with `playwright install chromium`.
 """
 
 import os
+from pathlib import Path
 
 from axe_playwright_python.sync_playwright import Axe
 from django.contrib.staticfiles.testing import StaticLiveServerTestCase
+from django.contrib.auth import get_user_model
 from django.test import tag
 from playwright.sync_api import sync_playwright
 
@@ -26,6 +28,7 @@ PUBLIC_PAGES = [
     # College search, a college, and "Find similar" (#7, #16). AccessibilityTests
     # creates the schools these need (see COLLEGES below).
     "/colleges/", "/colleges/1001/", "/colleges/1001/similar/",
+    "/colleges/1001/admissions/",
 ]
 
 # Small fixture for the college pages: enough reported figures that
@@ -159,3 +162,35 @@ class AccessibilityTests(BrowserTestCase):
                         line += f" on {new_targets}"
                         failures.append(line)
         self.assertEqual(failures, [], "\n".join(failures))
+
+
+class AdmissionFlowTests(BrowserTestCase):
+    def test_ucla_phone_view_and_staff_historical_calculator(self):
+        Institution.objects.create(unitid=110662, name="University of California-Los Angeles", state="CA",
+                                   data_release="2026", admission_rate="0.09")
+        self.page.set_viewport_size({"width": 375, "height": 812})
+        self.page.goto(self.url("/colleges/110662/admissions/"))
+        self.assertEqual(self.page.get_by_role("cell", name="6.78%", exact=True).count(), 1)
+        self.assertFalse(self.page.evaluate("document.documentElement.scrollWidth > innerWidth"))
+        self.assertEqual(self.page.get_by_text("Not yet validated", exact=True).count(), 1)
+        preview = os.environ.get("ADMISSIONS_PREVIEW_DIR")
+        if preview:
+            Path(preview).mkdir(parents=True, exist_ok=True)
+            self.page.screenshot(path=str(Path(preview) / "outlook-phone.png"), full_page=True)
+            self.page.set_viewport_size({"width": 1280, "height": 900})
+            self.page.screenshot(path=str(Path(preview) / "outlook-desktop.png"), full_page=True)
+
+        staff = get_user_model().objects.create_user("research-reviewer", is_staff=True)
+        self.client.force_login(staff)
+        cookie = self.client.cookies["sessionid"]
+        self.context.add_cookies([{"name": "sessionid", "value": cookie.value, "url": self.live_server_url}])
+        self.page.goto(self.url("/admissions/lab/"))
+        self.page.get_by_label("Historical as-reported GPA").fill("4.0")
+        self.page.get_by_label("Legacy SAT (2400 scale)").fill("2100")
+        self.page.get_by_role("checkbox").check()
+        self.page.get_by_role("button", name="Calculate historical sample output").click()
+        self.assertEqual(self.page.get_by_text("46.9%", exact=True).count(), 1)
+        violations = Axe().run(self.page).response["violations"]
+        self.assertEqual([v["id"] for v in violations if v["impact"] in BLOCKING_IMPACTS], [])
+        if preview:
+            self.page.screenshot(path=str(Path(preview) / "historical-lab.png"), full_page=True)

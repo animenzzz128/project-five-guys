@@ -1,7 +1,7 @@
 # Where our college data comes from
 
 ## Data source
-Every college figure in Admit Compass comes from the U.S. Department of Education's College Scorecard. The institution file we use was released on November 2, 2026, and the field-of-study file on October 15, 2026. These are release dates: measurements inside them can come from different school years. The catalog covers about 2,462 currently operating colleges in the 50 states, DC and U.S. territories that offer bachelor's degrees. A figure that is not shown is one the college did not report; it never means zero.
+The main college catalog figures in Admit Compass come from the U.S. Department of Education's College Scorecard. The institution file we use was released on November 2, 2026, and the field-of-study file on October 15, 2026. These are release dates: measurements inside them can come from different school years. The catalog covers about 2,462 currently operating colleges in the 50 states, DC and U.S. territories that offer bachelor's degrees. A figure that is not shown is one the college did not report; it never means zero.
 
 ## Cost of attendance
 Cost of attendance is the average yearly cost of going to a college before any grants or scholarships. It includes tuition and fees, books and supplies, and living costs such as housing and food. Most families pay less than this after financial aid. Admit Compass does not have each family's net price; use the college's own net price calculator for that.
@@ -32,3 +32,10 @@ A public college is run by a state or local government. A private nonprofit coll
 
 ## Majors and fields of study
 Majors in Admit Compass are federal fields of study (four-digit CIP codes) at the bachelor's level that a college reported. A federal field groups related degrees, so it shows that a college teaches a subject, not the exact name of its degree or whether a program is open this year.
+
+## Admission outlook and historical experiment
+Admission outlook is available from each college detail page at /colleges/<UNITID>/admissions/. It separates historical group rates from descriptive personal evidence. UCLA additionally has six official fall 2025 academic-school applicant/admit counts; these are not major-specific or individual probabilities. Do not claim that every school has cohort data.
+
+No current personal admission probability is validated. Never convert a school rate, preference score, similarity score or Reach/Target/Likely heuristic into a personal percentage. Missing activities, honors or GPA are unknown, not a zero or penalty. UC does not consider SAT/ACT for admission. Scores the user chooses not to submit must also be excluded from admissions comparisons. Other schools' current testing policies must be verified.
+
+A separate staff-only historical CMU lab uses an old SAT2400 and mixed-GPA convenience sample (67 training records, 15 holdout). Its output is an experimental sample calculation, not a current student's admission chance. Do not apply it to modern SAT1600 profiles or another school; activities, honors, rigor and essays have no fitted coefficients. Do not invent those coefficients or a personal confidence interval. The model guide is docs/admissions-model.md in the project repository.

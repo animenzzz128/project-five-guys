@@ -1,0 +1,218 @@
+{
+  "analysis_date": "2026-12-10",
+  "status": "exploratory_not_production",
+  "production_ready": false,
+  "method": {
+    "model": "binary L2-regularized logistic regression",
+    "C": 1.0,
+    "penalty_space": "training-standardized GPA and SAT2400",
+    "seed": 656,
+    "fit_rows": 67,
+    "source_holdout_rows": 15,
+    "test_used_for_tuning": false,
+    "bootstrap_repetitions": 1000
+  },
+  "formula": {
+    "link": "sigmoid",
+    "intercept": -0.12270168754539457,
+    "terms": [
+      {
+        "feature": "gpa_as_reported",
+        "center": 4.0,
+        "unit": 0.1,
+        "beta": 0.24967282834896612
+      },
+      {
+        "feature": "sat2400_as_reported",
+        "center": 2100.0,
+        "unit": 100.0,
+        "beta": -0.00444909803671725
+      }
+    ],
+    "domain": "Only descriptive of this historical source sample; not current CMU or SAT1600."
+  },
+  "unestimated_features": {
+    "course_rigor": {
+      "beta": null,
+      "reason": "not observed in this source"
+    },
+    "activities": {
+      "beta": null,
+      "reason": "not observed in this source"
+    },
+    "honors": {
+      "beta": null,
+      "reason": "not observed in this source"
+    },
+    "essay": {
+      "beta": null,
+      "reason": "not observed in this source"
+    }
+  },
+  "coefficients": [
+    {
+      "term": "intercept_at_gpa4_sat2400_2100",
+      "beta": -0.12270168754539457,
+      "within_file_bootstrap_p2_5": -0.6997863363606158,
+      "within_file_bootstrap_p97_5": 0.3577074510430395,
+      "bootstrap_positive_fraction": 0.329,
+      "odds_multiplier_per_defined_unit": null
+    },
+    {
+      "term": "gpa_per_0_1",
+      "beta": 0.24967282834896612,
+      "within_file_bootstrap_p2_5": 0.07342570709171362,
+      "within_file_bootstrap_p97_5": 0.5228958923638476,
+      "bootstrap_positive_fraction": 0.998,
+      "odds_multiplier_per_defined_unit": 1.2836053886865684
+    },
+    {
+      "term": "sat2400_per_100",
+      "beta": -0.00444909803671725,
+      "within_file_bootstrap_p2_5": -0.3217113551894317,
+      "within_file_bootstrap_p97_5": 0.29970309048244115,
+      "bootstrap_positive_fraction": 0.463,
+      "odds_multiplier_per_defined_unit": 0.9955607845383388
+    }
+  ],
+  "audit": {
+    "all_rows": 82,
+    "training_rows": 67,
+    "holdout_rows": 15,
+    "training_admitted": 29,
+    "holdout_admitted": 4,
+    "all_admitted": 33,
+    "all_denied": 49,
+    "unique_feature_label_triplets": 80,
+    "excess_identical_triplets": 2,
+    "unique_feature_pairs": 80,
+    "gpa_range": [
+      3.1,
+      4.56
+    ],
+    "gpa_over_4_rows": 28,
+    "sat2400_range": [
+      1720.0,
+      2320.0
+    ],
+    "sat_not_multiple_of_10_rows": 1,
+    "train_test_feature_overlap": 0,
+    "holdout_min_accepted_gpa": 4.26,
+    "holdout_max_denied_gpa": 3.95,
+    "note": "Rows are not verified distinct applicants. No applicant IDs or grading-scale labels exist. No score correction or modern-SAT conversion performed."
+  },
+  "source_holdout_evaluation": {
+    "model": {
+      "n": 15,
+      "admitted": 4,
+      "brier": 0.13630570621835414,
+      "log_loss": 0.4595099548573874,
+      "auc": 1.0
+    },
+    "training_prevalence_baseline": {
+      "n": 15,
+      "admitted": 4,
+      "brier": 0.22316774337268885,
+      "log_loss": 0.6391838809285567,
+      "auc": 0.5
+    }
+  },
+  "training_grouped_5fold_evaluation": {
+    "model": {
+      "n": 67,
+      "admitted": 29,
+      "brier": 0.2224275739343487,
+      "log_loss": 0.6486839267867323,
+      "auc": 0.6860254083484573
+    },
+    "fold_training_prevalence_baseline": {
+      "n": 67,
+      "admitted": 29,
+      "brier": 0.2459093491021978,
+      "log_loss": 0.6849531796827315,
+      "auc": 0.47005444646098005
+    },
+    "folds": [
+      {
+        "fold": 1,
+        "train_n": 53,
+        "validation_n": 14,
+        "validation_admitted": 6
+      },
+      {
+        "fold": 2,
+        "train_n": 54,
+        "validation_n": 13,
+        "validation_admitted": 6
+      },
+      {
+        "fold": 3,
+        "train_n": 54,
+        "validation_n": 13,
+        "validation_admitted": 6
+      },
+      {
+        "fold": 4,
+        "train_n": 53,
+        "validation_n": 14,
+        "validation_admitted": 6
+      },
+      {
+        "fold": 5,
+        "train_n": 54,
+        "validation_n": 13,
+        "validation_admitted": 5
+      }
+    ]
+  },
+  "sensitivity": [
+    {
+      "analysis": "regularization",
+      "C": 0.1,
+      "coefficients": {
+        "intercept_at_gpa4_sat2400_2100": -0.17288211018737065,
+        "gpa_per_0_1": 0.15015882313558904,
+        "sat2400_per_100": 0.023000654714580644
+      }
+    },
+    {
+      "analysis": "regularization",
+      "C": 1.0,
+      "coefficients": {
+        "intercept_at_gpa4_sat2400_2100": -0.12270168754539457,
+        "gpa_per_0_1": 0.24967282834896612,
+        "sat2400_per_100": -0.00444909803671725
+      }
+    },
+    {
+      "analysis": "regularization",
+      "C": 10.0,
+      "coefficients": {
+        "intercept_at_gpa4_sat2400_2100": -0.11269066322442028,
+        "gpa_per_0_1": 0.2701914032735226,
+        "sat2400_per_100": -0.013081665876426911
+      }
+    },
+    {
+      "analysis": "remove_identical_triplets_sensitivity_only",
+      "n": 65,
+      "coefficients": {
+        "intercept_at_gpa4_sat2400_2100": -0.06490312221907052,
+        "gpa_per_0_1": 0.24167965257398177,
+        "sat2400_per_100": 0.033353702880880895
+      }
+    }
+  ],
+  "bootstrap_scope": "Conditional percentile ranges from resampling the 67 observed rows as independent records; not population confidence intervals or personal admission intervals. Does not correct self-selection, unverifiable identity, GPA-scale mixing, old testing regime or school policy drift.",
+  "versions": {
+    "python": "3.13.9",
+    "numpy": "2.3.5",
+    "pandas": "2.3.3",
+    "scipy": "1.16.3",
+    "sklearn": "1.8.0"
+  },
+  "cached_file_sha256": {
+    "cmu_holdout.csv": "04c22ac81b92a6bf7ce7cb1696116a101cc99a4d0348cddb4a18701a70a69299",
+    "cmu_train.csv": "f37325094b96edc2b5fd6cbe7b0e2802eb0a5c55aa11a8066641ee37b8e5fc64"
+  }
+}

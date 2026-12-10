@@ -16,6 +16,8 @@ Nothing here touches the network or the database; it only reads fields.
 import math
 from bisect import bisect_left, bisect_right
 
+from .admissions import test_blind
+
 # Clockwise from the top. (key, label)
 AXES = (
     ("selective", "Selective"),
@@ -222,9 +224,9 @@ def viewer(request):
 
         academic = AcademicProfile.for_user(user)
         if academic:
-            if academic.sat_total:
+            if academic.sat_total and not academic.test_optional:
                 sat, source = academic.sat_total, "SAT"
-            elif academic.act_composite in ACT_TO_SAT:
+            elif academic.act_composite in ACT_TO_SAT and not academic.test_optional:
                 sat, source = ACT_TO_SAT[academic.act_composite], f"ACT {academic.act_composite}"
             if not home:
                 home = INTERNATIONAL if academic.citizenship == "international" else academic.state
@@ -267,7 +269,7 @@ def chances(school, who=NOBODY):
     compare = f"Harder to get into than {min(round(share * 100), 99)}% of colleges" if share is not None else ""
     figure = _admit_words(rate)
     sat, average = who["sat"], school.sat_average
-    if sat and average:
+    if sat and average and not test_blind(school) and not school.is_sample:
         gap = sat - average
         where = "right at" if abs(gap) < 20 else f"{abs(gap)} points {'above' if gap > 0 else 'below'}"
         score = "Your SAT" if who["sat_source"] == "SAT" else f"Your {who['sat_source']} (about {sat} on the SAT)"
@@ -283,7 +285,7 @@ def chances(school, who=NOBODY):
                                  ("reach", "A reach for you", 2) if weak else ("target", "A target for you", 3))
         else:
             tier, word, level = ("target", "A target for you", 3) if weak else ("likely", "Likely for you", 5 if strong else 4)
-        return {**row, "level": level, "word": word, "compare": basis, "figure": "from test scores and admit rate only",
+        return {**row, "level": level, "word": word, "compare": basis, "figure": "rough planning heuristic; not a probability",
                 "levels": "1" * level + "0" * (5 - level), "personal": True, "tier": tier}
     if not who["sat"]:
         row["hint"] = "profile" if who["signed_in"] else "signup"

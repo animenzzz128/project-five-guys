@@ -433,7 +433,8 @@ class DashboardTests(TestCase):
         shortlist = Shortlist.objects.create(user=user, name="My shortlist")
         for unitid, name, rate, average in ((1, "Open State", "0.80", 1100), (2, "Middle College", "0.50", 1390),
                                             (3, "Tiny Elite", "0.05", 1500)):
-            school = Institution.objects.create(unitid=unitid, name=name, state="MA", admission_rate=rate, sat_average=average)
+            school = Institution.objects.create(unitid=unitid, name=name, state="MA", admission_rate=rate,
+                                                sat_average=average, data_release="test-import")
             ShortlistItem.objects.create(shortlist=shortlist, institution=school)
         self.client.force_login(user)
         response = self.client.get(self.url)

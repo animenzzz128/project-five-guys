@@ -1,6 +1,6 @@
 from django.urls import path
 
-from . import colleges, shortlists, views
+from . import admission_views, colleges, shortlists, views
 
 urlpatterns = [
     path("", views.home, name="home"),
@@ -10,6 +10,8 @@ urlpatterns = [
     path("healthz", views.healthz, name="healthz"),
     path("colleges/", colleges.colleges, name="colleges"),
     path("colleges/<int:unitid>/", colleges.college_detail, name="college_detail"),
+    path("colleges/<int:unitid>/admissions/", admission_views.admission_outlook, name="admission_outlook"),
+    path("admissions/lab/", admission_views.admission_lab, name="admission_lab"),
     path("colleges/<int:unitid>/similar/", colleges.similar_colleges, name="similar_colleges"),
     path("shortlist/", shortlists.shortlist, name="shortlist"),
     path("shortlist/compare/", shortlists.compare, name="shortlist_compare"),

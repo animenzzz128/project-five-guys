@@ -78,6 +78,14 @@ class HybridTests(TestCase):
         self.assertIn("not an admission prediction", reply.text)
         self.assertIn("13 distinct schools", reply.context)
 
+    def test_profile_fit_excludes_test_blind_and_demo_schools(self):
+        AcademicProfile.objects.create(user=self.user, sat_total=1450)
+        Institution.objects.filter(pk=self.schools[0].pk).update(unitid=110662, sat_average=1000)
+        Institution.objects.filter(pk=self.schools[1].pk).update(data_release=Institution.SAMPLE, sat_average=1000)
+        reply = hybrid.deterministic_shortlist({"type": "my_list", "language": "en", "operation": "profile_fit"}, self.user)
+        self.assertIn("Excluded 2 test-blind or demo schools", reply.text)
+        self.assertIn("Excluded 2 test-blind or demo schools", reply.context)
+
     def test_preferences_are_saved_explicitly_and_owned(self):
         self.client.force_login(self.user)
         with fake_ai([]):

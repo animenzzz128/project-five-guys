@@ -10,6 +10,7 @@ from django.db.models import Q
 from django.urls import reverse
 
 from accounts.models import AcademicProfile
+from core.admissions import test_blind
 from core.compass import ACT_TO_SAT
 from core.models import Institution, Program, ShortlistItem
 
@@ -170,16 +171,21 @@ def deterministic_shortlist(routed, user):
             msg = ("请先填写打算提交的 SAT 或 ACT 成绩。" if zh else
                    "Add a SAT or ACT score you intend to submit before comparing academic standing.")
             return pack(msg, [], routed, "no_data")
-        vals = [s.sat_average for s in schools if s.sat_average is not None]
+        excluded = sum(test_blind(s) or s.is_sample for s in schools)
+        vals = [s.sat_average for s in schools if s.sat_average is not None and not test_blind(s) and not s.is_sample]
         above = sum(sat - val >= 80 for val in vals)
         below = sum(val - sat >= 80 for val in vals)
-        near, unknown = len(vals) - above - below, len(schools) - len(vals)
+        near, unknown = len(vals) - above - below, len(schools) - len(vals) - excluded
         score_label = "SAT" if academic.sat_total else "ACT converted to SAT-equivalent"
         detail = f"{score_label} {sat}; at least 80 above {above}; within 80 {near}; at least 80 below {below}; missing {unknown}."
         text = (f"你的 SAT（或 ACT 换算为 SAT）为 {sat}：高于均分至少 80 分的学校有 {above} 所，差值小于 80 分的有 {near} 所，"
                 f"低于均分至少 80 分的有 {below} 所，缺失均分 {unknown} 所。[D0] 这不是录取概率。" if zh else
                 f"{score_label} {sat}: at least 80 above average at {above}, within 80 at {near}, at least 80 below at {below}; "
                 f"{unknown} missing. [D0] This is not an admission prediction.")
+        if excluded:
+            detail += f" Excluded {excluded} test-blind or demo schools."
+            text += (f" 已排除 {excluded} 所不考虑标化成绩或使用示例数据的学校。[D0]" if zh else
+                     f" Excluded {excluded} test-blind or demo schools. [D0]")
         card = profile_card(user)
         return pack(text, [summary(len(schools), detail)] + ([card] if card else []), routed)
     if op == "preference_match":

@@ -1,0 +1,51 @@
+{% extends "core/college_base.html" %}{% load static %}
+{% block title %}Admission outlook · {{ school.name }}{% endblock %}
+{% block extra_head %}{{ block.super }}<link rel="stylesheet" href="{% static 'core/admissions.css' %}">{% endblock %}
+{% block content %}
+<a class="back-link" href="{% url 'college_detail' school.unitid %}">← {{ school.name }}</a>
+<header class="page-head"><div><h1>Admission outlook</h1><p>{{ school.name }} · First-year admission</p></div></header>
+<div class="outlook-grid">
+  <section class="outlook-card" aria-labelledby="history-title">
+    <h2 id="history-title">What the past data says</h2>
+    {% if school.is_sample %}<p><strong>Demo data — not a real admissions benchmark.</strong></p>
+    {% elif evidence.school_percent != None %}<p class="outlook-number">{{ evidence.school_percent|floatformat:1 }}%</p><p>Historical institution-wide admission rate</p>
+    {% else %}<p>Admission rate not reported.</p>{% endif %}
+    <p>This describes a past applicant group. It is not your personal chance of admission.</p>
+    {% if not school.is_sample %}<p class="source-line"><a href="{{ school.scorecard_url }}">College Scorecard</a> · release {{ school.data_release|default:"not recorded" }}. Release date and measurement year may differ.</p>{% endif %}
+  </section>
+  <section class="outlook-card" aria-labelledby="personal-title">
+    <h2 id="personal-title">Your individual probability</h2>
+    <p class="outlook-status">Not yet validated</p>
+    <p>We do not have representative, verified applicant outcomes to calibrate a current personal percentage. More profile fields alone cannot fix this.</p>
+    <p>Use the evidence below to identify questions to investigate and build a balanced shortlist.</p>
+    {% if user.is_authenticated %}<a class="key" href="{% url 'profile_edit' %}">Update my profile</a>{% else %}<a class="key" href="{% url 'login' %}?next={{ request.path|urlencode }}">Log in to compare my profile</a>{% endif %}
+  </section>
+</div>
+{% if evidence.groups %}
+<section class="outlook-card" aria-labelledby="groups-title">
+  <h2 id="groups-title">A closer benchmark: UCLA schools, fall 2025</h2>
+  <p>First-year applicants to each academic school. These are different groups, not personal or major-specific probabilities.</p>
+  <div class="outlook-table"><table><caption>Historical admits divided by applicants</caption>
+    <thead><tr><th scope="col">Academic school</th><th scope="col">Rate</th><th scope="col">Applicants</th><th scope="col">Admits</th></tr></thead>
+    <tbody>{% for group in evidence.groups %}<tr><th scope="row">{{ group.name }}</th><td>{{ group.percent|floatformat:2 }}%</td><td>{{ group.applicants }}</td><td>{{ group.admits }}</td></tr>{% endfor %}</tbody>
+  </table></div>
+  <p class="outlook-scroll-note">Swipe the table to see all counts.</p>
+  <p class="source-line"><a href="{{ evidence.groups.0.source_url }}">UCLA official fall 2025 first-year profile</a>. Each rate is calculated from the published counts.</p>
+</section>
+{% endif %}
+{% if evidence.test_blind %}<p class="outlook-card">UC does not consider SAT or ACT in admission decisions. <a href="{{ evidence.policy_url }}">Read UC's testing policy</a>.</p>{% endif %}
+{% if evidence.has_profile %}
+<section class="outlook-card" aria-labelledby="academic-title"><h2 id="academic-title">Your academic evidence</h2>
+  <dl class="outlook-facts">{% for row in evidence.academic_rows %}<div><dt>{{ row.label }}</dt><dd>{{ row.value }}{% if row.note %}<p>{{ row.note }}</p>{% endif %}</dd></div>{% endfor %}</dl>
+</section>
+<section class="outlook-card" aria-labelledby="context-title"><h2 id="context-title">What still needs qualitative review</h2>
+  <p>These are saved information counts, not quality scores. Missing information is unknown, not a weakness or a zero.</p>
+  <dl class="outlook-facts">{% for row in evidence.context_rows %}<div><dt>{{ row.label }}</dt><dd>{{ row.value }}<p>{{ row.note }}</p></dd></div>{% endfor %}</dl>
+</section>
+{% endif %}
+<section class="outlook-card" aria-labelledby="method-title"><h2 id="method-title">How to read this analysis</h2>
+  <p>Historical group rates and your descriptive profile comparison are kept separate. We do not turn activity counts, a preference match, or school similarity into admission odds.</p>
+  <p><a href="{{ evidence.method_url }}">Model design, evidence, formula and validation</a> · {{ evidence.version }}</p>
+  {% if user.is_staff %}<p><a href="{% url 'admission_lab' %}">Staff: open the historical CMU model lab</a></p>{% endif %}
+</section>
+{% endblock %}
