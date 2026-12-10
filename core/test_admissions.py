@@ -1,4 +1,5 @@
 import json
+from copy import deepcopy
 from decimal import Decimal
 from unittest.mock import patch
 
@@ -33,6 +34,19 @@ class FormulaTests(SimpleTestCase):
         self.assertFalse(HistoricalExperimentForm({"gpa": 4, "sat2400": 2100}).is_valid())
         self.assertFalse(HistoricalExperimentForm({"gpa": 4, "sat2400": 1600, "acknowledge": True}).is_valid())
         self.assertTrue(HistoricalExperimentForm({"gpa": 4, "sat2400": 2100, "acknowledge": True}).is_valid())
+
+    def test_gpa_boundaries_are_inclusive_in_form_and_calculator(self):
+        for gpa in ("3.10", "4.56"):
+            with self.subTest(gpa=gpa):
+                form = HistoricalExperimentForm({"gpa": gpa, "sat2400": 2100, "acknowledge": True})
+                self.assertTrue(form.is_valid(), form.errors)
+                self.assertGreater(experimental_probability(gpa, 2100)["sample_percent"], 0)
+
+    def test_artifact_matches_reviewed_audit(self):
+        artifact = json.loads((DATA_DIR / "cmu-experiment-v1.json").read_text())
+        audit = json.loads((DATA_DIR.parents[2] / "docs/admissions/cmu-audit.json").read_text())
+        self.assertEqual(artifact["formula"], audit["formula"])
+        self.assertEqual(artifact["unestimated_features"], audit["unestimated_features"])
 
 
 class EvidenceTests(TestCase):
@@ -109,7 +123,10 @@ class EvidenceTests(TestCase):
         url = reverse("admission_lab")
         self.assertEqual(self.client.get(url).status_code, 302)
         self.client.force_login(self.user)
-        self.assertEqual(self.client.get(url).status_code, 302)
+        response = self.client.get(url, follow=True)
+        self.assertEqual(response.status_code, 403)
+        self.assertContains(response, "Staff research access required", status_code=403)
+        self.assertIn("no-store", response.headers["Cache-Control"])
         self.user.is_staff = True
         self.user.save()
         response = self.client.get(url)
@@ -126,3 +143,43 @@ class EvidenceTests(TestCase):
         csrf_client = Client(enforce_csrf_checks=True)
         csrf_client.force_login(self.user)
         self.assertEqual(csrf_client.post(url, payload).status_code, 403)
+
+    def test_corrupt_model_data_never_returns_an_estimate_or_server_error(self):
+        self.user.is_staff = True
+        self.user.save()
+        self.client.force_login(self.user)
+        original = json.loads((DATA_DIR / "cmu-experiment-v1.json").read_text())
+        broken = []
+        for key, value in [("unit", 0), ("beta", float("nan"))]:
+            artifact = deepcopy(original)
+            artifact["formula"]["terms"][0][key] = value
+            broken.append(artifact)
+        artifact = deepcopy(original)
+        artifact["formula"]["terms"] = []
+        broken.extend([artifact, [], {"formula": None}])
+        for artifact in broken:
+            with self.subTest(artifact=artifact), patch("core.admissions.Path.read_text", return_value=json.dumps(artifact)):
+                response = self.client.post(reverse("admission_lab"),
+                                            {"gpa": "4.00", "sat2400": 2100, "acknowledge": "on"})
+                self.assertContains(response, "No estimate was calculated")
+                self.assertNotContains(response, "46.9%")
+
+    def test_optional_cohort_file_failure_preserves_school_page(self):
+        original = json.loads((DATA_DIR / "ucla-2025.json").read_text())
+        broken = ["invalid JSON", '[]', '{"unitid": 110662}']
+        for applicants, admits in [(0, 0), (10, 11), (10, -1)]:
+            data = deepcopy(original)
+            data["groups"][0].update(applicants=applicants, admits=admits)
+            broken.append(json.dumps(data))
+        for contents in broken:
+            with self.subTest(contents=contents), patch("core.admissions.Path.read_text", return_value=contents):
+                response = self.client.get(reverse("admission_outlook", args=[self.school.unitid]))
+                self.assertContains(response, "Detailed cohort data is temporarily unavailable")
+                self.assertContains(response, "9.0%")
+        with patch("core.admissions.Path.read_text", side_effect=FileNotFoundError):
+            response = self.client.get(reverse("admission_outlook", args=[self.school.unitid]))
+            self.assertContains(response, "Detailed cohort data is temporarily unavailable")
+        self.school.unitid = 1
+        with patch("core.admissions.Path.read_text", side_effect=FileNotFoundError) as read:
+            self.assertEqual(historical_groups(self.school), [])
+            read.assert_not_called()

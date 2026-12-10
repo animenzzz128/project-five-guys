@@ -2,6 +2,8 @@
 
 更新：2026-12-10。产品版本 `admissions-evidence-v1`；实验模型 `cmu-historical-2016-v1`。
 
+交付跟踪：[学生录取分析 #99](https://github.com/animenzzz128/project-five-guys/issues/99)、[历史模型与文档 #100](https://github.com/animenzzz128/project-five-guys/issues/100)，由 [PR #98](https://github.com/animenzzz128/project-five-guys/pull/98) 实现。[当前个人概率验证 #101](https://github.com/animenzzz128/project-five-guys/issues/101) 是独立后续工作，本 PR 不关闭。
+
 ## 1. 产品目标与入口
 
 帮助学生理解目标学校的录取背景、自己的可比较信息和仍需评估的因素，然后建立更合理的 shortlist。**当前没有经过验证的个人录取概率**；不把学校整体录取率当成个人概率。
@@ -11,7 +13,7 @@
 | 学生：Colleges → 学校详情 → Admission outlook | 历史学校/学院录取率、自己的 GPA/标化对照、待评估信息 | 可使用的证据说明 |
 | Staff：上述页面 → Historical CMU model lab | 输入历史 GPA 和 SAT2400，计算实验样本输出 | 研究演示，不自动读取现代 Profile，不向普通学生提供概率预测 |
 
-路由：`/colleges/<UNITID>/admissions/`，UCLA 为 `/colleges/110662/admissions/`。实验页面 `/admissions/lab/` 要求 Django `is_staff=True`。
+路由：`/colleges/<UNITID>/admissions/`，UCLA 为 `/colleges/110662/admissions/`。实验页面 `/admissions/lab/` 要求已激活的 Django staff 账号；未登录跳转登录，已登录普通用户收到明确的 403 提示，不重复跳转。
 
 ```mermaid
 flowchart LR
@@ -93,6 +95,8 @@ GPA 范围 3.10–4.56，28 行超过 4，量表混杂；SAT 是旧 2400 制，�
 | 当前个人概率 | `personal_probability=null`，`probability_status=not_validated`，显示 **Not yet validated** |
 
 `assess(school, academic)` 为结构化证据入口；没有新增匿名个人资料 API。只读取请求者自己的 Profile，不接受其他用户 ID。个人页面 `no-store`；实验表单 POST+CSRF，输入与结果不保存、不记录到应用日志。
+
+数据异常处理：UCLA 分组文件缺失或计数无效时，页面保留学校已有信息并提示分组暂不可用；其他学校不读取这份可选文件。实验参数先校验完整性、有限数值、单位和模型范围，再计算；缺失项不能偷偷退化为仅截距模型。GPA 3.10 与 4.56 都是有效的包含边界。
 
 现有 Reach/Target/Likely 是简化 SAT+学校率规则。本版注明 **rough planning heuristic; not a probability**，并排除未提交成绩、UC 和 demo 学校，不将旧规则说成新训练模型。Ask AI 的 shortlist 成绩对照同步排除 UC/demo；知识文件补充解释规则。**LLM 不估计 beta 或编造个人概率**。知识说明由现有 RAG 直接读取 Markdown，随代码部署生效，不需要重新生成向量；这不代表 AI 自动接上实验计算器。
 

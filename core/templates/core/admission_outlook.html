@@ -21,6 +21,7 @@
     {% if user.is_authenticated %}<a class="key" href="{% url 'profile_edit' %}">Update my profile</a>{% else %}<a class="key" href="{% url 'login' %}?next={{ request.path|urlencode }}">Log in to compare my profile</a>{% endif %}
   </section>
 </div>
+{% if evidence.groups_unavailable %}<p class="outlook-card" role="status">Detailed cohort data is temporarily unavailable. The institution-wide history above remains separate; no cohort rate has been estimated.</p>{% endif %}
 {% if evidence.groups %}
 <section class="outlook-card" aria-labelledby="groups-title">
   <h2 id="groups-title">A closer benchmark: UCLA schools, fall 2025</h2>

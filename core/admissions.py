@@ -5,6 +5,7 @@ mixed GPA scale and legacy SAT cannot be substituted with today's profile data.
 """
 
 import json
+import logging
 import math
 from pathlib import Path
 
@@ -17,6 +18,16 @@ UC_POLICY_URL = (
 )
 # Exact IPEDS IDs, not name matching; UCSF is not a first-year undergraduate campus.
 UC_UNITIDS = frozenset({110635, 110644, 110653, 110662, 445188, 110671, 110680, 110705, 110714})
+UCLA_UNITID = 110662
+logger = logging.getLogger(__name__)
+
+
+class AdmissionDataUnavailable(ValueError):
+    """A bundled artifact is absent or invalid; no partial estimate should be used."""
+
+
+def _finite_number(value):
+    return type(value) in (int, float) and math.isfinite(value)
 
 
 def test_blind(school):
@@ -24,22 +35,38 @@ def test_blind(school):
 
 
 def historical_groups(school):
-    if school.is_sample:
+    if school.is_sample or school.unitid != UCLA_UNITID:
         return []
-    data = json.loads((DATA_DIR / "ucla-2025.json").read_text())
-    if school.unitid != data["unitid"]:
-        return []
+    try:
+        data = json.loads((DATA_DIR / "ucla-2025.json").read_text())
+        if (data["unitid"] != UCLA_UNITID or data["year"] != 2025 or
+                data["source_url"] != "https://admission.ucla.edu/apply/first-year/first-year-profile/2025" or
+                not isinstance(data["groups"], list) or len(data["groups"]) != 6):
+            raise ValueError("Unexpected cohort scope")
+        for row in data["groups"]:
+            if (not isinstance(row["name"], str) or not row["name"].strip() or
+                    type(row["applicants"]) is not int or type(row["admits"]) is not int or
+                    not 0 <= row["admits"] <= row["applicants"] or row["applicants"] == 0):
+                raise ValueError("Invalid cohort counts")
+    except (OSError, ValueError, KeyError, TypeError) as error:
+        raise AdmissionDataUnavailable("Detailed cohort data unavailable") from error
     return [{**row, "year": data["year"], "source_url": data["source_url"],
              "percent": 100 * row["admits"] / row["applicants"]} for row in data["groups"]]
 
 
 def assess(school, academic=None):
     """Only facts and missing-evidence reasons. No network, writes or LLM scoring."""
+    groups_unavailable = False
+    try:
+        groups = historical_groups(school)
+    except AdmissionDataUnavailable:
+        groups, groups_unavailable = [], True
+        logger.error("Historical cohort artifact unavailable or invalid")
     evidence = {
         "version": VERSION, "personal_probability": None,
         "probability_status": "not_validated", "method_url": METHOD_URL,
         "school_percent": float(school.admission_rate) * 100 if school.admission_rate is not None else None,
-        "groups": historical_groups(school), "has_profile": academic is not None,
+        "groups": groups, "groups_unavailable": groups_unavailable, "has_profile": academic is not None,
         "test_blind": test_blind(school), "policy_url": UC_POLICY_URL,
         "academic_rows": [], "context_rows": [], "sat_gap": None,
     }
@@ -86,13 +113,37 @@ def assess(school, academic=None):
     return evidence
 
 
+def _experimental_model():
+    """Reject incomplete parameters instead of silently computing a partial model."""
+    try:
+        artifact = json.loads((DATA_DIR / "cmu-experiment-v1.json").read_text())
+        if (artifact["model_version"] != "cmu-historical-2016-v1" or artifact["status"] != "staff_research_only" or
+                artifact["current_personal_probability_supported"] is not False):
+            raise ValueError("Unsupported model scope")
+        formula, features = artifact["formula"], {"gpa_as_reported", "sat2400_as_reported"}
+        terms = formula["terms"]
+        if (formula["link"] != "sigmoid" or not _finite_number(formula["intercept"]) or
+                not isinstance(terms, list) or len(terms) != 2 or {t["feature"] for t in terms} != features):
+            raise ValueError("Incomplete model formula")
+        for term in terms:
+            if not all(_finite_number(term[k]) for k in ("beta", "center", "unit")) or term["unit"] <= 0:
+                raise ValueError("Invalid model parameters")
+        for feature in features:
+            low, high = artifact["input_ranges"][feature]
+            if not _finite_number(low) or not _finite_number(high) or low >= high:
+                raise ValueError("Invalid input range")
+    except (OSError, ValueError, KeyError, TypeError, OverflowError) as error:
+        raise AdmissionDataUnavailable("Historical model unavailable") from error
+    return artifact
+
+
 def experimental_probability(gpa, sat2400):
     """Historical CMU sample calculation only, with strict domain/finite checks.
 
     Never call from a current student's profile or a school ranking. Input GPA
     is the source's as-reported value, not a normalized modern GPA.
     """
-    artifact = json.loads((DATA_DIR / "cmu-experiment-v1.json").read_text())
+    artifact = _experimental_model()
     values = {"gpa_as_reported": float(gpa), "sat2400_as_reported": float(sat2400)}
     for name, value in values.items():
         low, high = artifact["input_ranges"][name]

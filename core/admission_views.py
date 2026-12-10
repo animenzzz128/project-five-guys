@@ -1,7 +1,8 @@
 import logging
+from decimal import Decimal
 
 from django import forms
-from django.contrib.admin.views.decorators import staff_member_required
+from django.contrib.auth.decorators import login_required
 from django.shortcuts import get_object_or_404, render
 from django.views.decorators.cache import never_cache
 from django.views.decorators.http import require_http_methods, require_safe
@@ -15,7 +16,7 @@ logger = logging.getLogger(__name__)
 
 
 class HistoricalExperimentForm(forms.Form):
-    gpa = forms.DecimalField(label="Historical as-reported GPA", min_value=3.10, max_value=4.56,
+    gpa = forms.DecimalField(label="Historical as-reported GPA", min_value=Decimal("3.10"), max_value=Decimal("4.56"),
                              max_digits=3, decimal_places=2,
                              help_text="Source range 3.10–4.56; weighted/unweighted scales were not identified.")
     sat2400 = forms.IntegerField(label="Legacy SAT (2400 scale)", min_value=1720, max_value=2320,
@@ -32,10 +33,12 @@ def admission_outlook(request, unitid):
     return render(request, "core/admission_outlook.html", {"school": school, "evidence": evidence})
 
 
-@staff_member_required(login_url="login")
 @never_cache
+@login_required
 @require_http_methods(["GET", "POST"])
 def admission_lab(request):
+    if not request.user.is_active or not request.user.is_staff:
+        return render(request, "core/admission_lab_denied.html", status=403)
     form = HistoricalExperimentForm(request.POST if request.method == "POST" else None)
     result = None
     if request.method == "POST" and form.is_valid():

@@ -180,6 +180,14 @@ class AdmissionFlowTests(BrowserTestCase):
             self.page.set_viewport_size({"width": 1280, "height": 900})
             self.page.screenshot(path=str(Path(preview) / "outlook-desktop.png"), full_page=True)
 
+        student = get_user_model().objects.create_user("student-reviewer")
+        self.client.force_login(student)
+        cookie = self.client.cookies["sessionid"]
+        self.context.add_cookies([{"name": "sessionid", "value": cookie.value, "url": self.live_server_url}])
+        response = self.page.goto(self.url("/admissions/lab/"))
+        self.assertEqual(response.status, 403)
+        self.assertEqual(self.page.get_by_role("heading", name="Staff research access required").count(), 1)
+
         staff = get_user_model().objects.create_user("research-reviewer", is_staff=True)
         self.client.force_login(staff)
         cookie = self.client.cookies["sessionid"]
@@ -194,3 +202,7 @@ class AdmissionFlowTests(BrowserTestCase):
         self.assertEqual([v["id"] for v in violations if v["impact"] in BLOCKING_IMPACTS], [])
         if preview:
             self.page.screenshot(path=str(Path(preview) / "historical-lab.png"), full_page=True)
+        for boundary in ("3.10", "4.56"):
+            self.page.get_by_label("Historical as-reported GPA").fill(boundary)
+            self.page.get_by_role("button", name="Calculate historical sample output").click()
+            self.assertEqual(self.page.get_by_role("heading", name="Historical sample model output").count(), 1)
