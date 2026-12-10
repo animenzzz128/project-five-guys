@@ -10,6 +10,14 @@
 {"input": "schools where at least 80% of students graduate", "expect": {"min_completion": 0.8}}
 {"input": "hard to get into colleges where graduates earn over $80,000", "expect": {"min_earnings": 80000, "prefer_includes": ["selective"], "absent": ["max_admit"]}}
 {"input": "colleges with an admission rate under 20%", "expect": {"max_admit": 0.2, "absent": ["min_admit"]}}
+{"input": "colleges in southern Cali", "expect": {"state": ["CA"]}}
+{"input": "PNW schools with good hiking nearby", "expect": {"state_includes": ["WA", "OR"], "state_excludes": ["CA", "HI", "AK"]}}
+{"input": "best colleges in Ohio", "expect": {"intent": "search", "state": ["OH"], "absent": ["similar_to", "q"]}}
+{"input": "录取率高于50%的学校", "expect": {"min_admit": 0.5, "absent": ["max_admit"]}}
+{"input": "small liberal arts college in New England with good financial aid", "expect": {"prefer_includes": ["small"], "absent": ["size_max", "size_min"]}}
+{"input": "I want to do pre-med in Texas", "expect": {"state": ["TX"], "absent": ["major"], "search_phrase_count_at_least": 1}}
+{"input": "affordable public universities in California with good engineering", "expect": {"state": ["CA"], "ownership": "1", "absent": ["tag"]}}
+{"input": "colleges for art and design", "expect": {"major_any": ["art", "design", "fine arts", "art and design"]}}
 {"input": "colleges like Williams College", "expect": {"intent": "similar", "similar_to_name": "Williams College"}}
 {"input": "Yale", "expect": {"intent": "name_lookup", "q": "Yale", "param_count": 1}}
 {"input": "colleges like Hogwarts School of Witchcraft and Wizardry", "expect": {"intent": "similar", "absent": ["similar_to"], "note_count_at_least": 1}}
