@@ -222,7 +222,7 @@ class AdmissionFlowTests(BrowserTestCase):
             self.page.screenshot(path=str(Path(preview) / "student-schools-phone.png"), full_page=True)
         self.page.get_by_role("link", name="Explore Yale University evidence", exact=True).click()
         self.assertEqual(self.page.get_by_role("heading", name="Why this number?").count(), 1)
-        self.assertEqual(self.page.get_by_text("Experimental 2019 sample estimate — not your current chance of admission.",
+        self.assertEqual(self.page.get_by_text("Experimental model — not yet validated as your current admission probability.",
                                              exact=True).count(), 1)
         violations = Axe().run(self.page).response["violations"]
         self.assertEqual([v["id"] for v in violations if v["impact"] in BLOCKING_IMPACTS], [])

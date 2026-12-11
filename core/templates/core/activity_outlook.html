@@ -11,10 +11,12 @@
   <p>It uses different cases and newly fitted coefficients from the 2019 academic-only experiment. Differences between those two outputs cannot be attributed just to your activities.</p>
 </section>
 <section class="outlook-card" aria-labelledby="result-title">
-  <h2 id="result-title">Your activity-aware sample estimate</h2>
+  <h2 id="result-title">Estimated admission probability</h2>
+  <p class="source-line">Experimental model — not yet validated as your current admission probability.</p>
   {% if experiment.status == "ready" %}
     <p class="outlook-number">{{ experiment.sample_percent|floatformat:0 }}%</p>
-    <p>Experimental source-sample estimate · Resampling range {{ experiment.range_low|floatformat:0 }}–{{ experiment.range_high|floatformat:0 }}%. This range describes model instability, not a confidence interval for your admission chance.</p>
+    <p>Estimated range: <strong>{{ experiment.range_low|floatformat:0 }}–{{ experiment.range_high|floatformat:0 }}%</strong></p>
+    <p class="source-line">The range shows variation between model fits, not a validated interval for your personal admission chance.</p>
     <h3>What the model used</h3>
     <p>SAT {{ experiment.sat }} · Unweighted GPA {{ experiment.gpa }} · Reported leadership indicator E = {{ experiment.role }}.</p>
     {% if experiment.role %}<p>An explicit role was recognized in your saved activities. Examples include a captain, founder, president or primary caregiver.</p>

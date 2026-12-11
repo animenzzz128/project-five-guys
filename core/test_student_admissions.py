@@ -87,7 +87,7 @@ class StudentAdmissionTests(TestCase):
         response = self.client.get(self.url, {"user_id": other.pk, "sat_total": 1600, "gpa": 4})
         original = response.context["experiment"]["sample_percent"]
         self.assertContains(response, "21%")
-        self.assertContains(response, "not your current chance of admission")
+        self.assertContains(response, "not yet validated as your current admission probability")
         self.assertNotContains(response, "Staff: open")
         self.assertIn("no-store", response.headers["Cache-Control"])
         self.assertEqual(response.context["experiment"]["factors"][0]["value"], 1500)
