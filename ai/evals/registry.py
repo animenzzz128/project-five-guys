@@ -12,7 +12,7 @@ from core.models import Institution
 
 RUNNERS = {}
 NUMERIC = {"tuition_max", "max_cost", "min_earnings", "size_min", "size_max", "min_admit", "max_admit",
-           "min_completion"}
+           "min_completion", "sat_min", "sat_max", "max_tuition_oos", "max_debt", "min_retention"}
 
 
 def register(task):

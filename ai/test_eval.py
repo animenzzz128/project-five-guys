@@ -19,7 +19,7 @@ from core.models import Institution
 
 SRC = "https://www.niche.com/colleges/search/best-college-food/"
 OBSERVED = {  # every key a runner can report; case files may only expect these
-    "search_parse": {*LOOKUPS, "prefer", "major", "tag", "similar_to", "intent", "param_count", "note_count",
+    "search_parse": {*LOOKUPS, "prefer", "major", "tag", "city", "degree", "similar_to", "intent", "param_count", "note_count",
                      "unsupported_count", "similar_to_name", "search_phrases", "search_phrase_count"},
     "web_search": {"web_status", "result_count", "result_names", "result_states", "result_ownership",
                    "search_phrases"},
