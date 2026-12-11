@@ -6,7 +6,7 @@
   <div class="ask-slot" data-ask-slot>
     <div class="ask-bar" data-ask-bar>
       {% if user.is_authenticated %}
-      <form class="ask-form-row" method="post" action="{% url 'ai_search' %}">
+      <form class="ask-form-row" method="post" action="{% url 'ai_search' %}" data-search-once>
         {% csrf_token %}
         <label class="visually-hidden" for="ai-search-text">Your ideal college, in one sentence (English or Chinese)</label>
         <span class="ask-input">
@@ -53,7 +53,7 @@
     </div>
     {% endif %}
     {% if clarify and not interp.params %}
-    <form method="post" action="{% url 'ai_search' %}" class="ai-clarify">
+    <form method="post" action="{% url 'ai_search' %}" class="ai-clarify" data-search-once>
       {% csrf_token %}
       <p class="ai-cant">{{ clarify.question }}</p>
       <p class="ai-search-examples">{% for suggestion in clarify.suggestions %}<button type="submit" name="example" value="{{ suggestion }}">{{ suggestion }}</button>{% endfor %}</p>
@@ -65,5 +65,7 @@
   {% ai_searches_left as quota %}
   {% if quota %}<p class="ai-search-quota">{% if quota.off %}AI search is turned off right now; the filters below still work.{% elif quota.left %}{{ quota.left }} of {{ quota.limit }} AI searches left today.{% else %}You've used today's {{ quota.limit }} AI searches. They reset at midnight UTC; plain filters still work.{% endif %}</p>{% endif %}
   <p class="ai-search-note">AI only turns your words into the filters below; every result and figure comes from College Scorecard data.</p>
+  {# One click sends one search (#95). #}
+  <script src="{% static 'ai/search.js' %}" defer></script>
   {% endif %}
 </section>
