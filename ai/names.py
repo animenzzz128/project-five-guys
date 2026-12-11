@@ -3,6 +3,7 @@
 Moved from `ai/rag.py` so both features use the same rules; `ai.rag` still re-exports these names.
 """
 
+import difflib
 import re
 from dataclasses import dataclass, field
 
@@ -58,6 +59,12 @@ NAME_STOPWORDS = {"the", "of", "at", "and", "in", "university", "college", "camp
 
 
 MAX_CANDIDATES = 4  # colleges listed when a name is ambiguous
+TYPO_CUTOFF = 0.75  # difflib ratio for a misspelled word to count as a word some college name uses ("yael" -> "yale")
+TYPO_MIN_LENGTH = 4  # shorter words are left alone: too many near misses
+
+
+def _words_in(text):
+    return [w for w in re.split(r"[^\w&']+", text.lower()) if len(w) > 1]
 
 
 def _name_words(text):
@@ -74,6 +81,7 @@ class Match:
     """
     school: Institution | None
     others: list = field(default_factory=list)
+    fuzzy: bool = False  # the name only matched after a spelling fix: `others` are "Did you mean" suggestions
 
 
 def match_school(name, schools=None):
@@ -84,6 +92,11 @@ def match_school(name, schools=None):
        one: that college; else the one whose distinctive words are exactly the student's ("Rice" ->
        Rice University, not Luther Rice College), with the rest named as `others`; else no pick, and up to
        MAX_CANDIDATES largest are offered to choose from ("Michigan").
+       A college whose distinctive words are exactly the student's is not picked when another college's name
+       starts with what the student typed ("Miami": University of Miami vs Miami University, #109).
+    Before 2, a name that spells out a generic word ("Miami University") first tries the colleges whose name
+    starts with it, so word order counts. When nothing matches, misspelled words are corrected against the words
+    college names use and the result comes back with `fuzzy` set, as suggestions only, never a pick (#109).
     """
     schools = listed_schools() if schools is None else schools
     name = " ".join(name.split())[:120]
@@ -94,16 +107,53 @@ def match_school(name, schools=None):
         exact = schools.filter(name__iexact=candidate).first()
         if exact:
             return Match(exact)
+    match = _match_words(name, schools)
+    if match.school or match.others:
+        return match
+    fixed = _spelling_fixed(name, schools)
+    if fixed == name.lower():
+        return match
+    match = _match_words(fixed, schools)
+    candidates = ([match.school] if match.school else []) + match.others
+    return Match(None, candidates[:MAX_CANDIDATES], fuzzy=bool(candidates))
+
+
+def _match_words(name, schools):
+    """Step 2 of `match_school`: by leading name, then by distinctive words."""
+    by_size = (F("enrollment_undergrad").desc(nulls_last=True), "name")
+    if set(_words_in(name)) & NAME_STOPWORDS:  # "Miami University" is not "University of Miami"
+        leading = list(schools.filter(name__istartswith=name).order_by(*by_size)[:50])
+        if len(leading) == 1:
+            return Match(leading[0])
+        if leading:
+            return Match(None, leading[:MAX_CANDIDATES])
     words = _name_words(name)
     if not words:
         return Match(None)
     partial = schools
     for word in words:
         partial = partial.filter(name__icontains=word)
-    found = list(partial.order_by(F("enrollment_undergrad").desc(nulls_last=True), "name")[:50])
+    found = list(partial.order_by(*by_size)[:50])
     if len(found) == 1:
         return Match(found[0])
     same = [school for school in found if _name_words(school.name) == words]
     if len(same) == 1:
-        return Match(same[0], [school for school in found if school != same[0]][:MAX_CANDIDATES])
+        others = [school for school in found if school != same[0]]
+        if any(school.name.lower().startswith(name.lower()) for school in others):  # a shared name: student picks
+            return Match(None, (same + others)[:MAX_CANDIDATES])
+        return Match(same[0], others[:MAX_CANDIDATES])
     return Match(None, (same or found)[:MAX_CANDIDATES])
+
+
+def _spelling_fixed(name, schools):
+    """`name` in lower case with each misspelled word replaced by the closest word a college name uses."""
+    vocabulary = set(NAME_STOPWORDS)
+    for full in schools.values_list("name", flat=True):
+        vocabulary.update(_words_in(full))
+    fixed = []
+    for word in _words_in(name):
+        if word not in vocabulary and len(word) >= TYPO_MIN_LENGTH:
+            close = difflib.get_close_matches(word, vocabulary, n=1, cutoff=TYPO_CUTOFF)
+            word = close[0] if close else word
+        fixed.append(word)
+    return " ".join(fixed)
