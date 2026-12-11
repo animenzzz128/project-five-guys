@@ -26,6 +26,7 @@ from core.ranking import FACTORS, MAX_WEIGHT, match_majors, prefer_param
 from core.tags import TAGS
 
 from .client import complete_json
+from .names import shown_schools
 from .regions import LABELS, REGIONS
 
 # The model that reads the sentence. claude-haiku-5.5 passed 60 of 88 eval cases in both of two runs, against 48 for
@@ -170,12 +171,6 @@ def parse_sentence(text, user, *, task="search_parse", timeout=15):
     if raw.get("intent") == "clarify":
         raw["intent"] = "search"
     return raw
-
-
-def shown_schools():
-    """The rows `/colleges/` lists: real federal data once imported, else the demo seed."""
-    schools = Institution.objects.exclude(data_release=Institution.SAMPLE)
-    return schools if schools.exists() else Institution.objects.all()
 
 
 _shown_schools = shown_schools  # old name, still imported by ai/web_search.py (#72)
