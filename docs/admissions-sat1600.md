@@ -1,5 +1,7 @@
 # 学生端 SAT1600 录取实验：数据、公式与使用方式
 
+另见新增的 [活动因素实验：公式、证据与荣誉缺口](admissions-activities.md)。这是使用另一批案例的可选实验，原2019学术模型仍独立；#105尚未完成全部活动/荣誉范围。
+
 更新：2026-12-10。模型 `a2c2019-sat1600-v1`。交付 [#102](https://github.com/animenzzz128/project-five-guys/issues/102)，属于 [PR #98](https://github.com/animenzzz128/project-five-guys/pull/98)。
 
 **普通学生可以用自己的 Profile 得到一个百分比、模型波动范围、成绩因素解释和未覆盖因素。这个百分比是 2019 自报样本中的实验估计，不是经过校准的当前个人录取概率。** 后者仍由 [#101](https://github.com/animenzzz128/project-five-guys/issues/101) 跟踪，不能因这次界面可用而关闭。

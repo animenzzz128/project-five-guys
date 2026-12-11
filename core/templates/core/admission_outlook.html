@@ -22,6 +22,7 @@
   </section>
 </div>
 {% include "core/_student_admission_estimate.html" %}
+{% if school.unitid == 130794 or school.unitid == 217156 %}<p class="outlook-card"><a class="key" href="{% url 'activity_outlook' school.unitid %}">Include activity evidence</a> · An optional experiment with different historical cases. Honors have no fitted weight yet.</p>{% endif %}
 {% if evidence.groups_unavailable %}<p class="outlook-card" role="status">Detailed cohort data is temporarily unavailable. The institution-wide history above remains separate; no cohort rate has been estimated.</p>{% endif %}
 {% if evidence.groups %}
 <section class="outlook-card" aria-labelledby="groups-title">

@@ -165,6 +165,35 @@ class AccessibilityTests(BrowserTestCase):
 
 
 class AdmissionFlowTests(BrowserTestCase):
+    def test_activity_experiment_uses_ordinary_students_saved_roles(self):
+        from accounts.models import AcademicProfile, Activity, ApplicantType, Profile
+
+        student = get_user_model().objects.create_user("activity-browser")
+        Profile.objects.create(user=student, applicant_type=ApplicantType.HIGH_SCHOOL)
+        profile = AcademicProfile.objects.create(user=student, sat_total=1500, gpa_unweighted="3.90")
+        Activity.objects.create(profile=profile, name="Robotics", role="Captain")
+        Institution.objects.create(unitid=130794, name="Yale University", data_release="2026")
+        self.client.force_login(student)
+        cookie = self.client.cookies["sessionid"]
+        self.context.add_cookies([{"name": "sessionid", "value": cookie.value, "url": self.live_server_url}])
+        self.page.goto(self.url("/admissions/"))
+        self.page.get_by_role("link", name="Try the activity-aware experiment", exact=True).click()
+        self.assertEqual(self.page.get_by_text("18%", exact=True).count(), 1)
+        self.assertEqual(self.page.get_by_role("heading", name="Why honors have no numerical bonus yet").count(), 1)
+        violations = Axe().run(self.page).response["violations"]
+        self.assertEqual([v["id"] for v in violations if v["impact"] in BLOCKING_IMPACTS], [])
+        self.page.set_viewport_size({"width": 375, "height": 812})
+        self.assertFalse(self.page.evaluate("document.documentElement.scrollWidth > innerWidth"))
+        preview = os.environ.get("ADMISSIONS_PREVIEW_DIR")
+        if preview:
+            Path(preview).mkdir(parents=True, exist_ok=True)
+            self.page.screenshot(path=str(Path(preview) / "activity-experiment-phone.png"), full_page=True)
+        self.page.get_by_role("link", name="Review my activity roles", exact=True).click()
+        self.page.locator("#id_activities-0-role").fill("Member")
+        self.page.get_by_role("button", name="Save profile", exact=True).click()
+        self.page.goto(self.url("/colleges/130794/admissions/activities/"))
+        self.assertEqual(self.page.get_by_text("7%", exact=True).count(), 1)
+
     def test_student_profile_to_sample_estimate_and_profile_update(self):
         from accounts.models import ApplicantType, Profile
 

@@ -22,6 +22,7 @@
     {% elif row.experiment %}<p>{{ row.experiment.reason }}</p>
     {% else %}<p>This school's data is not available yet.</p>{% endif %}
     {% if row.school %}<a class="key" href="{% url 'admission_outlook' row.school.unitid %}">Explore {{ row.name }} evidence</a>{% endif %}
+    {% if row.school.unitid == 130794 or row.school.unitid == 217156 %}<p><a href="{% url 'activity_outlook' row.school.unitid %}">Try the activity-aware experiment</a> · Different historical cases; honors are not weighted.</p>{% endif %}
   </section>
 {% endfor %}
 </div>

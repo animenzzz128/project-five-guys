@@ -1,0 +1,14 @@
+{
+  "version": "numeric-revalidation-v1",
+  "counts": {
+    "audited_posts": 990,
+    "corrected_numeric_values": 2,
+    "ambiguous_or_unsupported_sat": 21,
+    "ambiguous_or_non4_gpa": 45,
+    "retained_posts": 924
+  },
+  "source_sha256": "f0db4ca0308899265fbecf8c29de15f1be5b8c2cbb3025b2bc80271e2e8bada5",
+  "features_sha256": "506506f20492e67fc1c68fc44399313b6e49ca1a5cadc663a4f3b699f0c38021",
+  "output_sha256": "01d3ff96c3129a9275819a0c18496ebd31186307325c670be0d9b2ff3d0b9da0",
+  "reason": "fix component SAT ambiguity and partial numeric GPA token parsing; not outcome-based trimming"
+}

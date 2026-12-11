@@ -1,0 +1,43 @@
+{
+  "version": "reported-evidence-prototype-v3",
+  "counts": {
+    "total_candidates": 990,
+    "leadership_1": 781,
+    "honor_1": 494,
+    "both_features_codable": 489,
+    "honor_None": 449,
+    "leadership_None": 92,
+    "honor_0": 47,
+    "both_and_explicit_gpa4": 23,
+    "leadership_0": 117
+  },
+  "source_sha256": "f0db4ca0308899265fbecf8c29de15f1be5b8c2cbb3025b2bc80271e2e8bada5",
+  "candidates_sha256": "acf2a70190ed2b612ba7f5439f5362f28578a5eae80250a39a364800d15a9db2",
+  "features_sha256": "506506f20492e67fc1c68fc44399313b6e49ca1a5cadc663a4f3b699f0c38021",
+  "school_outcomes_parsed_or_used": false,
+  "raw_narratives_exported": false,
+  "manual_sampling": {
+    "seed": 105,
+    "per_feature_status": 10,
+    "sampled_checks": 60
+  },
+  "not_train_ready": [
+    "Output uses provisional deterministic evidence coding, not independently adjudicated labels",
+    "GPA scale usually inferred from UW 0-4 rather than explicit denominator",
+    "Final school outcomes and SAT submission are audited separately",
+    "Reading this source does not establish permission to redistribute raw posts"
+  ],
+  "script_sha256": "56ccdddbdee4decfa5d456b160735db2482fd1a204b51c2358cec8df61baf71b",
+  "joint_state_counts": {
+    "('1', '1')": 409,
+    "('1', '0')": 30,
+    "('0', '1')": 39,
+    "('0', '0')": 11
+  },
+  "provenance": "Public r/collegeresults posts archived in shreybirmiwal/college-predictor; original bodies and handles are not redistributed.",
+  "source_url": "https://github.com/shreybirmiwal/college-predictor/blob/736a551fc336cd0bb4c3af2b6c05ff73c076a0e1/1-DataPrep/1-data-collect-artic-shift/r_collegeresults_posts.jsonl",
+  "outcome_source_hash": "6efbc507368ef158127dcfabfb1a5440ad05475615839fd40ef2de6d6082bd37",
+  "outcome_audit": "Conservative final A/R extraction; 90 stratified minimal result-structure checks; 20 parser regression cases. Not full independent double annotation or university verification.",
+  "feature_audit": "Two overlapping fixed-seed blinded cue checks (58/60), no independent second annotator; 11 counterexample checks. Not an estimated accuracy rate.",
+  "superseding_score_audit": "activity-score-audit.json corrects coarse score parsing; use final joined counts and activity-audit.json, not the invalidated 455-case initial trial."
+}

@@ -11,6 +11,7 @@ from accounts.models import AcademicProfile, Profile
 
 from .admissions import METHOD_URL, assess, experimental_probability
 from .models import Institution
+from . import activity_admissions
 from .student_admissions import GUIDE_URL, AdmissionDataUnavailable, load_model, student_estimate
 
 logger = logging.getLogger(__name__)
@@ -57,6 +58,16 @@ def admission_experiments(request):
         unavailable = True
     return render(request, "core/admission_experiments.html",
                   {"rows": rows, "unavailable": unavailable, "guide_url": GUIDE_URL})
+
+
+@never_cache
+@login_required
+@require_safe
+def activity_outlook(request, unitid):
+    school = get_object_or_404(Institution, unitid=unitid)
+    academic, account = AcademicProfile.for_user(request.user), Profile.for_user(request.user)
+    experiment = activity_admissions.estimate(school, academic, account.applicant_type if account else None)
+    return render(request, "core/activity_outlook.html", {"school": school, "experiment": experiment})
 
 
 @never_cache

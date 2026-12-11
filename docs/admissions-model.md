@@ -1,5 +1,7 @@
 # 录取分析 v1：产品设计、数据与模型说明
 
+另见新增的 [活动因素实验：公式、证据与荣誉缺口](admissions-activities.md)。这是使用另一批案例的可选实验，原2019学术模型仍独立；#105尚未完成全部活动/荣誉范围。
+
 更新：2026-12-10。产品版本 `admissions-evidence-v1`；学生实验 `a2c2019-sat1600-v1`；旧研究模型 `cmu-historical-2016-v1`。
 
 交付跟踪：[学生录取分析 #99](https://github.com/animenzzz128/project-five-guys/issues/99)、[历史模型与文档 #100](https://github.com/animenzzz128/project-five-guys/issues/100)，由 [PR #98](https://github.com/animenzzz128/project-five-guys/pull/98) 实现。[当前个人概率验证 #101](https://github.com/animenzzz128/project-five-guys/issues/101) 是独立后续工作，本 PR 不关闭。
@@ -18,7 +20,7 @@
 | 2019 A2C 公开问卷：去重后 Yale 85、USC 87、Brown 86 条申请 | 分组验证，共享 SAT/GPA 斜率和逐校截距 | 普通学生看到本人 SAT1600/GPA 对应的历史样本实验百分比、波动范围、因素解释；不是当前真实概率 |
 | ChanceyNN 作者公开的 CMU 案例文件：82 行 GPA、旧 SAT2400、录取/拒绝标签 | 67 行拟合正则逻辑回归，15 行留出检验；保存版本化系数 | 只有 staff 可手工试算：历史 GPA 4.0 + SAT2400 2100 → 46.9% 实验输出 |
 
-旧 CMU 案例来自第三方作者手工收集的公开文件，不是 CMU 官方提供，也不是 Academic Index 或 College Board 的个人案例库；真实性和代表性未独立核验。原始案例没有活动、荣誉、文书字段，因此这些因素没有进入概率公式。这些数据没有合并训练成一个全美模型。新 SAT1600 实验只拟合 A2C 三校问卷标签。
+旧 CMU 案例来自第三方作者手工收集的公开文件，不是 CMU 官方提供，也不是 Academic Index 或 College Board 的个人案例库；真实性和代表性未独立核验。原始案例没有活动、荣誉、文书字段，因此这些因素没有进入旧公式。这些数据没有合并训练成一个全美模型。2019 SAT1600 学术实验只拟合 A2C 三校问卷标签；另有独立的[活动角色实验](admissions-activities.md)，用另一批案例重新拟合，不与旧参数混合。
 
 学生页面入口是学校详情 → Admission outlook：历史率卡片、GPA/标化对照、待评估信息；当前个人概率仍显示 **Not yet validated**；Yale/USC/Brown 另展示明确标记的历史样本实验。staff 另进入 Historical CMU model lab，手工填旧口径成绩后看到百分比和限制说明。已有 Reach/Target/Likely 仍是简化规划规则，不是这个实验模型的预测，也不是个人综合竞争力评分。
 
