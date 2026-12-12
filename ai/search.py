@@ -18,14 +18,17 @@ plain server code, so every result and every figure comes from our database:
 
 import json
 import os
+import re
 from pathlib import Path
 
-from core.colleges import city_query
+from core.colleges import city_query, city_spellings
+from core.compass import STATE_NAMES
 from core.models import Institution
 from core.ranking import FACTORS, MAX_WEIGHT, match_majors, prefer_param
 from core.tags import TAGS
 
 from .client import complete_json
+from .names import ALIASES, shown_schools
 from .regions import LABELS, REGIONS
 
 # The model that reads the sentence. claude-haiku-5.5 passed 60 of 88 eval cases in both of two runs, against 48 for
@@ -172,12 +175,6 @@ def parse_sentence(text, user, *, task="search_parse", timeout=15):
     return raw
 
 
-def shown_schools():
-    """The rows `/colleges/` lists: real federal data once imported, else the demo seed."""
-    schools = Institution.objects.exclude(data_release=Institution.SAMPLE)
-    return schools if schools.exists() else Institution.objects.all()
-
-
 _shown_schools = shown_schools  # old name, still imported by ai/web_search.py (#72)
 
 
@@ -234,7 +231,8 @@ def normalize(raw, states_with_colleges, find_school=find_school, find_majors=ma
     must = raw.get("must") or {}
     params, notes = {}, []
 
-    name = (raw.get("name_query") or "").strip()[:MAX_NAME]
+    name = (raw.get("name_query") or "").strip()
+    name = ALIASES.get(name.lower(), name)[:MAX_NAME]  # "MIT" -> its full name, not every name with "mit" (#109)
     if name:
         params["q"] = name
 
@@ -340,6 +338,68 @@ def normalize(raw, states_with_colleges, find_school=find_school, find_majors=ma
     for wish in raw.get("unsupported") or []:
         notes.append({"phrase": wish["phrase"], "reason": wish["reason"]})
     return params, notes
+
+
+MAX_OTHER_CITIES = 3
+PLACE_WORDS = r"(?:in|near|around|at|inside|outside)"
+
+
+def _said_as_place(word, text):
+    """True when the student wrote `word` after "in" / "near" / ... or 在, so it is a place, not a name."""
+    word = re.escape(word.lower())
+    text = text.lower()
+    return bool(re.search(rf"\b{PLACE_WORDS}\s+(?:the\s+)?{word}\b", text) or re.search(rf"在\s*{word}", text))
+
+
+def readings(text, params, count):
+    """Other ways to read a place or a name the student typed, for the page to offer (#109).
+
+    Returns [] when nothing is ambiguous, else [current, *others], each {"label", "params", "count"}:
+    - a city or a state that is also part of college names ("miami", "Washington") -> "Colleges named ...",
+      unless the student wrote it as a place ("in Miami");
+    - a city whose name exists in other states (Portland, OR / ME) -> the same search there;
+    - a name search that is also a city or a state ("Georgetown") -> "Colleges in ...".
+    `count(params)` gives the number of colleges for params. Readings with no college are left out.
+    """
+    rest = {key: value for key, value in params.items() if key not in ("city", "state", "q")}
+    cities, states, name = params.get("city") or [], params.get("state") or [], params.get("q")
+    options = []
+
+    def add(label, new):
+        found = count(new)
+        if found:
+            options.append({"label": label, "params": new, "count": found})
+
+    if len(cities) == 1 and not states and not name:
+        city, _, state = cities[0].rpartition(", ")
+        current = {"label": f"Colleges in {city}, {state}", "params": params}
+        if city.lower() in text.lower() and not _said_as_place(city, text):
+            add(f"Colleges named {city}", {**rest, "q": city})
+        same_city = r"^(" + "|".join(map(re.escape, city_spellings(city))) + r")$"
+        others = (shown_schools().exclude(state=state).filter(city__iregex=same_city)
+                  .order_by("state").values_list("city", "state").distinct()[:MAX_OTHER_CITIES])
+        for other_city, other_state in others:
+            add(f"Colleges in {other_city}, {other_state}", {**rest, "city": [f"{other_city}, {other_state}"]})
+    elif len(states) == 1 and not cities and not name:
+        place = STATE_NAMES.get(states[0], states[0])
+        current = {"label": f"Colleges in {place}", "params": params}
+        if place.lower() in text.lower() and not _said_as_place(place, text):
+            add(f"Colleges named {place}", {**rest, "q": place})
+    elif name and not cities and not states:
+        current = {"label": f"Colleges named {name}", "params": params}
+        places = (shown_schools().filter(city__iexact=name).order_by("state").values_list("city", "state")
+                  .distinct()[:MAX_OTHER_CITIES])
+        for city, state in places:
+            add(f"Colleges in {city}, {state}", {**rest, "city": [f"{city}, {state}"]})
+        code = next((code for code, label in STATE_NAMES.items() if label.lower() == name.lower()), None)
+        if code:
+            add(f"Colleges in {STATE_NAMES[code]}", {**rest, "state": [code]})
+    else:
+        return []
+    if not options:
+        return []
+    current["count"] = count(params) or 0
+    return [current, *options]
 
 
 # Zero-result relaxation (Sprint 3). When the hard requirements leave no college, they are loosened in this

@@ -11,13 +11,17 @@ from core.models import Institution
 
 from .client import AIBadOutput, AILimitReached, AIUnavailable
 from .models import SearchInterpretation
-from .search import MAX_NAME, MAX_TEXT, available_states, normalize, parse_sentence, relax, shown_schools
+from .names import ALIASES
+from .search import MAX_NAME, MAX_TEXT, available_states, normalize, parse_sentence, readings, relax, shown_schools
 from .usage import daily_limit
 
 SESSION_TEXT = "ai_search_text"  # keeps the box filled after any outcome
 UNAVAILABLE = "AI search is unavailable right now, showing a plain name search."
 UNAVAILABLE_SENTENCE = ("AI search is unavailable right now. Your sentence is still in the box; "
                         "meanwhile the filters below work without it.")
+
+
+NO_LIST = {"list": "none"}  # the sentence set nothing to filter by: show no colleges, not all of them (#109)
 
 
 def _colleges(params=None):
@@ -51,22 +55,31 @@ def ask(request):
         # Fall back to a name search only when the words really are part of a
         # college's name ("Michigan"). A whole sentence is not a name, and
         # searching for it would just come back empty.
-        name = text[:MAX_NAME]
+        name = ALIASES.get(" ".join(text.split()).lower(), text)[:MAX_NAME]
         if Institution.objects.filter(name__icontains=name).exists():
             messages.info(request, UNAVAILABLE)
             return _colleges({"q": name})
         messages.info(request, UNAVAILABLE_SENTENCE)
-        return _colleges()
+        return _colleges(NO_LIST)
 
     if raw.get("intent") == "out_of_scope":
         messages.info(request, "That doesn't look like a college search. Describe the kind of college you want.")
-        return _colleges()
+        return _colleges(NO_LIST)
+
+    if raw.get("intent") == "similar":
+        # "Colleges like X" is too vague for a filter list (#109): the page offers Ask AI instead of results.
+        interpretation = SearchInterpretation.objects.create(user=request.user, text=text, raw_json=raw)
+        return _colleges({**NO_LIST, "interp": interpretation.pk})
 
     params, notes = normalize(raw, available_states())
     if params:
         schools = shown_schools()
-        params, relaxed = relax(params, lambda candidate: count_matches(candidate, schools))
+        count = lambda candidate: count_matches(candidate, schools)  # noqa: E731
+        params, relaxed = relax(params, count)
         notes = relaxed + notes
+        # A place that is also a college name, or a city name several states share: offer the other readings.
+        notes += [{"phrase": option["label"], "reason": "", "reading": True, "params": option["params"],
+                   "count": option["count"]} for option in readings(text, params, count)]
     interpretation = SearchInterpretation.objects.create(
         user=request.user, text=text, raw_json=raw, params=params, notes=notes,
         **_web_fallback(raw, params, request.user),
@@ -76,6 +89,8 @@ def ask(request):
     # so "colleges with great food" never falls back to every college (#70).
     if interpretation.web_status == "found" or (interpretation.web_status and not params):
         query["web"] = interpretation.pk
+    if not params and "web" not in query:
+        query.update(NO_LIST)
     return _colleges(query)
 
 
