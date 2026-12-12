@@ -65,7 +65,7 @@
         <span class="sf-name">{{ f.label }} <small>{{ f.weight }}%</small></span>
         <span class="sf-bar" aria-hidden="true"><span style="width: {{ f.percent|default_if_none:0 }}%"></span></span>
         <span class="sf-value num">{% if f.percent is not None %}{{ f.percent }}{% elif f.status == "excluded" %}n/a{% else %}–{% endif %}</span>
-        <span class="sf-detail">{% if f.status == "missing" %}<a href="{% url 'profile_edit' %}">{{ f.detail }}</a>{% else %}{{ f.detail }}{% endif %}</span>
+        <span class="sf-detail">{% if f.status == "missing" or f.percent == 0 %}<a href="{% url 'profile_edit' %}">{{ f.detail }}</a>{% else %}{{ f.detail }}{% endif %}</span>
       </li>
       {% endfor %}
     </ul>

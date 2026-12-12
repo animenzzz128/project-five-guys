@@ -19,9 +19,19 @@ Each factor scores 0 to 1. A factor with no data is MISSING and a factor the
 student cannot supply by policy is EXCLUDED (test-optional, school does not
 rank); neither counts as zero. Their weight is left out and the rest rescale.
 `coverage` is the share of the weight the student could supply (excluded
-factors don't count against it) that actually had data. Activities and
-honors use structured fields only (years, hours, level), never text length or
-keyword counts.
+factors don't count against it) that actually had data.
+
+Activities and honors are different: "none listed" is an answer, not a gap,
+once the student has filled in most of the rest. So when GPA, tests, rigor and
+rank already cover at least half of their applicable weight, an empty activity
+or honor list scores 0 (otherwise leaving it blank would score higher than
+listing one). Before that point an empty list is still MISSING, so a profile
+that has just been started is not marked down.
+
+Activities and honors also have diminishing returns: the strongest one counts
+most, so a first activity is worth something and every extra one can only
+raise the score. They use structured fields only (years, hours, level), never
+text length or keyword counts.
 """
 
 from dataclasses import dataclass, field
@@ -50,14 +60,18 @@ LABELS = {
 
 # A coverage below this means most of the weight had no data; show the score as provisional.
 MIN_COVERAGE = 0.5
+# Empty activities / honors count as 0 once these factors cover this share of their applicable weight.
+CORE_FACTORS = ("gpa", "tests", "rigor", "rank")
+CORE_FILLED = 0.5
 
 GPA_FLOOR = 0.5  # a GPA at half of its scale or lower scores 0; the top of the scale scores 1
 RIGOR_FULL = 12  # AP + IB + honors + dual-enrollment courses that earn the full rigor score
-ACTIVITY_SLOTS = 5  # the strongest five activities count, the way application forms prioritise
+# The strongest activity counts 35%, the next 25%, and so on; anything past the fifth adds nothing.
+ACTIVITY_SLOT_WEIGHTS = (0.35, 0.25, 0.20, 0.12, 0.08)
+ACTIVITY_SLOTS = len(ACTIVITY_SLOT_WEIGHTS)
 ACTIVITY_YEARS_FULL = 4
 ACTIVITY_HOURS_FULL = 10
-HONOR_SLOTS = 3
-HONOR_FULL = 2.0  # sum of the best three honors' level points that earns the full score
+HONOR_SLOT_WEIGHTS = (0.5, 0.3, 0.2)  # best honor 50%, second 30%, third 20%
 HONOR_POINTS = {
     HonorLevel.SCHOOL: 0.2,
     HonorLevel.REGIONAL: 0.4,
@@ -165,23 +179,28 @@ def _activity_depth(a):
     return 0.4 + 0.3 * years + 0.3 * hours
 
 
+def _diminishing(values, slot_weights):
+    """Best value times the first slot weight, second best times the second, and so on."""
+    ranked = sorted(values, reverse=True)
+    return sum(w * v for w, v in zip(slot_weights, ranked))
+
+
 def _activities(activities):
     if not activities:
-        return MISSING, None, "No activities yet"
-    depths = sorted((_activity_depth(a) for a in activities), reverse=True)[:ACTIVITY_SLOTS]
+        return MISSING, None, "No activities listed yet"
     n = len(activities)
-    return SCORED, _clamp(sum(depths) / ACTIVITY_SLOTS), (
-        f"{n} activit{'y' if n == 1 else 'ies'}; your best {ACTIVITY_SLOTS} count, more years and hours count more"
+    return SCORED, _clamp(_diminishing([_activity_depth(a) for a in activities], ACTIVITY_SLOT_WEIGHTS)), (
+        f"{n} activit{'y' if n == 1 else 'ies'}; the strongest counts most, up to {ACTIVITY_SLOTS}"
     )
 
 
 def _honors(honors):
     if not honors:
-        return MISSING, None, "No honors yet"
-    points = sorted((HONOR_POINTS.get(h.level, 0.2) for h in honors), reverse=True)[:HONOR_SLOTS]
+        return MISSING, None, "No honors listed yet"
     best = max(honors, key=lambda h: HONOR_POINTS.get(h.level, 0.2))
     n = len(honors)
-    return SCORED, _clamp(sum(points) / HONOR_FULL), f"{n} honor{'s' if n != 1 else ''}; highest level {best.get_level_display().lower()}"
+    score = _diminishing([HONOR_POINTS.get(h.level, 0.2) for h in honors], HONOR_SLOT_WEIGHTS)
+    return SCORED, _clamp(score), f"{n} honor{'s' if n != 1 else ''}; highest level {best.get_level_display().lower()}"
 
 
 def score_profile(profile, activities=None, honors=None):
@@ -203,6 +222,16 @@ def score_profile(profile, activities=None, honors=None):
         "activities": _activities(activities),
         "honors": _honors(honors),
     }
+    # Once most of the core is filled in, an empty activity or honor list means "none": score it 0.
+    core = [results[k] for k in CORE_FACTORS]
+    core_applicable = sum(WEIGHTS[k] for k, r in zip(CORE_FACTORS, core) if r[0] != EXCLUDED)
+    core_scored = sum(WEIGHTS[k] for k, r in zip(CORE_FACTORS, core) if r[0] == SCORED)
+    if core_applicable and core_scored >= CORE_FILLED * core_applicable:
+        for key, none_detail in (("activities", "None listed, so this counts as 0"),
+                                 ("honors", "None listed, so this counts as 0")):
+            if results[key][0] == MISSING:
+                results[key] = (SCORED, 0.0, none_detail)
+
     factors = [Factor(key, LABELS[key], WEIGHTS[key], *results[key]) for key in WEIGHTS]
     scored = [f for f in factors if f.status == SCORED]
     weight = sum(f.weight for f in scored)
