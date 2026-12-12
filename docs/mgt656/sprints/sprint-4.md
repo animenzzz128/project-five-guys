@@ -51,10 +51,11 @@ vertical slices.
 
 **Carry forward:** #97/#108 vague-question
 handoff; #101/#105 probability validation and broader nonacademic evidence.
-#81 is closed now that its sub-issues #82 and #83 are done; #87/#88 need
-acceptance reconciliation rather than automatic closure.
-Earlier #10/#11/#12/#15/#18/#47/#50/#71 remain open; related features do not
-satisfy every original criterion. Keep unfinished issues on the Project and
+#81 is closed now that its sub-issues #82 and #83 are done. #87 is closed with
+each item checked off or moved (vague-word guidance to #97/#108); #88 stays open.
+#10 is closed as delivered in Ask AI, and #47 as loaded on both environments
+(its stale-row test is noted as not done). #11/#12/#15/#18/#50/#71 remain open;
+related features do not satisfy every original criterion. Keep unfinished issues on the Project and
 roll them into the next work period. #96 was closed unmerged after the handoff
 design changed. Maintenance #33/#114/#36/#35/#115 is merged (#35: Django 6.1.4,
 CI green on `main`); #115 superseded the closed, unmerged #92. Final handoff work (#117) adds the retrospective and
