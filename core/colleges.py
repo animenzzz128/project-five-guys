@@ -4,7 +4,7 @@ from django import forms
 from django.core.paginator import Paginator
 from django.db.models import Case, F, IntegerField, Q, Value, When
 from django.http import QueryDict
-from django.shortcuts import get_object_or_404, render
+from django.shortcuts import get_object_or_404, redirect, render
 
 from . import compass
 from .models import Institution, Program
@@ -479,8 +479,22 @@ def colleges(request):
         relax = _relaxations(form, schools)
         if values["q"]:
             names = _name_suggestions(form, schools)
+            # One close college: search for it, like a search engine's "Showing results for" (#109).
+            # ?exact=1 ("Search instead for ...") keeps what was typed.
+            if len(names) == 1 and not request.GET.get("exact"):
+                query = QueryDict(names[0]["query"], mutable=True)
+                query["corrected_from"] = values["q"]
+                return redirect(f"{request.path}?{query.urlencode()}")
+    corrected = None
+    typed = request.GET.get("corrected_from", "").strip()[:255]
+    if typed and values["q"] and typed.lower() != values["q"].lower():
+        query = request.GET.copy()
+        for key in ("corrected_from", "page"):
+            query.pop(key, None)
+        query["q"], query["exact"] = typed, "1"
+        corrected = {"name": values["q"], "typed": typed, "query": query.urlencode()}
     return render(request, "core/colleges.html", {"form": form, "page": page, "demo": demo, "relax": relax,
-                                                  "name_suggestions": names,
+                                                  "name_suggestions": names, "corrected": corrected,
                                                   "sort_bar": [("", "Near you first") if home_state else SORT_BAR[0], *SORT_BAR[1:]],
                                                   "sort": request.GET.get("sort", "")})
 

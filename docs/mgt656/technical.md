@@ -294,8 +294,11 @@ filter by**. The LLM never names a school or a number the student sees.
    state ("Georgetown" → "Colleges in Georgetown, KY"). They are saved with the
    interpretation and shown as links, the current one marked. "Colleges like X"
    sets no filter on the search page: it shows a link that opens Ask AI with
-   the sentence filled in. A name search with no result offers "Did you mean"
-   names (`core/colleges.py: _name_suggestions()`).
+   the sentence filled in. A name search with no result asks the shared
+   matcher for close names (`core/colleges.py: _name_suggestions()`): with
+   exactly one, the page searches for it and says "Showing results for
+   Stanford University. Search instead for Standford" (`?exact=1` keeps what
+   was typed); with several, it lists them as "Did you mean".
 7. **Display.** Chips labelled **AI understood:** — solid for requirements,
    dashed "Prefers: …" for preferences; each removes only itself. The search
    box shows the sentence and **Can't filter by**. `{% ai_interpretation %}`

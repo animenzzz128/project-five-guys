@@ -44,7 +44,7 @@ def ai_searches_left(context):
     return {"left": left, "limit": limit, "off": limit == 0}
 
 
-_NOT_FILTERS = ("interp", "page", "sort", "web")
+_NOT_FILTERS = ("interp", "page", "sort", "web", "corrected_from", "exact")
 
 
 def _as_lists(items):

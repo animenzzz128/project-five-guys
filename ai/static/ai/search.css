@@ -21,6 +21,7 @@
 .ai-readings { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; margin: 10px 0 0; }
 .ai-readings-label { font-weight: 600; }
 .ai-to-chat { margin: 10px 0 0; }
+.name-corrected { margin: 6px 0 0; font-size: .9rem; overflow-wrap: anywhere; }
 .ai-cant-list { margin: 0; padding-left: 1.2em; color: var(--ink-2); overflow-wrap: anywhere; }
 .ai-understood { margin: 0 0 6px; font-size: .85rem; font-weight: 600; color: var(--ink-2); }
 /* Hybrid ranking on /colleges/: soft-preference chips, "why it matches", relax suggestions. */

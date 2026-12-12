@@ -111,8 +111,22 @@ class PageTests(Data):
         self.assertContains(page, 'aria-current="true">Colleges in Miami, FL')
         self.assertContains(page, "q=Miami")
 
-    def test_an_empty_name_search_suggests_close_names(self):
-        page = self.client.get("/colleges/", {"q": "miami unversity"})
+    def test_a_misspelled_name_with_one_close_college_is_corrected(self):
+        page = self.client.get("/colleges/", {"q": "Massachusets Institute of Technology", "sort": "cost"}, follow=True)
+        self.assertEqual([school.unitid for school in page.context["page"]], [12])
+        self.assertContains(page, "Showing results for")
+        self.assertContains(page, "Massachusetts Institute of Technology")
+        self.assertContains(page, "Search instead for")
+        self.assertEqual(page.context["request"].GET["sort"], "cost")  # other settings are kept
+
+    def test_search_instead_keeps_what_was_typed(self):
+        page = self.client.get("/colleges/", {"q": "Massachusets Institute of Technology", "exact": "1"})
+        self.assertEqual(list(page.context["page"]), [])
+        self.assertNotContains(page, "Showing results for")
+
+    def test_several_close_colleges_are_offered_not_picked(self):
+        page = self.client.get("/colleges/", {"q": "Georgtown"})
         self.assertEqual(list(page.context["page"]), [])
         self.assertContains(page, "Did you mean")
-        self.assertContains(page, "q=Miami+University-Oxford")
+        self.assertContains(page, "q=Georgetown+University")
+        self.assertContains(page, "q=Georgetown+College")

@@ -58,6 +58,7 @@
     <header class="result-head">
       <div class="result-heading"><h2 id="result-count">{{ page.paginator.count|floatformat:"0g" }} college{{ page.paginator.count|pluralize }}</h2>
         <span class="data-source">{% if demo %}Demo dataset{% else %}College Scorecard{% endif %}</span></div>
+      {% if corrected %}<p class="name-corrected">Showing results for <b>{{ corrected.name }}</b>. Search instead for <a href="{% url 'colleges' %}?{{ corrected.query }}">{{ corrected.typed }}</a></p>{% endif %}
       {% with filters=form.active_filters %}{% if filters %}
       {% if interp %}<p class="ai-understood" id="ai-understood">AI understood:</p>{% endif %}
       <ul class="chips filter-chips" aria-label="{% if interp %}AI understood{% else %}Applied filters{% endif %}">{% for filter in filters %}
