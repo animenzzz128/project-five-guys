@@ -1,3 +1,5 @@
+from urllib.parse import urlencode
+
 from django import template
 
 from ai.models import SearchInterpretation
@@ -40,3 +42,28 @@ def ai_searches_left(context):
         return None
     limit = daily_limit("search_parse")
     return {"left": left, "limit": limit, "off": limit == 0}
+
+
+_NOT_FILTERS = ("interp", "page", "sort", "web")
+
+
+def _as_lists(items):
+    return {key: sorted(value if isinstance(value, list) else [value]) for key, value in items
+            if key not in _NOT_FILTERS and value not in ("", [], None)}
+
+
+@register.simple_tag(takes_context=True)
+def reading_options(context, interp):
+    """The saved readings of `interp` (#109) as links: {"label", "count", "query", "current"}."""
+    request = context.get("request")
+    if interp is None or request is None:
+        return []
+    shown = _as_lists((key, request.GET.getlist(key)) for key in request.GET)
+    return [{"label": note["phrase"], "count": note["count"], "current": _as_lists(note["params"].items()) == shown,
+             "query": urlencode({**note["params"], "interp": interp.pk}, doseq=True)} for note in interp.readings]
+
+
+@register.filter
+def chat_query(text):
+    """`q=<text>` for a link that opens Ask AI with the sentence filled in (#109)."""
+    return urlencode({"q": text})

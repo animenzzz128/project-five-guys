@@ -33,7 +33,20 @@
   {% if user.is_authenticated %}
   {% if interp %}
   <div class="ai-result" aria-live="polite">
+    {% if interp.raw_json.intent == "similar" %}
+    {# "Colleges like X" is too vague for a filter list, so Ask AI takes it (#109). #}
+    <p class="ai-asked">You asked: <q>{{ interp.text }}</q>.</p>
+    <p class="ai-to-chat">Comparing colleges to one you know is broad, so the list below isn't filtered by it. Ask AI can work out what "like" means for you. <a class="chip chip-on" href="{% url 'ai_chat' %}?{{ interp.text|chat_query }}">Ask AI about this →</a></p>
+    {% else %}
     <p class="ai-asked">You asked: <q>{{ interp.text }}</q>. The filters it set are shown as chips above the results; remove any chip to undo that part.</p>
+    {% endif %}
+    {% reading_options interp as readings %}
+    {% if readings %}
+    <nav class="ai-readings" aria-label="Other ways to read your search">
+      <span class="ai-readings-label">Showing:</span>
+      {% for option in readings %}{% if option.current %}<span class="chip chip-on" aria-current="true">{{ option.label }} ({{ option.count }})</span>{% else %}<a class="chip" href="{% url 'colleges' %}?{{ option.query }}">{{ option.label }} ({{ option.count }})</a>{% endif %}{% endfor %}
+    </nav>
+    {% endif %}
     {% with relaxed=interp.relaxed_notes others=interp.other_notes clarify=interp.raw_json.clarify %}
     {% if relaxed %}
     <p class="ai-relaxed">No college matched everything you asked for, so we loosened:</p>

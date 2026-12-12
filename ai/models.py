@@ -67,7 +67,12 @@ class SearchInterpretation(models.Model):
     @property
     def other_notes(self):
         """Wishes that could not become filters."""
-        return [note for note in self.notes if not note.get("relaxed")]
+        return [note for note in self.notes if not note.get("relaxed") and not note.get("reading")]
+
+    @property
+    def readings(self):
+        """The ways to read a place or a name in the sentence, the one searched first (#109)."""
+        return [note for note in self.notes if note.get("reading")]
 
 
 class AIUsage(models.Model):

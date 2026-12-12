@@ -237,7 +237,10 @@ filter by**. The LLM never names a school or a number the student sees.
    no colleges in our data are dropped; numbers are clamped; a minimum above
    its maximum drops both with a note; a major is kept only if our federal
    program data has a bachelor's field by that name; "colleges like X" becomes
-   `similar_to=<unitid>` only on exactly one case-insensitive name match.
+   `similar_to=<unitid>` only when the name resolves to one college (used by
+   Ask AI; since #109 the search page itself sends "like X" to Ask AI); a short
+   name in a name search ("MIT") becomes the full name from `ai/names.py:
+   ALIASES`.
    Since #104: a city is kept only if a listed college is there (in the data's
    own spelling, with "Saint"/"St." treated alike), else the search covers its
    state with a note; a city's own state is not also listed as a state; the
@@ -283,11 +286,33 @@ filter by**. The LLM never names a school or a number the student sees.
    When the sentence is too vague to set anything, the LLM may return
    `clarify` (a question and up to three rewrites); they show as buttons that
    run that sentence.
+   **Place or name (#109).** `ai/search.py: readings()` offers the other
+   readings when one is likely: a city or state that is also part of college
+   names ("miami" → "Colleges in Miami, FL (8) · Colleges named Miami (9)"),
+   unless written as a place ("in Miami"); a city name other states share
+   ("Portland, OR" → "Portland, ME (2)"); a name search that is also a city or
+   state ("Georgetown" → "Colleges in Georgetown, KY"). They are saved with the
+   interpretation and shown as links, the current one marked. "Colleges like X"
+   sets no filter on the search page: it shows a link that opens Ask AI with
+   the sentence filled in. A name search with no result offers "Did you mean"
+   names (`core/colleges.py: _name_suggestions()`).
 7. **Display.** Chips labelled **AI understood:** — solid for requirements,
    dashed "Prefers: …" for preferences; each removes only itself. The search
    box shows the sentence and **Can't filter by**. `{% ai_interpretation %}`
    (`ai/templatetags/ai_search.py`) reads `interp` only when it belongs to the
    viewer, so a shared link never shows someone else's sentence.
+
+**School names (#109).** Ask AI and the search resolve a typed name with one
+matcher, `ai/names.py: match_school()` (moved from `ai/rag.py`, which still
+re-exports it). In order: a short name from `ALIASES` or the exact name; for a
+name that spells out a generic word ("Miami University"), the colleges whose
+name starts with it, so word order counts; then the colleges whose names
+contain every distinctive word. It never picks for the student when the name
+is shared: if another college's name starts with what was typed ("Miami",
+"Washington"), the candidates are listed instead. When nothing matches,
+misspelled words are corrected against the words college names use
+(`difflib`, character-level, no model call) and the results come back as
+suggestions only (`Match.fuzzy`).
 
 **Searchable traits (tags).** `must.tags` lets the LLM name fixed traits —
 city, suburb, town, rural, liberal arts, religious, not religious, HBCU — and
@@ -310,7 +335,7 @@ until `python manage.py import_scorecard` is run.
 
 **Tests** (`ai/tests.py`, `ai/test_search.py`, `ai/test_views.py`,
 `core/test_ranking.py`, `core/test_ai_filters.py`, `core/test_more_filters.py`,
-`ai/test_search_filters.py`). The LLM is always mocked:
+`ai/test_search_filters.py`, `ai/test_names.py`, `ai/test_search_names.py`). The LLM is always mocked:
 `ai.testing.fake_ai([...])` replaces the single network call with scripted
 replies (dicts, raw strings or exceptions), so CI never calls OpenRouter and
 needs no key. Covered: the client (success, missing key, timeout, non-2xx,
@@ -410,7 +435,7 @@ prints PASS/FAIL with what differed, and exits non-zero below `--min-score`
 
 | Task | Cases | Covers | Latest score |
 | --- | --- | --- | --- |
-| `search_parse` | 38 | Chinese input, vague words, preferences vs. requirements, majors, explicit limits, "colleges like X" (known / unknown), name lookup, out of scope, unsupported wishes, regions; since #87 also regional nicknames, "best colleges in <state>", 高于, size words next to a school type, pre-med, two majors in one phrase; since #104 cities and metro areas, a city plus a state, the student's own SAT, four-year / community college, out-of-state tuition, debt, retention | **1.00** (38/38) in 2 of 3 runs and 0.97 in one ("art and design" got no major once), 2026-12-10, claude-haiku-5.5. Before #104: 28/28 in 3 of 3 runs on the first 28 (gpt-4o-mini with the old prompt: 17/20 on the first 20) |
+| `search_parse` | 42 | Chinese input, vague words, preferences vs. requirements, majors, explicit limits, "colleges like X" (known / unknown), name lookup, out of scope, unsupported wishes, regions; since #87 also regional nicknames, "best colleges in <state>", 高于, size words next to a school type, pre-med, two majors in one phrase; since #104 cities and metro areas, a city plus a state, the student's own SAT, four-year / community college, out-of-state tuition, debt, retention; since #109 short names (MIT, ucla), a name that is also a city (Georgetown), a city with its state named (Portland, Maine) | **1.00** (42/42) in 1 of 3 runs and 0.98 (41/42) in two, 2026-12-11, claude-haiku-5.5; the one miss each time was "art and design" getting no major. #104: 38/38 in 2 of 3 runs. Before #104: 28/28 in 3 of 3 runs on the first 28 (gpt-4o-mini with the old prompt: 17/20 on the first 20) |
 | `web_search` | 6 | dining, weather + football, LGBTQ+ friendly, surfing (Chinese), filters respected, a wish nothing fits | **1.00** (6/6), 2026-12-01 |
 
 **What it found.** The first `search_parse` run scored 0.70. It caught: "West

@@ -285,6 +285,27 @@ def _candidates(schools, values):
     return schools, similar
 
 
+MAX_NAME_SUGGESTIONS = 4
+
+
+def _name_suggestions(form, schools):
+    """When a name search finds nothing: close college names to try instead, as links (#109)."""
+    from ai.names import match_school  # the matcher Ask AI and the AI search share
+
+    typed = form.cleaned_data["q"]
+    match = match_school(typed, schools)
+    names = [school.name for school in ([match.school] if match.school else []) + match.others]
+    suggestions = []
+    for name in names[:MAX_NAME_SUGGESTIONS]:
+        if name.lower() == typed.lower():
+            continue
+        query = form.data.copy()
+        query.pop("page", None)
+        query["q"] = name
+        suggestions.append({"name": name, "query": query.urlencode()})
+    return suggestions
+
+
 def _relaxations(form, schools):
     """When nothing matches: the hard requirements whose removal alone would bring results back."""
     suggestions = []
@@ -453,9 +474,13 @@ def colleges(request):
         majors = majors_offered(page.object_list, values["major"])
         for school in page.object_list:
             school.match_reasons = must_reasons(school, values, majors)
+    names = []
     if not page.paginator.count:
         relax = _relaxations(form, schools)
+        if values["q"]:
+            names = _name_suggestions(form, schools)
     return render(request, "core/colleges.html", {"form": form, "page": page, "demo": demo, "relax": relax,
+                                                  "name_suggestions": names,
                                                   "sort_bar": [("", "Near you first") if home_state else SORT_BAR[0], *SORT_BAR[1:]],
                                                   "sort": request.GET.get("sort", "")})
 

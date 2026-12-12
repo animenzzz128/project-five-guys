@@ -11,7 +11,7 @@ from core.models import Institution
 
 from .client import AIBadOutput, AILimitReached, AIUnavailable
 from .models import SearchInterpretation
-from .search import MAX_NAME, MAX_TEXT, available_states, normalize, parse_sentence, relax, shown_schools
+from .search import MAX_NAME, MAX_TEXT, available_states, normalize, parse_sentence, readings, relax, shown_schools
 from .usage import daily_limit
 
 SESSION_TEXT = "ai_search_text"  # keeps the box filled after any outcome
@@ -62,11 +62,20 @@ def ask(request):
         messages.info(request, "That doesn't look like a college search. Describe the kind of college you want.")
         return _colleges()
 
+    if raw.get("intent") == "similar":
+        # "Colleges like X" is too vague for a filter list (#109): the page offers Ask AI instead of results.
+        interpretation = SearchInterpretation.objects.create(user=request.user, text=text, raw_json=raw)
+        return _colleges({"interp": interpretation.pk})
+
     params, notes = normalize(raw, available_states())
     if params:
         schools = shown_schools()
-        params, relaxed = relax(params, lambda candidate: count_matches(candidate, schools))
+        count = lambda candidate: count_matches(candidate, schools)  # noqa: E731
+        params, relaxed = relax(params, count)
         notes = relaxed + notes
+        # A place that is also a college name, or a city name several states share: offer the other readings.
+        notes += [{"phrase": option["label"], "reason": "", "reading": True, "params": option["params"],
+                   "count": option["count"]} for option in readings(text, params, count)]
     interpretation = SearchInterpretation.objects.create(
         user=request.user, text=text, raw_json=raw, params=params, notes=notes,
         **_web_fallback(raw, params, request.user),

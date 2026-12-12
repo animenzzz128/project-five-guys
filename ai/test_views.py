@@ -145,15 +145,12 @@ class AskViewTests(TestCase):
             response = self.client.post(URL, {"text": "Massachusetts"}, follow=True)
         self.assertNotContains(response, "What matters most to you?")
 
-    def test_similar_to_name_is_resolved_against_our_colleges(self):
-        with fake_ai([{"intent": "similar", "similar_to_name": "coastal private college"},
-                      {"intent": "similar", "similar_to_name": "Hogwarts"}]):
-            found = self.ask(text="colleges like coastal private college")
-            missing = self.ask(text="colleges like Hogwarts")
-        self.assertEqual(query(found)[1]["similar_to"], ["1"])
-        self.assertNotIn("similar_to", query(missing)[1])
-        self.assertEqual(SearchInterpretation.objects.get(text="colleges like Hogwarts").notes[0]["phrase"],
-                         "like Hogwarts")
+    def test_colleges_like_x_set_no_filters_on_the_search_page(self):
+        # #109: "like X" goes to Ask AI; normalize() still resolves the name for Ask AI (test_search.py).
+        with fake_ai([{"intent": "similar", "similar_to_name": "coastal private college",
+                       "prefer": [{"factor": "low_cost", "weight": 2}]}]):
+            response = self.ask(text="colleges like coastal private college but cheaper")
+        self.assertEqual(set(query(response)[1]), {"interp"})
 
     def test_another_users_interp_is_ignored(self):
         with fake_ai([{"unsupported": [{"phrase": "secret wish", "reason": "No data"}]}]):
