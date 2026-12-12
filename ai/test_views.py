@@ -123,6 +123,21 @@ class AskViewTests(TestCase):
         self.assertContains(response, "What matters most to you?")
         self.assertContains(response, 'name="example" value="A public university under $30k a year"')
 
+    def test_clarify_given_as_intent_still_searches(self):
+        # gpt-4o-mini sometimes writes intent "clarify" (#93); that used to fail validation twice -> "AI unavailable".
+        reply = {"intent": "clarify", "clarify": {"question": "What matters most to you?",
+                                                  "suggestions": ["A public university under $30k a year"]}}
+        with fake_ai([reply]):
+            response = self.client.post(URL, {"text": "a good school"}, follow=True)
+        self.assertNotContains(response, "unavailable")
+        self.assertContains(response, "What matters most to you?")
+        self.assertEqual(SearchInterpretation.objects.get().raw_json["intent"], "search")
+        Program.objects.create(institution=Institution.objects.get(unitid=2), name="Registered Nursing",
+                               degree="Bachelor's degree", cip_code="5138", credential_level=3)
+        with fake_ai([{"intent": "clarify", "majors": ["nursing"]}]):
+            response = self.client.post(URL, {"text": "nursing major"})
+        self.assertIn("major=nursing", response["Location"])
+
     def test_clarify_is_hidden_when_filters_were_set(self):
         reply = {"intent": "search", "must": {"states": ["MA"]},
                  "clarify": {"question": "What matters most to you?", "suggestions": ["x"]}}
@@ -285,3 +300,15 @@ class SearchBoxTests(TestCase):
         response = self.client.get("/colleges/")
         self.assertNotContains(response, 'action="/colleges/ask/"')
         self.assertContains(response, "/login/?next=/colleges/")
+        self.assertNotContains(response, "data-ask-guide")
+
+    def test_logged_in_users_see_the_conditions_the_search_filters_on(self):
+        from ai.templatetags.ai_search import SEARCH_GUIDE
+
+        user = get_user_model().objects.create_user(username="lee", email="lee@example.com", password="x")
+        self.client.force_login(user)
+        response = self.client.get("/colleges/")
+        self.assertContains(response, "Most precise when you name:")
+        self.assertContains(response, "data-ask-guide hidden")  # shown by app.js, since the chips need it
+        for label, phrase in SEARCH_GUIDE:
+            self.assertContains(response, f'<button type="button" data-ask-add="{phrase}"', html=False)

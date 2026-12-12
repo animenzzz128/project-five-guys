@@ -10,6 +10,24 @@
 {"input": "schools where at least 80% of students graduate", "expect": {"min_completion": 0.8}}
 {"input": "hard to get into colleges where graduates earn over $80,000", "expect": {"min_earnings": 80000, "prefer_includes": ["selective"], "absent": ["max_admit"]}}
 {"input": "colleges with an admission rate under 20%", "expect": {"max_admit": 0.2, "absent": ["min_admit"]}}
+{"input": "colleges in southern Cali", "expect": {"state": ["CA"]}}
+{"input": "PNW schools with good hiking nearby", "expect": {"state_includes": ["WA", "OR"], "state_excludes": ["CA", "HI", "AK"]}}
+{"input": "best colleges in Ohio", "expect": {"intent": "search", "state": ["OH"], "absent": ["similar_to", "q"]}}
+{"input": "录取率高于50%的学校", "expect": {"min_admit": 0.5, "absent": ["max_admit"]}}
+{"input": "small liberal arts college in New England with good financial aid", "expect": {"prefer_includes": ["small"], "absent": ["size_max", "size_min"]}}
+{"input": "I want to do pre-med in Texas", "expect": {"state": ["TX"], "absent": ["major"], "search_phrase_count_at_least": 1}}
+{"input": "affordable public universities in California with good engineering", "expect": {"state": ["CA"], "ownership": "1", "absent": ["tag"]}}
+{"input": "colleges for art and design", "expect": {"major_any": ["art", "design", "fine arts", "art and design"]}}
+{"input": "Good university in new haven", "expect": {"city": ["New Haven, CT"], "absent": ["state"]}}
+{"input": "schools in the Bay Area", "expect": {"city_includes": ["San Francisco, CA"], "absent": ["state"]}}
+{"input": "Austin Texas colleges", "expect": {"city": ["Austin, TX"], "intent": "search", "absent": ["q"]}}
+{"input": "colleges in Boston or anywhere in Maine", "expect": {"city": ["Boston, MA"], "state": ["ME"]}}
+{"input": "my SAT is 1350, public schools in Texas", "expect": {"sat_min": 1250, "sat_max": 1450, "state": ["TX"], "ownership": "1"}}
+{"input": "four-year colleges in Ohio", "expect": {"degree": "bachelor", "state": ["OH"]}}
+{"input": "a cheap community college in Chicago", "expect": {"degree": "associate", "city": ["Chicago, IL"], "prefer_includes": ["low_cost"]}}
+{"input": "out-of-state tuition under $30k in the Midwest", "expect": {"max_tuition_oos": 30000, "absent": ["tuition_max"]}}
+{"input": "schools where graduates leave with less than $20,000 of debt", "expect": {"max_debt": 20000}}
+{"input": "90%以上的新生第二年还留在学校的大学", "expect": {"min_retention": 0.9}}
 {"input": "colleges like Williams College", "expect": {"intent": "similar", "similar_to_name": "Williams College"}}
 {"input": "Yale", "expect": {"intent": "name_lookup", "q": "Yale", "param_count": 1}}
 {"input": "colleges like Hogwarts School of Witchcraft and Wizardry", "expect": {"intent": "similar", "absent": ["similar_to"], "note_count_at_least": 1}}

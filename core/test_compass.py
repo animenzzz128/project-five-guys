@@ -59,6 +59,33 @@ class StandingTests(TestCase):
         self.assertLess(compass.standing(self.schools[2], "selective"), 0.5)
 
 
+class BenchmarksPerRequestTests(TestCase):
+    """The "has the data changed?" check runs once per request, not once per card (#86)."""
+
+    def stamp_checks(self, url):
+        from django.db import connection
+        from django.test.utils import CaptureQueriesContext
+
+        with CaptureQueriesContext(connection) as queries:
+            self.assertEqual(self.client.get(url).status_code, 200)
+        return sum("MAX(" in q["sql"] and "COUNT(" in q["sql"] for q in queries.captured_queries)
+
+    def test_one_check_per_page_however_many_cards(self):
+        for i in range(30):
+            school(i + 1, state="CT", admission_rate="0.5", enrollment_undergrad=1000 + i)
+        self.assertEqual(self.stamp_checks(reverse("colleges")), 1)
+        self.assertEqual(self.stamp_checks(reverse("home")), 1)
+
+    def test_next_request_still_sees_new_data(self):
+        school(1, admission_rate="0.50", enrollment_undergrad=1000)
+        school(2, admission_rate="0.90", enrollment_undergrad=1000)
+        self.client.get(reverse("colleges"))
+        self.assertEqual(compass.benchmarks()["selective"], [0.5, 0.9])
+        school(3, admission_rate="0.10", enrollment_undergrad=1000)
+        self.client.get(reverse("colleges"))
+        self.assertEqual(compass.benchmarks()["selective"], [0.1, 0.5, 0.9])
+
+
 class ChancesTests(TestCase):
     def who(self, **changes):
         return {**compass.NOBODY, **changes}

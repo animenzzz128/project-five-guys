@@ -17,14 +17,26 @@ plain server code, so every result and every figure comes from our database:
 """
 
 import json
+import os
 from pathlib import Path
 
+from core.colleges import city_query
 from core.models import Institution
 from core.ranking import FACTORS, MAX_WEIGHT, match_majors, prefer_param
 from core.tags import TAGS
 
 from .client import complete_json
 from .regions import LABELS, REGIONS
+
+# The model that reads the sentence. claude-haiku-5.5 passed 60 of 88 eval cases in both of two runs, against 48 for
+# the old default gpt-4o-mini, with no malformed replies, lower latency (median 1.1 s) and a lower price (#87).
+# OPENROUTER_SEARCH_MODEL overrides it; OPENROUTER_MODEL (used by the other AI features) does not.
+SEARCH_MODEL = "anthropic/claude-haiku-5.5"
+
+
+def search_model():
+    return os.environ.get("OPENROUTER_SEARCH_MODEL", "").strip() or SEARCH_MODEL
+
 
 SCHEMA = json.loads((Path(__file__).parent / "schemas" / "search_parse.json").read_text())
 MAX_TEXT = 300
@@ -34,6 +46,10 @@ MAX_COST = 150_000
 MAX_EARNINGS = 500_000
 MAX_SIZE = 500_000
 MAX_MAJORS = 3
+MAX_DEBT = 200_000
+SAT_LOW, SAT_HIGH = 400, 1600
+# "My SAT is 1350" -> colleges whose average SAT is 1250-1450: within reach, and not far below the student (#104).
+SAT_WINDOW = 100
 
 US_STATES = frozenset(
     "AL AK AZ AR CA CO CT DE DC FL GA HI ID IL IN IA KS KY LA ME MD MA MI MN MS MO MT NE NV NH NJ NM NY "
@@ -41,59 +57,119 @@ US_STATES = frozenset(
 )
 OWNERSHIP = {"public": Institution.Ownership.PUBLIC, "private": Institution.Ownership.PRIVATE_NONPROFIT}
 
-SYSTEM_PROMPT = """You read one sentence from a prospective U.S. undergraduate student describing the college they
-want, and return their intent as structured search parameters. The sentence may be in English or Chinese. You never
-answer the question yourself, never name or recommend schools, and never invent numbers.
+SYSTEM_PROMPT = """You turn one sentence from a prospective U.S. undergraduate student into search settings for a
+college list. The sentence may be in English or Chinese. You never answer it, never name or recommend colleges the
+student did not name, and never invent numbers. Leave out every field the sentence does not set.
 
-intent:
-- "search": they describe the kind of college they want (the usual case).
-- "similar": they want colleges like a named school; put that name in similar_to_name exactly as written.
-- "name_lookup": they only typed (part of) a college name; put it in name_query.
-- "out_of_scope": not a request to find colleges (essays, visas, chit-chat). Leave everything else empty.
+## How to read the sentence
+Go through it phrase by phrase. Every phrase lands in exactly one place:
 
-must = hard requirements, things a college has to satisfy:
-- places the student names: states (two-letter codes) or regions (northeast = New England, mid_atlantic, south,
-  midwest, southwest, west = Mountain West, pacific). "The Northeast" / "the East Coast" in everyday speech means
-  both northeast and mid_atlantic. "The West Coast" means pacific, never west (west is only the Mountain West).
-- control: "public" or "private", only when stated.
-- explicit numbers or limits: "under $40k a year" -> max_cost 40000; "in-state tuition under $15k" -> max_tuition
-  15000; "fewer than 5,000 students" -> size_max 5000; "at least 20,000 students" -> size_min 20000;
-  admission and graduation rates as fractions 0-1; "grads earn over $80,000" -> min_earnings 80000.
-- "mid-sized" is a range the student means literally: size_min 5000 and size_max 15000.
-- tags, only when stated: "city" (in a city, urban), "suburb", "town" (small town), "rural" (countryside),
-  "liberal_arts" (a liberal arts college), "religious" (a Christian / Catholic / church-affiliated school),
-  "not_religious" (secular, no religious affiliation), "hbcu" (historically Black college). Several place tags
-  mean any of them ("city or suburb"). A specific denomination is still just "religious"; also list the
-  denomination itself under unsupported. Beaches, weather and scenery are NOT tags: put them under unsupported.
+1. A place -> must.cities (a city or town, with its state), must.states (two-letter codes) or must.regions.
+2. A limit with a number, or "mid-sized" -> the matching must field.
+3. Public / private, four-year / two-year, or one of the tags below -> must.control / must.degree / must.tags.
+4. A field of study -> majors.
+5. A vague or comparative wish that one of the ten factors covers -> prefer.
+6. A school they want something like -> similar_to_name. Only a school name typed alone -> name_query.
+7. Anything else about what a college is like (dorms, food, weather, sports, safety, a club, a denomination,
+   pre-med) -> unsupported.
+8. Filler ("I want", "help me find", "best", "good", "top") -> nothing.
 
-prefer = soft preferences: vague or comparative wishes that should rank colleges, not exclude them. Use only these
-factors, weight 1 (nice to have), 2 (important) or 3 (the student stresses it, e.g. "most of all"):
-  low_cost ("cheap", "affordable", "not too expensive"), low_tuition, high_earnings ("grads earn well",
-  "good salaries"), high_completion ("people actually graduate"), high_retention, low_debt ("graduate without much
-  debt"), selective ("prestigious", "hard to get into"), accessible ("not too hard to get into", "easy to get
-  in"), small ("small", "close-knit"), large ("big school", "lots of students").
-Size words without a number ("small", "big", "not too many students", "学生人数不要太多") are only these
-preferences, never size_min or size_max; just "mid-sized" or an explicit number is a must.
-Do not also turn a preference into a must number.
+## intent (exactly one of four)
+- "search": they describe colleges they want. The usual case, also when only a place or a wish is given.
+- "similar": they want colleges like a named school.
+- "name_lookup": the sentence is only a college name or part of one.
+- "out_of_scope": not about finding colleges (essays, visas, chances of admission, chit-chat).
 
-majors (a top-level field, never inside must): fields of study the student wants, in plain English as they would appear in a U.S. catalog
-("computer science", "nursing", "mechanical engineering"); translate Chinese ("计算机" -> "computer science").
+## must: hard requirements
+- states / regions. Regions: northeast (New England), mid_atlantic, south, midwest, southwest, west (Mountain West
+  only), pacific (the whole coast plus AK and HI).
+  "The East Coast" -> northeast + mid_atlantic. "The West Coast" -> pacific.
+  A nickname for part of a state is that state ("upstate New York" -> NY). A state named after "best" or "top" is
+  still a place, never a school name.
+- cities: [{"city", "state"}] for each named city or town, in its usual English name, with its two-letter state.
+  A city is never turned into a region, and its state does not also go in states. A metro area ("the Bay Area",
+  "the Chicago area", "NYC") -> its main cities, at most five, each with its state.
+- control: "public" or "private", only when said.
+- degree: "bachelor" for four-year colleges, "associate" for community or two-year colleges, only when said.
+- Numbers: max_cost (total cost a year), max_tuition (tuition only), size_min / size_max (undergraduates),
+  min_admit / max_admit (admission rate, a fraction 0-1), min_completion (graduation rate, 0-1), min_earnings,
+  max_tuition_oos (out-of-state tuition; plain "tuition" is max_tuition), max_debt (median debt at graduation),
+  min_retention (share of first-years who return, 0-1), sat_min / sat_max (the colleges' average SAT).
+  The student's own SAT score ("my SAT is 1400", "SAT考了1400") -> sat_score only; the server makes the range.
+  An ACT score is not an SAT score: it goes to unsupported.
+  Direction comes from the words: under / below / at most / 低于 / 不到 / 以下 / 不超过 -> max;
+  over / above / at least / 高于 / 超过 / 以上 / 不低于 -> min.
+- Size words without a number ("small", "big", "人少") are NOT size limits. They go to prefer.
+  Only "mid-sized" (5,000-15,000) or a number sets size_min / size_max.
+- tags, only when said: city, suburb, town, rural, liberal_arts, religious, not_religious, hbcu.
 
-clarify: only when the sentence asks for colleges but is too vague to set any requirement, preference or major
-("a good school", "帮我找学校"): a short question asking what matters most, and 2-3 complete example sentences the
-student could send instead, in the student's language, built from their own words. Otherwise null.
+## prefer: soft wishes that rank colleges
+factor is one of: low_cost, low_tuition, high_earnings, high_completion, high_retention, low_debt, selective,
+accessible, small, large. weight is 1 (nice to have), 2 (important, the default) or 3 (stressed: "most of all").
+Never put a factor under must, and never turn a preference into a number.
 
-unsupported: every wish none of the above can express (campus vibe, weather, sports, dorms, safety, religion,
-specific clubs, ...), as {"phrase": the student's own words, "reason": a short reason, "search_phrase": the same wish
-as a short English phrase completing "colleges known for ..." (e.g. "食堂好吃" -> "the best campus dining food",
-"great weather" -> "great weather all year"; keep negations and degrees exactly), or null when it is not about what a
-college is like}. Never squeeze these into other fields. Leave any field the sentence does not mention null or
-empty."""
+## majors
+Fields of study in plain U.S. catalog English, translated from Chinese, one per item ("math and physics"
+-> [math, physics]). Pre-med, pre-law and other pre-professional tracks are not majors: they go to unsupported.
+
+## similar_to_name / name_query
+The school as the student wrote it; a Chinese school name in its usual English form.
+
+## unsupported
+Each wish no field above can express: {"phrase": the student's words, "reason": why no filter can check it,
+"search_phrase": the wish as an English phrase completing "colleges known for ...", keeping negations and degrees,
+or null when it is not about what a college is like}.
+
+## clarify (a field, never an intent)
+Only when the sentence asks for colleges and steps 1-7 found nothing at all. Then intent is still "search" and
+clarify holds a short question about what matters most plus 2-3 complete sentences the student could send instead,
+in the student's language. If any phrase landed in steps 1-7, clarify is null.
+
+## Examples
+"public universities in the Carolinas under $25k a year, strong in accounting"
+-> intent search; must.states [NC, SC], must.control public, must.max_cost 25000; majors [accounting]
+
+"想去加州读计算机，学校不要太大，毕业率高于七成"
+-> intent search; must.states [CA], must.min_completion 0.7; majors [computer science]; prefer [small, 2]
+
+"somewhere like Bowdoin but closer to a big city and less expensive"
+-> intent similar; similar_to_name "Bowdoin"; prefer [low_cost, 2]; unsupported [{"close to a big city", ...,
+   search_phrase "being close to a big city"}]
+
+"四年制的学校，西雅图或者俄勒冈都行，我SAT 1420，毕业欠债别太多"
+-> intent search; must.cities [{Seattle, WA}], must.states [OR], must.degree bachelor, must.sat_score 1420;
+   prefer [low_debt, 2]
+
+"community colleges around the Twin Cities"
+-> intent search; must.cities [{Minneapolis, MN}, {Saint Paul, MN}], must.degree associate
+
+"Georgia Tech"
+-> intent name_lookup; name_query "Georgia Tech"
+
+"a Catholic college in the Midwest with a great marching band"
+-> intent search; must.regions [midwest], must.tags [religious]; unsupported [{"Catholic", ..., search_phrase
+   "a Catholic identity"}, {"a great marching band", ..., search_phrase "a great marching band"}]
+
+"I want to do pre-law somewhere selective"
+-> intent search; prefer [selective, 2]; unsupported [{"pre-law", ..., search_phrase "strong pre-law advising
+   and law school placement"}]
+
+"推荐几个学校"
+-> intent search; clarify {question in Chinese, 2-3 Chinese example sentences}
+
+"when is the early decision deadline?"
+-> intent out_of_scope"""
 
 
 def parse_sentence(text, user, *, task="search_parse", timeout=15):
     """Ask the LLM for the sentence's intent. Raises ai.client.AIUnavailable / AIBadOutput / AILimitReached."""
-    return complete_json(task=task, system=SYSTEM_PROMPT, user=text, schema=SCHEMA, user_obj=user, timeout=timeout)
+    raw = complete_json(task=task, system=SYSTEM_PROMPT, user=text, schema=SCHEMA, user_obj=user, timeout=timeout,
+                        model=search_model())
+    # The model sometimes puts "clarify" in intent instead of in its own field (#93). The schema accepts it so the
+    # reply isn't thrown away as bad output ("AI unavailable"); everything after this sees a plain search.
+    if raw.get("intent") == "clarify":
+        raw["intent"] = "search"
+    return raw
 
 
 def shown_schools():
@@ -120,6 +196,11 @@ def find_school(name):
     return list(shown_schools().filter(name__iexact=name.strip()).values_list("unitid", flat=True)[:2])
 
 
+def find_city(city, state):
+    """The data's own spelling of `city` in `state` when a listed college is there, else None."""
+    return shown_schools().filter(city_query(city, state)).values_list("city", flat=True).first()
+
+
 def _whole(value, high):
     return None if value is None else str(min(max(int(value), 0), high))
 
@@ -139,8 +220,12 @@ def _range(params, notes, must, low_key, high_key, convert, label):
             params[key] = value
 
 
+def _sat(value):
+    return None if value is None else str(min(max(int(value), SAT_LOW), SAT_HIGH))
+
+
 def normalize(raw, states_with_colleges, find_school=find_school, find_majors=match_majors,
-              traits_loaded=traits_loaded):
+              traits_loaded=traits_loaded, find_city=find_city):
     """Map a validated search_parse reply to `/colleges/` params plus notes for what was not applied.
 
     Returns (params, notes): params is {name: str | list[str]} in the list's own names; notes is
@@ -154,7 +239,25 @@ def normalize(raw, states_with_colleges, find_school=find_school, find_majors=ma
         params["q"] = name
 
     states = []
-    asked = [code.upper() for code in must.get("states") or []]
+    cities, city_states, fallback = [], set(), []
+    for place in must.get("cities") or []:
+        city, state = " ".join(place["city"].split()), place["state"].upper()
+        label = f"{city}, {state}"
+        if state not in US_STATES:
+            notes.append({"phrase": label, "reason": "Not a U.S. state"})
+            continue
+        spelled = find_city(city, state) if city else None
+        if spelled:
+            if f"{spelled}, {state}" not in cities:
+                cities.append(f"{spelled}, {state}")
+            city_states.add(state)
+        else:
+            fallback.append(state)
+            notes.append({"phrase": label,
+                          "reason": f"No college in this city in our data, so the search covers {state}"})
+    # A found city's own state is not also listed as a state: as a place list it would widen the search to the
+    # whole state. A region still counts in full ("Boston or anywhere in New England").
+    asked = [code.upper() for code in must.get("states") or [] if code.upper() not in city_states] + fallback
     for region in must.get("regions") or []:
         asked += [code for code in REGIONS[region] if code in states_with_colleges]
     for code in asked:
@@ -166,20 +269,34 @@ def normalize(raw, states_with_colleges, find_school=find_school, find_majors=ma
             notes.append({"phrase": code, "reason": "No colleges from this state in our data"})
     if states:
         params["state"] = states
+    if cities:
+        params["city"] = cities
 
     if must.get("control") in OWNERSHIP:
         params["ownership"] = str(OWNERSHIP[must["control"]].value)
 
+    if must.get("degree") in ("bachelor", "associate"):
+        params["degree"] = must["degree"]
+
     for key, param, high in (("max_tuition", "tuition_max", MAX_TUITION), ("max_cost", "max_cost", MAX_COST),
-                             ("min_earnings", "min_earnings", MAX_EARNINGS)):
+                             ("min_earnings", "min_earnings", MAX_EARNINGS),
+                             ("max_tuition_oos", "max_tuition_oos", MAX_TUITION), ("max_debt", "max_debt", MAX_DEBT)):
         value = _whole(must.get(key), high)
         if value is not None:
             params[param] = value
     _range(params, notes, must, "size_min", "size_max", lambda v: _whole(v, MAX_SIZE), "size")
     _range(params, notes, must, "min_admit", "max_admit", _fraction, "admission rate")
-    completion = _fraction(must.get("min_completion"))
-    if completion is not None:
-        params["min_completion"] = completion
+    for key in ("min_completion", "min_retention"):
+        value = _fraction(must.get(key))
+        if value is not None:
+            params[key] = value
+    sat = dict(must)
+    score = must.get("sat_score")
+    if score is not None and not SAT_LOW <= score <= SAT_HIGH:
+        notes.append({"phrase": f"SAT {score}", "reason": "Not on the 400-1600 SAT scale"})
+    elif score is not None and must.get("sat_min") is None and must.get("sat_max") is None:
+        sat["sat_min"], sat["sat_max"] = score - SAT_WINDOW, score + SAT_WINDOW
+    _range(params, notes, sat, "sat_min", "sat_max", _sat, "SAT")
 
     tags = list(dict.fromkeys(name for name in must.get("tags") or [] if name in TAGS))
     if {"religious", "not_religious"} <= set(tags):
@@ -226,19 +343,25 @@ def normalize(raw, states_with_colleges, find_school=find_school, find_majors=ma
 
 
 # Zero-result relaxation (Sprint 3). When the hard requirements leave no college, they are loosened in this
-# order, one group at a time, until something matches: size, then admission rate, then price, then outcomes,
-# then the states (widened to their whole region). A loosened limit becomes the matching soft preference at
-# full weight, so the closest colleges still rank first. Name, school type, majors and "like X" never relax.
-RELAX_GROUPS = (("size_min", "size_max"), ("min_admit", "max_admit"), ("tuition_max", "max_cost"),
-                ("min_earnings", "min_completion"))
-RANGES = {("size_min", "size_max"), ("min_admit", "max_admit")}
+# order, one group at a time, until something matches: size, then admission rate, then SAT, then price, then
+# outcomes, then cities (widened to their states), then the states (widened to their whole region). A loosened
+# limit becomes the matching soft preference at full weight, so the closest colleges still rank first. Name,
+# school type, degree type, majors and "like X" never relax.
+RELAX_GROUPS = (("size_min", "size_max"), ("min_admit", "max_admit"), ("sat_min", "sat_max"),
+                ("tuition_max", "max_cost", "max_tuition_oos"),
+                ("min_earnings", "min_completion", "max_debt", "min_retention"))
+RANGES = {("size_min", "size_max"), ("min_admit", "max_admit"), ("sat_min", "sat_max")}
 RELAX_INTO = {"size_min": "large", "size_max": "small", "min_admit": "accessible", "max_admit": "selective",
               "tuition_max": "low_tuition", "max_cost": "low_cost", "min_earnings": "high_earnings",
-              "min_completion": "high_completion"}
+              "min_completion": "high_completion", "sat_min": "selective", "sat_max": "accessible",
+              "max_tuition_oos": "low_cost", "max_debt": "low_debt", "min_retention": "high_retention"}
 RELAX_LABEL = {"size_min": "at least {:,.0f} students", "size_max": "at most {:,.0f} students",
                "min_admit": "admission rate at least {:.0%}", "max_admit": "admission rate at most {:.0%}",
                "tuition_max": "in-state tuition under ${:,.0f}", "max_cost": "total cost under ${:,.0f}",
-               "min_earnings": "earnings at least ${:,.0f}", "min_completion": "graduation rate at least {:.0%}"}
+               "min_earnings": "earnings at least ${:,.0f}", "min_completion": "graduation rate at least {:.0%}",
+               "sat_min": "average SAT at least {:,.0f}", "sat_max": "average SAT at most {:,.0f}",
+               "max_tuition_oos": "out-of-state tuition under ${:,.0f}", "max_debt": "median debt under ${:,.0f}",
+               "min_retention": "retention at least {:.0%}"}
 
 
 def _relaxed(phrase, reason):
@@ -279,6 +402,14 @@ def relax(params, count):
         if found is None:
             return original, []
         if found:
+            return params, notes
+    if params.get("city"):  # a city widens to its state first, then (below) the state to its region
+        cities = params.pop("city")
+        city_states = [city.rpartition(", ")[2] for city in cities]
+        params["state"] = list(dict.fromkeys([*(params.get("state") or []), *city_states]))
+        where = ", ".join(dict.fromkeys(city_states))
+        notes.append(_relaxed("; ".join(cities), f"No college matched there, so the search now covers {where}"))
+        if count(params):
             return params, notes
     states = params.get("state") or []
     if states:

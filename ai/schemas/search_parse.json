@@ -11,6 +11,7 @@
         "similar",
         "name_lookup",
         "out_of_scope",
+        "clarify",
         null
       ]
     },
@@ -136,6 +137,78 @@
               "hbcu"
             ]
           }
+        },
+        "cities": {
+          "type": [
+            "array",
+            "null"
+          ],
+          "maxItems": 5,
+          "items": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": [
+              "city",
+              "state"
+            ],
+            "properties": {
+              "city": {
+                "type": "string",
+                "maxLength": 120
+              },
+              "state": {
+                "type": "string",
+                "pattern": "^[A-Za-z]{2}$"
+              }
+            }
+          },
+          "description": "#104: named cities, each with its state. A metro area is its main cities."
+        },
+        "degree": {
+          "enum": [
+            "bachelor",
+            "associate",
+            null
+          ]
+        },
+        "sat_score": {
+          "type": [
+            "integer",
+            "null"
+          ],
+          "description": "#104: the student's own SAT; normalize() makes a range."
+        },
+        "sat_min": {
+          "type": [
+            "integer",
+            "null"
+          ]
+        },
+        "sat_max": {
+          "type": [
+            "integer",
+            "null"
+          ]
+        },
+        "max_tuition_oos": {
+          "type": [
+            "integer",
+            "null"
+          ]
+        },
+        "max_debt": {
+          "type": [
+            "integer",
+            "null"
+          ]
+        },
+        "min_retention": {
+          "type": [
+            "number",
+            "null"
+          ],
+          "minimum": 0,
+          "maximum": 1
         }
       }
     },

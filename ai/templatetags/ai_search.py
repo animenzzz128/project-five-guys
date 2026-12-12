@@ -40,3 +40,24 @@ def ai_searches_left(context):
         return None
     limit = daily_limit("search_parse")
     return {"left": left, "limit": limit, "off": limit == 0}
+
+
+# Conditions the one-sentence search filters on exactly (#82), as (chip label, example phrase it adds to the box).
+# Each phrase maps to a field `search_parse` already supports, so a click never adds a wish we can't filter by.
+SEARCH_GUIDE = (
+    ("Place", "in California"),
+    ("Budget", "under $30,000 a year"),
+    ("Size", "with fewer than 10,000 students"),
+    ("Public or private", "a public university"),
+    ("Major", "with a computer science major"),
+    ("Admission rate", "admission rate above 30%"),
+    ("Graduation rate", "graduation rate above 80%"),
+    ("Earnings", "where graduates earn over $70,000"),
+    ("Campus type", "a liberal arts college"),
+)  # no "like a school": the search sends "colleges like X" to Ask AI (#109)
+
+
+@register.simple_tag
+def search_guide():
+    """The condition chips shown under the search box and in the web-only notice (#82, #83)."""
+    return SEARCH_GUIDE

@@ -209,26 +209,54 @@ filter by**. The LLM never names a school or a number the student sees.
    validated with `jsonschema`, one retry with the validation error, then
    `AIUnavailable` / `AIBadOutput` / `AILimitReached`. Logs task, model,
    latency and outcome, never the key.
+   The one-sentence search uses its own model, `anthropic/claude-haiku-5.5`
+   (`ai/search.py: SEARCH_MODEL`, override with `OPENROUTER_SEARCH_MODEL`).
+   It was chosen on 88 eval cases run twice per model (Dec 2026): passes
+   48/48 for gpt-4o-mini (8 replies needed a retry), 51/51 gemini-2.5-flash-lite
+   (4 failed even after the retry), 56/58 gpt-6-luna, 59/60
+   deepseek-v4.1-flash (p95 4 s), 60/60 claude-haiku-5.5 (no malformed reply,
+   median 1.1 s). Strict structured output did not raise accuracy for any
+   model and lowered gpt-4o-mini to 39/41, so it is not used.
 2. **Intent** (`ai/schemas/search_parse.json`, prompt in `ai/search.py`):
    `intent` (search, similar, name_lookup, out_of_scope); `must` = hard
-   requirements (places, public/private, explicit limits such as "under $40k");
+   requirements (places, public/private, four-year/two-year, explicit limits
+   such as "under $40k");
    `prefer` = soft preferences from a fixed list of ten factors with weight 1-3
    ("cheap" → `low_cost`, "grads earn well" → `high_earnings`, "most of all" →
    weight 3); `majors` in plain English; `similar_to_name`; `unsupported`.
+   The prompt (rewritten for #87) first has the model go through the sentence
+   phrase by phrase and put each phrase in exactly one place (place, numbered
+   limit, type/tag, major, preference, similar school, web-search wish, or
+   filler such as "best"/"good"), then gives the rules per field (direction
+   words such as under/高于, size words without a number are preferences,
+   pre-med is not a major) and eight worked examples. The examples use
+   different wording from the eval cases, so passing shows the model
+   generalises rather than copies.
 3. **Server-side rules** (`ai/search.py: normalize()`): regions become states
    through the fixed table in `ai/regions.py`; unknown states and states with
    no colleges in our data are dropped; numbers are clamped; a minimum above
    its maximum drops both with a note; a major is kept only if our federal
    program data has a bachelor's field by that name; "colleges like X" becomes
-   `similar_to=<unitid>` only on exactly one case-insensitive name match. The
+   `similar_to=<unitid>` only on exactly one case-insensitive name match.
+   Since #104: a city is kept only if a listed college is there (in the data's
+   own spelling, with "Saint"/"St." treated alike), else the search covers its
+   state with a note; a city's own state is not also listed as a state; the
+   student's own SAT score becomes the range ±100 around it (`SAT_WINDOW`),
+   kept within 400-1600; an ACT-sized number is not read as an SAT score. The
    LLM never supplies a UNITID or a CIP code. The result is saved as
    `ai.SearchInterpretation` and the student lands on
    `/colleges/?<params>&interp=<id>`; out-of-scope sentences don't search.
 4. **Recall** (`core/colleges.py: _candidates()`): the must filters (#7's
    `q, state, ownership, tuition_max, size_min, size_max` plus `max_cost,
-   min/max_admit, min_earnings, min_completion`), `major` (schools offering any
+   min/max_admit, min_earnings, min_completion`, and since #104 `city`
+   (`City, ST`, repeatable), `degree` (bachelor/associate, from
+   `predominant_degree`), `sat_min/sat_max`, `max_tuition_oos`, `max_debt`,
+   `min_retention`), `major` (schools offering any
    matching federal bachelor's field, `core/ranking.py: match_majors()`) and
-   `similar_to` (#16's `similar_institutions`), combined with AND. A school
+   `similar_to` (#16's `similar_institutions`), combined with AND, except that
+   cities and states together are one place list ("Boston or anywhere in
+   Maine"). Fewer than half the schools report an SAT average, so the SAT chip
+   says "(schools reporting SAT)". A school
    that doesn't report a figure never matches a filter on it.
 5. **Ranking** (`core/ranking.py: rank()`, default whenever preferences exist,
    `sort=match`): for each factor a school scores its percentile among the
@@ -241,11 +269,12 @@ filter by**. The LLM never names a school or a number the student sees.
    it would take `rank()`'s output as input.
 6. **When nothing matches.** After a sentence, `ai/search.py: relax()` counts
    the matches first (`core/colleges.py: count_matches()`); at 0 it loosens
-   the hard requirements one group at a time (size → admission rate → price →
-   outcomes → states widened to their region) until something matches. A
+   the hard requirements one group at a time (size → admission rate → SAT →
+   price → outcomes → cities widened to their states → states widened to their
+   region) until something matches. A
    loosened limit becomes the matching preference at full weight, so "under
    $40k" turns into "lower cost first" and the closest schools still lead.
-   Name, school type, majors and "like X" never relax. The search box lists
+   Name, school type, degree type, majors and "like X" never relax. The search box lists
    what was loosened and why. On a plain filter search the page still offers
    the requirements whose removal alone would bring results back, with counts.
    Every result also lists how it meets each hard requirement ("✓ In CA",
@@ -280,7 +309,8 @@ example. Staging and production have the full 2,462-school snapshot and its
 until `python manage.py import_scorecard` is run.
 
 **Tests** (`ai/tests.py`, `ai/test_search.py`, `ai/test_views.py`,
-`core/test_ranking.py`, `core/test_ai_filters.py`). The LLM is always mocked:
+`core/test_ranking.py`, `core/test_ai_filters.py`, `core/test_more_filters.py`,
+`ai/test_search_filters.py`). The LLM is always mocked:
 `ai.testing.fake_ai([...])` replaces the single network call with scripted
 replies (dicts, raw strings or exceptions), so CI never calls OpenRouter and
 needs no key. Covered: the client (success, missing key, timeout, non-2xx,
@@ -380,7 +410,7 @@ prints PASS/FAIL with what differed, and exits non-zero below `--min-score`
 
 | Task | Cases | Covers | Latest score |
 | --- | --- | --- | --- |
-| `search_parse` | 20 | Chinese input, vague words, preferences vs. requirements, majors, explicit limits, "colleges like X" (known / unknown), name lookup, out of scope, unsupported wishes, regions | **0.85** (17/20), 2026-12-01 |
+| `search_parse` | 38 | Chinese input, vague words, preferences vs. requirements, majors, explicit limits, "colleges like X" (known / unknown), name lookup, out of scope, unsupported wishes, regions; since #87 also regional nicknames, "best colleges in <state>", 高于, size words next to a school type, pre-med, two majors in one phrase; since #104 cities and metro areas, a city plus a state, the student's own SAT, four-year / community college, out-of-state tuition, debt, retention | **1.00** (38/38) in 2 of 3 runs and 0.97 in one ("art and design" got no major once), 2026-12-10, claude-haiku-5.5. Before #104: 28/28 in 3 of 3 runs on the first 28 (gpt-4o-mini with the old prompt: 17/20 on the first 20) |
 | `web_search` | 6 | dining, weather + football, LGBTQ+ friendly, surfing (Chinese), filters respected, a wish nothing fits | **1.00** (6/6), 2026-12-01 |
 
 **What it found.** The first `search_parse` run scored 0.70. It caught: "West
@@ -431,7 +461,7 @@ as production; locally they can also run on SQLite.
 - **The real model's judgement** (whether a sentence is understood well, whether
   the web finds good colleges). It is non-deterministic and costs money; it is
   measured instead by the evaluation set run on demand (item 10: latest scores
-  0.85 and 1.00).
+  1.00 and 1.00).
 - **The deployment itself.** Render builds are checked by `/healthz` and a manual
   smoke test on staging before production is promoted.
 - **Visual design** beyond axe and the phone-width check: reviewed by eye on

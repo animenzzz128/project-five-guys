@@ -1,0 +1,26 @@
+{
+  "retrieved_on": "2026-12-10",
+  "repository": "https://github.com/cuuupid/ChanceyNN",
+  "revision": "7c5a9d6a475cd227b6649798c7936f140ec59b50",
+  "files": [
+    {
+      "local": "data/cmu_train.csv",
+      "path": "neuralnet/corpus/carnegie_mellon.csv",
+      "url": "https://github.com/cuuupid/ChanceyNN/blob/7c5a9d6a475cd227b6649798c7936f140ec59b50/neuralnet/corpus/carnegie_mellon.csv"
+    },
+    {
+      "local": "data/cmu_holdout.csv",
+      "path": "neuralnet/corpus/carnegie_mellon_test.csv",
+      "url": "https://github.com/cuuupid/ChanceyNN/blob/7c5a9d6a475cd227b6649798c7936f140ec59b50/neuralnet/corpus/carnegie_mellon_test.csv"
+    }
+  ],
+  "label_definition_source": "https://github.com/cuuupid/ChanceyNN/blob/7c5a9d6a475cd227b6649798c7936f140ec59b50/neuralnet/main.py",
+  "limitations": [
+    "Author describes manually collected CMU applicant records; not independently verified.",
+    "Source describes SAT2400, not modern SAT1600; GPA scale per applicant unknown.",
+    "Public version described as 2016; individual application years not recorded.",
+    "No applicant IDs, school/college/round/year/context, activity, honor, rigor or essay fields.",
+    "No explicit dataset reuse license found. Raw applicant files are not redistributed. Public aggregate analysis and staff research demo do not establish permission for a commercial predictive service."
+  ],
+  "scope": "Exploratory coefficients on this convenience sample; not a validated admission predictor."
+}

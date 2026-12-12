@@ -1,0 +1,273 @@
+{
+  "version": "nonacademic-candidate-v1",
+  "input_sha256": "5b40d3b30eaa4fdfac73cdc02dbc365333d78f0024dd5fc8dc9d80c7be464287",
+  "features": [
+    "sat_per_100",
+    "uw_gpa_per_0_1",
+    "leadership_reported"
+  ],
+  "school_counts": {
+    "130794": {
+      "name": "Yale University",
+      "n": 157,
+      "accepted": 31,
+      "rejected": 126,
+      "eligible": true
+    },
+    "123961": {
+      "name": "University of Southern California",
+      "n": 124,
+      "accepted": 46,
+      "rejected": 78,
+      "eligible": true
+    },
+    "217156": {
+      "name": "Brown University",
+      "n": 141,
+      "accepted": 36,
+      "rejected": 105,
+      "eligible": true
+    }
+  },
+  "runtime_changed": false,
+  "interpretation": "exploratory mixed historical self-report sample; not current calibration",
+  "split": {
+    "seed": 656,
+    "holdout_fraction": 0.25,
+    "grouped_folds": 5
+  },
+  "penalty": "0.5 * sum(shared_slopes**2); free school intercepts",
+  "applications": 422,
+  "anonymous_groups": 290,
+  "reported_positive_counts": [
+    388
+  ],
+  "feature_group_support": {
+    "leadership_reported": {
+      "0": 24,
+      "1": 266
+    }
+  },
+  "holdout_coefficients": {
+    "academic_only": [
+      -1.3671406943846538,
+      -0.5707588796547436,
+      -1.297908010901439,
+      0.21811220262125786,
+      0.18253348535658045
+    ],
+    "with_nonacademic": [
+      -2.2837721817839824,
+      -1.440916654541893,
+      -2.163869440313426,
+      0.18341215830654073,
+      0.15488184693287602,
+      0.9798438732514428
+    ]
+  },
+  "fold_coefficients": {
+    "academic_only": [
+      [
+        -1.3543928492838184,
+        -0.65064805826176,
+        -1.1857975330837975,
+        0.1871955495710999,
+        0.19844347851403563
+      ],
+      [
+        -1.9720341440730034,
+        -0.5563777731126742,
+        -1.2524665189305093,
+        0.17022398384219095,
+        0.28932566486329625
+      ],
+      [
+        -1.666609164384679,
+        -0.5992000849577346,
+        -1.3796717577206734,
+        0.18779369279958916,
+        0.16561330048857367
+      ],
+      [
+        -1.466151858237561,
+        -0.5045426273106103,
+        -1.0838202418046425,
+        0.04656178383067848,
+        0.19710063528658794
+      ],
+      [
+        -1.4595764559769704,
+        -0.5476789434567441,
+        -1.0934724707420629,
+        0.2835237655760559,
+        0.13301294032940678
+      ]
+    ],
+    "with_nonacademic": [
+      [
+        -2.2978137603850097,
+        -1.553663733289308,
+        -2.077310846618967,
+        0.14961004205395587,
+        0.16958517487090013,
+        1.0082197920743226
+      ],
+      [
+        -2.7727402776790653,
+        -1.3295679283587023,
+        -2.0248370922792014,
+        0.1418957977051355,
+        0.2669188954225997,
+        0.8586943378929935
+      ],
+      [
+        -2.6667609124782423,
+        -1.5773486571641093,
+        -2.341868813245115,
+        0.14509682012492306,
+        0.1484214745375704,
+        1.0675428160099358
+      ],
+      [
+        -2.4780616740692714,
+        -1.491392417513382,
+        -2.0714077798268176,
+        0.03693152124755988,
+        0.16904159855206086,
+        1.0698927052746394
+      ],
+      [
+        -2.234505813156233,
+        -1.3221669759717294,
+        -1.8533421391751617,
+        0.256591243059508,
+        0.1195985950683134,
+        0.8216180336497441
+      ]
+    ]
+  },
+  "holdout": {
+    "academic_only": {
+      "brier": 0.1804153635796627,
+      "log_loss": 0.5434752777514787
+    },
+    "with_nonacademic": {
+      "brier": 0.1794251006260547,
+      "log_loss": 0.5395511949696596
+    }
+  },
+  "grouped_oof": {
+    "academic_only": {
+      "brier": 0.19388700335019593,
+      "log_loss": 0.5784067515850297
+    },
+    "with_nonacademic": {
+      "brier": 0.1914457549292694,
+      "log_loss": 0.5702003333532805
+    }
+  },
+  "final_coefficients": {
+    "academic_only": [
+      -1.5658582488057873,
+      -0.5690112555249778,
+      -1.1933548058758667,
+      0.17332013958594195,
+      0.19300286013169776
+    ],
+    "with_nonacademic": [
+      -2.535939202842967,
+      -1.5147416294819103,
+      -2.1303178698984144,
+      0.1414760344289468,
+      0.17001985944614117,
+      1.0322395094915973
+    ]
+  },
+  "coefficient_order": [
+    "Yale University intercept",
+    "University of Southern California intercept",
+    "Brown University intercept",
+    "sat_per_100",
+    "uw_gpa_per_0_1",
+    "leadership_reported"
+  ],
+  "positive_slopes_in_all_fits": true,
+  "per_school": {
+    "130794": {
+      "holdout_n": 40,
+      "holdout_accepted": 4,
+      "holdout": {
+        "academic_only": {
+          "brier": 0.1066091471489798,
+          "log_loss": 0.37718514636625733
+        },
+        "with_nonacademic": {
+          "brier": 0.1060964303502189,
+          "log_loss": 0.37463943941797934
+        }
+      },
+      "grouped_oof": {
+        "academic_only": {
+          "brier": 0.16431224418790788,
+          "log_loss": 0.5143417334372983
+        },
+        "with_nonacademic": {
+          "brier": 0.16286815117266798,
+          "log_loss": 0.508178345152804
+        }
+      },
+      "incremental_screen_passed": true
+    },
+    "123961": {
+      "holdout_n": 32,
+      "holdout_accepted": 12,
+      "holdout": {
+        "academic_only": {
+          "brier": 0.2321819467745559,
+          "log_loss": 0.660955431791161
+        },
+        "with_nonacademic": {
+          "brier": 0.23287737684877025,
+          "log_loss": 0.6604806294864763
+        }
+      },
+      "grouped_oof": {
+        "academic_only": {
+          "brier": 0.23805335248573448,
+          "log_loss": 0.6782212741496565
+        },
+        "with_nonacademic": {
+          "brier": 0.23458645424387203,
+          "log_loss": 0.6680189369789755
+        }
+      },
+      "incremental_screen_passed": false
+    },
+    "217156": {
+      "holdout_n": 39,
+      "holdout_accepted": 12,
+      "holdout": {
+        "academic_only": {
+          "brier": 0.21363890191275842,
+          "log_loss": 0.6176352861140173
+        },
+        "with_nonacademic": {
+          "brier": 0.21077571529032468,
+          "log_loss": 0.6094673056755333
+        }
+      },
+      "grouped_oof": {
+        "academic_only": {
+          "brier": 0.18797643523439758,
+          "log_loss": 0.5619614115224777
+        },
+        "with_nonacademic": {
+          "brier": 0.18532686893477085,
+          "log_loss": 0.5532354063879515
+        }
+      },
+      "incremental_screen_passed": true
+    }
+  },
+  "status": "screen_complete_requires_review"
+}

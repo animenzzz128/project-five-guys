@@ -1,0 +1,30 @@
+.outlook-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 1.25rem; }
+.outlook-card { border: 1px solid var(--line, #999); border-radius: 1.2rem; padding: clamp(1rem, 3vw, 2rem); margin-bottom: 1.25rem; }
+.outlook-card h2 { margin-top: 0; font-size: 1.35rem; }
+.outlook-card h3 { margin-top: 1.15rem; }
+.outlook-card p { margin: .65rem 0; }
+.outlook-actions { display: flex; flex-wrap: wrap; gap: .5rem; margin: 1rem 0; }
+.outlook-details { margin: 1rem 0; }
+.outlook-details summary { cursor: pointer; font-weight: 650; }
+.outlook-number { font-size: clamp(2.5rem, 6vw, 4rem); font-weight: 750; margin: .5rem 0; }
+.outlook-status { font-size: 1.5rem; font-weight: 700; }
+.outlook-facts { margin: 0; }
+.outlook-facts > div { padding: 1rem 0; border-bottom: 1px solid var(--line, #999); }
+.outlook-facts > div:last-child { border-bottom: 0; }
+.outlook-facts dt { font-weight: 700; }
+.outlook-facts dd { margin: .5rem 0 0; }
+.outlook-facts dd p { margin-bottom: 0; }
+.outlook-table { overflow-x: auto; }
+.outlook-table table { width: 100%; border-collapse: collapse; }
+.outlook-table th, .outlook-table td { text-align: left; padding: .8rem; border-bottom: 1px solid var(--line, #999); }
+.outlook-table caption { text-align: left; margin-bottom: 1rem; }
+.outlook-form { max-width: 42rem; }
+.outlook-form > div { margin: 1.5rem 0; }
+.outlook-form label { display: block; font-weight: 650; margin-bottom: .5rem; }
+.outlook-form input[type=number] { width: 100%; max-width: 20rem; padding: .65rem; border: 1px solid var(--line, #999); border-radius: .5rem; color: inherit; background: var(--card, transparent); }
+.outlook-form input[type=checkbox] { width: 1.3rem; height: 1.3rem; }
+.outlook-scroll-note { display: none; }
+@media (max-width: 650px) {
+  .outlook-grid { grid-template-columns: 1fr; gap: 0; }
+  .outlook-scroll-note { display: block; font-size: .875rem; }
+}

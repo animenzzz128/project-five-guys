@@ -1,0 +1,58 @@
+{
+  "version": "nonacademic-candidate-v1",
+  "input_sha256": "674e0a21e3428ced2f90bcdc54d4ae134e74a4e1105171b62c4a1c1f1234072c",
+  "features": [
+    "sat_per_100",
+    "uw_gpa_per_0_1",
+    "leadership_reported",
+    "national_honor_reported"
+  ],
+  "school_counts": {
+    "130794": {
+      "name": "Yale University",
+      "n": 91,
+      "accepted": 17,
+      "rejected": 74,
+      "eligible": false
+    },
+    "123961": {
+      "name": "University of Southern California",
+      "n": 69,
+      "accepted": 28,
+      "rejected": 41,
+      "eligible": false
+    },
+    "217156": {
+      "name": "Brown University",
+      "n": 81,
+      "accepted": 25,
+      "rejected": 56,
+      "eligible": true
+    }
+  },
+  "runtime_changed": false,
+  "interpretation": "exploratory mixed historical self-report sample; not current calibration",
+  "split": {
+    "seed": 656,
+    "holdout_fraction": 0.25,
+    "grouped_folds": 5
+  },
+  "penalty": "0.5 * sum(shared_slopes**2); free school intercepts",
+  "applications": 81,
+  "anonymous_groups": 81,
+  "reported_positive_counts": [
+    75,
+    78
+  ],
+  "feature_group_support": {
+    "leadership_reported": {
+      "0": 6,
+      "1": 75
+    },
+    "national_honor_reported": {
+      "0": 3,
+      "1": 78
+    }
+  },
+  "status": "insufficient_feature_variation"
+}

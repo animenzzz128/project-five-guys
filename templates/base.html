@@ -35,11 +35,11 @@
       <nav class="nav-links" aria-label="Main">
         {% block nav_links %}
           {% with here=request.resolver_match.url_name %}
-          <a href="{% url 'colleges' %}"{% if here == "colleges" or here == "college_detail" or here == "similar_colleges" %} aria-current="page"{% endif %}>Colleges</a>
+          <a href="{% url 'colleges' %}"{% if here == "colleges" or here == "college_detail" or here == "similar_colleges" or here == "admission_outlook" or here == "admission_lab" or here == "activity_outlook" %} aria-current="page"{% endif %}>Colleges</a>
           {% if user.is_authenticated %}
             <a href="{% url 'shortlist' %}"{% if here == "shortlist" %} aria-current="page"{% endif %}>Shortlist</a>
             <a href="{% url 'ai_chat' %}"{% if here == "ai_chat" or here == "ai_notes" %} aria-current="page"{% endif %}><span class="nowrap">Ask AI</span></a>
-            <a href="{% url 'profile' %}"{% if here == "profile" or here == "profile_edit" %} aria-current="page"{% endif %}>Profile</a>
+            <a href="{% url 'profile' %}"{% if here == "profile" or here == "profile_edit" or here == "admission_experiments" %} aria-current="page"{% endif %}>Profile</a>
             <a href="{% url 'dashboard' %}"{% if here == "dashboard" %} aria-current="page"{% endif %}>Dashboard</a>
           {% endif %}
           {% endwith %}

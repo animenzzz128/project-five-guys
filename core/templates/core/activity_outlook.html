@@ -1,0 +1,39 @@
+{% extends "core/college_base.html" %}{% load static %}
+{% block title %}Activity-aware experiment · {{ school.name }}{% endblock %}
+{% block extra_head %}{{ block.super }}<link rel="stylesheet" href="{% static 'core/admissions.css' %}">{% endblock %}
+{% block content %}
+<a class="back-link" href="{% url 'admission_outlook' school.unitid %}">← {{ school.name }} admission evidence</a>
+<header class="page-head"><div><h1>Include activity evidence</h1><p>{{ school.name }} · An optional historical sample experiment</p></div></header>
+<section class="outlook-card" aria-labelledby="scope-title">
+  <h2 id="scope-title">A reported role, not an overall activity score</h2>
+  <p>This model adds one narrow factor: whether your saved activities explicitly report a leadership role. It does not grade the quality of your activities or honors.</p>
+  <p><strong>This is not your current admission probability.</strong> It uses self-reported public posts from 2020–2024; most application years, GPA scales and score-submission decisions were not independently verified.</p>
+  <p>It uses different cases and newly fitted coefficients from the 2019 academic-only experiment. Differences between those two outputs cannot be attributed just to your activities.</p>
+</section>
+<section class="outlook-card" aria-labelledby="result-title">
+  <h2 id="result-title">Estimated admission probability</h2>
+  <p class="source-line">Experimental model — not yet validated as your current admission probability.</p>
+  {% if experiment.status == "ready" %}
+    <p class="outlook-number">{{ experiment.sample_percent|floatformat:0 }}%</p>
+    <p>Estimated range: <strong>{{ experiment.range_low|floatformat:0 }}–{{ experiment.range_high|floatformat:0 }}%</strong></p>
+    <p class="source-line">The range shows variation between model fits, not a validated interval for your personal admission chance.</p>
+    <h3>What the model used</h3>
+    <p>SAT {{ experiment.sat }} · Unweighted GPA {{ experiment.gpa }} · Reported leadership indicator E = {{ experiment.role }}.</p>
+    {% if experiment.role %}<p>An explicit role was recognized in your saved activities. Examples include a captain, founder, president or primary caregiver.</p>
+    {% else %}<p>No role from the model's limited vocabulary was recognized in the roles you supplied. This does not mean your activities are weak. Check your saved roles and the rule before interpreting the number.</p>{% endif %}
+    <ul>{% for factor in experiment.factors %}<li>{{ factor.label }}: {% if factor.term > 0 %}higher{% elif factor.term < 0 %}lower{% else %}unchanged{% endif %} model output relative to that factor's reference.</li>{% endfor %}</ul>
+    <p>These are associations in reported cases. Adding a title to your profile does not establish a causal increase in admission chances.</p>
+    <details class="outlook-details"><summary>Sample evidence and fitted activity weight</summary>
+      <p>{{ experiment.n }} applications to this school: {{ experiment.accepted }} accepted, {{ experiment.rejected }} rejected. Across all three training schools, only 24 of 290 anonymous groups had no documented role, so the comparison is thin.</p>
+      <p>The shared leadership coefficient is {{ experiment.role_beta|floatformat:4 }} in log-odds units, not probability percentage points. Source coding is a limited rule-based prototype, not verified admissions-office ratings.</p>
+      <p>All three training schools contribute to the shared coefficients. Student display is restricted to Yale and Brown because USC did not improve on both held-out error measures.</p>
+    </details>
+  {% else %}<p role="status">{{ experiment.reason }}</p>{% endif %}
+  <div class="outlook-actions"><a class="key key-primary" href="{% url 'profile_edit' %}#section-activities">Review my activity roles</a><a class="key" href="{% url 'admission_experiments' %}">See covered schools</a></div>
+</section>
+<section class="outlook-card" aria-labelledby="honor-title"><h2 id="honor-title">Why honors have no numerical bonus yet</h2>
+  <p>After requiring usable scores, activity and honor evidence, only Brown met the school-count threshold, and it had just 3 comparison cases without documented national or international recognition. That is too little evidence to estimate an honor weight under our screening rules.</p>
+  <p>Unknown honors are not zero, and an unestimated coefficient does not mean honors have no effect. Essays, course rigor, intended major and application round also remain outside this formula.</p>
+  <p><a href="{{ experiment.source_url }}">Public case source</a> · <a href="{{ experiment.guide_url }}">Exact formula, coding rules and validation</a> · {{ experiment.version }}</p>
+</section>
+{% endblock %}

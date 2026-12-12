@@ -1,0 +1,25 @@
+{% extends "core/college_base.html" %}{% load static %}
+{% block title %}Historical model lab · Admit Compass{% endblock %}
+{% block extra_head %}{{ block.super }}<link rel="stylesheet" href="{% static 'core/admissions.css' %}">{% endblock %}
+{% block content %}
+<a class="back-link" href="{% url 'colleges' %}">← Colleges</a>
+<header class="page-head"><div><h1>Historical model lab</h1><p>Staff research preview · CMU source sample published in 2016</p></div></header>
+<section class="outlook-card"><h2>What this experiment measures</h2>
+  <p>A regularized logistic regression fitted on 67 source records, with 15 separate records held out. GPA scales are mixed and individual application years are unknown. The SAT uses the old 2400 scale.</p>
+  <p><strong>This is not a current CMU prediction and cannot be applied to another college.</strong> It does not read your saved profile. Activities, honors, essays and course rigor have no estimated coefficients.</p>
+  <form method="post" class="outlook-form">{% csrf_token %}
+    {{ form.non_field_errors }}
+    {% for field in form %}<div>{{ field.label_tag }} {{ field }}{% if field.help_text %}<p id="{{ field.auto_id }}_helptext">{{ field.help_text }}</p>{% endif %}{{ field.errors }}</div>{% endfor %}
+    <button class="key key-primary" type="submit">Calculate historical sample output</button>
+  </form>
+</section>
+{% if result %}<section class="outlook-card" role="status"><h2>Historical sample model output</h2>
+  <p class="outlook-number">{{ result.sample_percent|floatformat:1 }}%</p>
+  <p>This is the fitted sample output for the entered historical values, not an individual's admission probability. No defensible personal confidence interval is available.</p>
+  <p>Model version: {{ result.model_version }}. Inputs and results are not saved.</p>
+</section>{% endif %}
+<section class="outlook-card"><h2>Why this remains an experiment</h2>
+  <p>The SAT coefficient is unstable and near zero; its sign changes in sensitivity checks. It must not be interpreted as a benefit from lowering SAT. The small, unverified convenience sample cannot establish modern calibration.</p>
+  <p><a href="{{ method_url }}">Read the formula, source audit and validation results</a></p>
+</section>
+{% endblock %}

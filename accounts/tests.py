@@ -238,9 +238,11 @@ class LoginTests(TestCase):
         self.assertContains(response, '<div role="status">')
 
     def test_csrf_is_enforced(self):
+        # An expired token never logs anyone in; it sends them back to a fresh form (#85).
         client = Client(enforce_csrf_checks=True)
         response = client.post(self.url, {"username": "student@example.com", "password": GOOD_PASSWORD})
-        self.assertEqual(response.status_code, 403)
+        self.assertRedirects(response, self.url, fetch_redirect_response=False)
+        self.assertNotIn(SESSION_KEY, client.session)
 
     def test_short_url_without_slash_redirects(self):
         response = self.client.get("/login")
@@ -433,7 +435,8 @@ class DashboardTests(TestCase):
         shortlist = Shortlist.objects.create(user=user, name="My shortlist")
         for unitid, name, rate, average in ((1, "Open State", "0.80", 1100), (2, "Middle College", "0.50", 1390),
                                             (3, "Tiny Elite", "0.05", 1500)):
-            school = Institution.objects.create(unitid=unitid, name=name, state="MA", admission_rate=rate, sat_average=average)
+            school = Institution.objects.create(unitid=unitid, name=name, state="MA", admission_rate=rate,
+                                                sat_average=average, data_release="test-import")
             ShortlistItem.objects.create(shortlist=shortlist, institution=school)
         self.client.force_login(user)
         response = self.client.get(self.url)
@@ -476,3 +479,47 @@ class DashboardTests(TestCase):
         self.assertContains(response, 'href="/colleges/"')
         self.assertContains(response, 'href="/shortlist/"')
         self.assertNotContains(response, 'href="/profile/preferences/')
+
+
+class ExpiredFormTests(TestCase):
+    """A form sent with an old CSRF token (#85): no bare 403 page, and nothing happens."""
+
+    def setUp(self):
+        self.client = Client(enforce_csrf_checks=True)
+
+    def notes(self, response):
+        return [str(m) for m in get_messages(response.wsgi_request)]
+
+    def test_login_goes_back_to_login_with_a_note_and_keeps_next(self):
+        response = self.client.post(reverse("login"), {"username": "a@example.com", "password": "x",
+                                                       "next": "/colleges/?state=CT"})
+        self.assertRedirects(response, "/login/?next=%2Fcolleges%2F%3Fstate%3DCT", fetch_redirect_response=False)
+        self.assertIn("This page had expired, so nothing was sent. Please log in again.", self.notes(response))
+        page = self.client.get(response["Location"])
+        self.assertContains(page, "This page had expired")
+        self.assertContains(page, 'name="next" value="/colleges/?state=CT"')
+
+    def test_signup_goes_back_to_signup_and_creates_nobody(self):
+        response = self.client.post(reverse("signup") + "?next=/colleges/", {"email": "new@example.com"})
+        self.assertRedirects(response, "/signup/?next=%2Fcolleges%2F", fetch_redirect_response=False)
+        self.assertIn("This page had expired, so nothing was sent. Please sign up again.", self.notes(response))
+        self.assertFalse(get_user_model().objects.filter(email="new@example.com").exists())
+
+    def test_unsafe_next_is_dropped(self):
+        response = self.client.post(reverse("login"), {"next": "https://evil.example/"})
+        self.assertRedirects(response, "/login/", fetch_redirect_response=False)
+
+    def test_other_pages_show_a_403_in_the_site_layout(self):
+        user = get_user_model().objects.create_user(username="s@example.com", email="s@example.com",
+                                                    password=GOOD_PASSWORD)
+        self.client.force_login(user)
+        response = self.client.post(reverse("logout"))
+        self.assertEqual(response.status_code, 403)
+        self.assertContains(response, "This page had expired", status_code=403)
+        self.assertContains(response, '<main id="main"', status_code=403)
+        self.assertIn(SESSION_KEY, self.client.session)
+
+    def test_login_and_signup_are_never_cached(self):
+        for name in ("login", "signup"):
+            with self.subTest(name):
+                self.assertIn("no-store", Client().get(reverse(name))["Cache-Control"])

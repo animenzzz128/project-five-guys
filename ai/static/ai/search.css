@@ -26,3 +26,7 @@
 .match-reasons li { overflow-wrap: anywhere; }
 .match-reasons li::before { content: "✓ "; color: var(--ok); }
 .relax-list { margin: 10px 0 0; padding-left: 1.2em; }
+/* Condition chips under the box and in the web-only notice (#82, #83). */
+.ai-guide { margin-top: 10px; }
+.ai-guide-label { font-weight: 600; }
+.ai-guide button { padding: 4px 10px; }
