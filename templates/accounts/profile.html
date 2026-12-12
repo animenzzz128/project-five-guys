@@ -48,6 +48,29 @@
     </div>
   </section>
 
+  <section class="profile-strength glass" aria-labelledby="strength-title">
+    <div class="strength-head">
+      <div>
+        <h2 id="strength-title" class="profile-card-title">Profile strength</h2>
+        <p class="muted strength-note">A weighted summary of what you entered, not your chance of admission.</p>
+      </div>
+      <p class="strength-score">{% if strength.score is not None %}<b class="num">{{ strength.score }}</b><small>/ 100</small>{% else %}<span class="muted">Add grades or tests to see a score</span>{% endif %}</p>
+    </div>
+    {% if strength.score is not None %}
+      <p class="strength-coverage">Based on {% widthratio strength.coverage 1 100 %}% of the factors you can supply{% if strength.is_provisional %}: <b>provisional</b>, add more to firm it up{% endif %}.</p>
+    {% endif %}
+    <ul class="strength-factors">
+      {% for f in strength.factors %}
+      <li class="strength-factor is-{{ f.status }}">
+        <span class="sf-name">{{ f.label }} <small>{{ f.weight }}%</small></span>
+        <span class="sf-bar" aria-hidden="true"><span style="width: {{ f.percent|default_if_none:0 }}%"></span></span>
+        <span class="sf-value num">{% if f.percent is not None %}{{ f.percent }}{% elif f.status == "excluded" %}n/a{% else %}–{% endif %}</span>
+        <span class="sf-detail">{% if f.status == "missing" or f.percent == 0 %}<a href="{% url 'profile_edit' %}">{{ f.detail }}</a>{% else %}{{ f.detail }}{% endif %}</span>
+      </li>
+      {% endfor %}
+    </ul>
+  </section>
+
   <div class="profile-grid">
     <section class="profile-card glass" aria-labelledby="academics-title">
       <h2 id="academics-title" class="profile-card-title">Grades</h2>
