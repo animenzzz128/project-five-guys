@@ -91,13 +91,15 @@ class Reply(str):
 
 
 def complete_json(*, task: str, system: str, user: str, schema: dict, user_obj, timeout: float = 15,
-                  attempts: int = 2) -> dict:
+                  attempts: int = 2, model: str | None = None) -> dict:
     """Ask the model for a JSON object matching `schema` and return it.
+
+    `model` overrides OPENROUTER_MODEL / DEFAULT_MODEL for this one task.
 
     Raises AIUnavailable, AIBadOutput or AILimitReached; never returns invalid data.
     """
     return _complete(task=task, system=system, user=user, schema=schema, user_obj=user_obj, timeout=timeout,
-                     attempts=attempts)[0]
+                     attempts=attempts, model=model)[0]
 
 
 def complete_json_cited(*, task: str, system: str, user: str, schema: dict, user_obj, model: str,

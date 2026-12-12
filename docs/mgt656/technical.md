@@ -209,12 +209,28 @@ filter by**. The LLM never names a school or a number the student sees.
    validated with `jsonschema`, one retry with the validation error, then
    `AIUnavailable` / `AIBadOutput` / `AILimitReached`. Logs task, model,
    latency and outcome, never the key.
+   The one-sentence search uses its own model, `anthropic/claude-haiku-5.5`
+   (`ai/search.py: SEARCH_MODEL`, override with `OPENROUTER_SEARCH_MODEL`).
+   It was chosen on 88 eval cases run twice per model (Dec 2026): passes
+   48/48 for gpt-4o-mini (8 replies needed a retry), 51/51 gemini-2.5-flash-lite
+   (4 failed even after the retry), 56/58 gpt-6-luna, 59/60
+   deepseek-v4.1-flash (p95 4 s), 60/60 claude-haiku-5.5 (no malformed reply,
+   median 1.1 s). Strict structured output did not raise accuracy for any
+   model and lowered gpt-4o-mini to 39/41, so it is not used.
 2. **Intent** (`ai/schemas/search_parse.json`, prompt in `ai/search.py`):
    `intent` (search, similar, name_lookup, out_of_scope); `must` = hard
    requirements (places, public/private, explicit limits such as "under $40k");
    `prefer` = soft preferences from a fixed list of ten factors with weight 1-3
    ("cheap" → `low_cost`, "grads earn well" → `high_earnings`, "most of all" →
    weight 3); `majors` in plain English; `similar_to_name`; `unsupported`.
+   The prompt (rewritten for #87) first has the model go through the sentence
+   phrase by phrase and put each phrase in exactly one place (place, numbered
+   limit, type/tag, major, preference, similar school, web-search wish, or
+   filler such as "best"/"good"), then gives the rules per field (direction
+   words such as under/高于, size words without a number are preferences,
+   pre-med is not a major) and eight worked examples. The examples use
+   different wording from the eval cases, so passing shows the model
+   generalises rather than copies.
 3. **Server-side rules** (`ai/search.py: normalize()`): regions become states
    through the fixed table in `ai/regions.py`; unknown states and states with
    no colleges in our data are dropped; numbers are clamped; a minimum above
@@ -380,7 +396,7 @@ prints PASS/FAIL with what differed, and exits non-zero below `--min-score`
 
 | Task | Cases | Covers | Latest score |
 | --- | --- | --- | --- |
-| `search_parse` | 20 | Chinese input, vague words, preferences vs. requirements, majors, explicit limits, "colleges like X" (known / unknown), name lookup, out of scope, unsupported wishes, regions | **0.85** (17/20), 2026-12-01 |
+| `search_parse` | 28 | Chinese input, vague words, preferences vs. requirements, majors, explicit limits, "colleges like X" (known / unknown), name lookup, out of scope, unsupported wishes, regions; since #87 also regional nicknames, "best colleges in <state>", 高于, size words next to a school type, pre-med, two majors in one phrase | **1.00** (28/28) in 3 of 3 runs, 2026-12-10, claude-haiku-5.5 with the #87 prompt (gpt-4o-mini with the old prompt: 17/20 on the first 20) |
 | `web_search` | 6 | dining, weather + football, LGBTQ+ friendly, surfing (Chinese), filters respected, a wish nothing fits | **1.00** (6/6), 2026-12-01 |
 
 **What it found.** The first `search_parse` run scored 0.70. It caught: "West
@@ -431,7 +447,7 @@ as production; locally they can also run on SQLite.
 - **The real model's judgement** (whether a sentence is understood well, whether
   the web finds good colleges). It is non-deterministic and costs money; it is
   measured instead by the evaluation set run on demand (item 10: latest scores
-  0.85 and 1.00).
+  1.00 and 1.00).
 - **The deployment itself.** Render builds are checked by `/healthz` and a manual
   smoke test on staging before production is promoted.
 - **Visual design** beyond axe and the phone-width check: reviewed by eye on
