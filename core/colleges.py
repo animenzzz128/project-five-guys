@@ -39,7 +39,14 @@ LOOKUPS = {"q": "name__icontains", "state": "state__in", "ownership": "ownership
            "tuition_max": "tuition_in_state__lte", "size_min": "enrollment_undergrad__gte",
            "size_max": "enrollment_undergrad__lte", "max_cost": "cost_attendance__lte",
            "min_earnings": "median_earnings_10yr__gte", "min_admit": "admission_rate__gte",
-           "max_admit": "admission_rate__lte", "min_completion": "completion_rate_150__gte"}
+           "max_admit": "admission_rate__lte", "min_completion": "completion_rate_150__gte",
+           # #104: more figures the federal data already has
+           "sat_min": "sat_average__gte", "sat_max": "sat_average__lte",
+           "max_tuition_oos": "tuition_out_of_state__lte", "max_debt": "median_debt__lte",
+           "min_retention": "retention_rate__gte"}
+DEGREES = {"bachelor": Institution.PredominantDegree.BACHELOR, "associate": Institution.PredominantDegree.ASSOCIATE}
+DEGREE_LABELS = {"bachelor": "Mainly bachelor's degrees", "associate": "Mainly associate degrees"}
+MAX_CITIES = 5
 
 
 class TextListField(forms.Field):
@@ -55,6 +62,48 @@ class TextListField(forms.Field):
             if item and item not in cleaned:
                 cleaned.append(item)
         return cleaned[:5]
+
+
+# The federal data spells the same city both ways ("Saint Louis" and "St. Louis", MO), so a city matches every spelling.
+CITY_PREFIXES = (("saint ", "st. ", "st "), ("fort ", "ft. ", "ft "), ("mount ", "mt. ", "mt "))
+
+
+def city_spellings(city):
+    """`city` in lower case plus its Saint / St. / St, Fort / Ft. and Mount / Mt. spellings."""
+    city = city.lower()
+    for prefixes in CITY_PREFIXES:
+        for prefix in prefixes:
+            if city.startswith(prefix):
+                rest = city[len(prefix):]
+                return [other + rest for other in prefixes]
+    return [city]
+
+
+def city_query(city, state):
+    """A Q for schools in `city`, `state`, under any spelling of the city."""
+    query = Q()
+    for spelling in city_spellings(city):
+        query |= Q(city__iexact=spelling)
+    return query & Q(state=state)
+
+
+class CityListField(forms.Field):
+    """A repeated `city=<City>, <ST>` parameter (#104). Cleans to [(city, ST)]; the state is required because
+    many city names exist in several states (Portland, OR and Portland, ME)."""
+
+    widget = forms.MultipleHiddenInput
+
+    def to_python(self, value):
+        values = value if isinstance(value, (list, tuple)) else ([value] if value else [])
+        cleaned = []
+        for item in values:
+            city, _, state = " ".join(str(item).replace("\x00", "").split()).rpartition(",")
+            city, state = city.strip()[:120], state.strip().upper()
+            if not city or len(state) != 2 or not state.isalpha():
+                raise forms.ValidationError("Enter each city as City, ST (for example New Haven, CT).")
+            if (city.lower(), state) not in [(known.lower(), code) for known, code in cleaned]:
+                cleaned.append((city, state))
+        return cleaned[:MAX_CITIES]
 
 
 class CollegeFilters(forms.Form):
@@ -88,6 +137,16 @@ class CollegeFilters(forms.Form):
     similar_to = forms.IntegerField(required=False, min_value=0, max_value=2147483647, widget=forms.HiddenInput)
     tag = forms.MultipleChoiceField(required=False, choices=[(name, tag.label) for name, tag in TAGS.items()],
                                     widget=forms.MultipleHiddenInput)
+    # #104: also hidden; they arrive from the AI search and leave through their chips.
+    city = CityListField(required=False)
+    degree = forms.ChoiceField(required=False, choices=[("", "Any"), *DEGREE_LABELS.items()],
+                               widget=forms.HiddenInput)
+    sat_min = forms.IntegerField(required=False, min_value=400, max_value=1600, widget=forms.HiddenInput)
+    sat_max = forms.IntegerField(required=False, min_value=400, max_value=1600, widget=forms.HiddenInput)
+    max_tuition_oos = forms.IntegerField(required=False, min_value=0, max_value=2147483647, widget=forms.HiddenInput)
+    max_debt = forms.IntegerField(required=False, min_value=0, max_value=2147483647, widget=forms.HiddenInput)
+    min_retention = forms.DecimalField(required=False, min_value=0, max_value=1, max_digits=5, decimal_places=4,
+                                       widget=forms.HiddenInput)
     sort = forms.ChoiceField(label="Sort by", required=False, choices=SORT_CHOICES)
 
     web_interp = None  # set by the view: the viewer's SearchInterpretation named by `web`
@@ -97,7 +156,7 @@ class CollegeFilters(forms.Form):
 
     def clean(self):
         values = super().clean()
-        for low_key, high_key in (("size_min", "size_max"), ("min_admit", "max_admit")):
+        for low_key, high_key in (("size_min", "size_max"), ("min_admit", "max_admit"), ("sat_min", "sat_max")):
             low, high = values.get(low_key), values.get(high_key)
             if low is not None and high is not None and low > high:
                 self.add_error(high_key, "Enter a maximum at least as large as the minimum.")
@@ -117,6 +176,8 @@ class CollegeFilters(forms.Form):
                 query.setlist(field, [state for state in values[field] if state != value])
             elif field in ("major", "tag"):
                 query.setlist(field, [item for item in values[field] if item != value])
+            elif field == "city":
+                query.setlist(field, [f"{city}, {state}" for city, state in values[field] if (city, state) != value])
             elif field == "prefer":
                 query.setlist(field, [wish for wish in values[field] if wish.partition(":")[0] != value])
             else:
@@ -127,12 +188,22 @@ class CollegeFilters(forms.Form):
             add("q", values["q"])
         for state in values["state"]:
             add("state", compass.STATE_NAMES.get(state, state), state)
+        for city, state in values["city"]:
+            add("city", f"City: {city}, {state}", (city, state))
         if values["ownership"]:
             add("ownership", Institution.Ownership(values["ownership"]).label)
+        if values["degree"]:
+            add("degree", DEGREE_LABELS[values["degree"]])
         for field, label in (("tuition_max", "Tuition ≤ ${:,}"), ("size_min", "Students ≥ {:,}"),
                              ("size_max", "Students ≤ {:,}"), ("max_cost", "Cost ≤ ${:,}"),
                              ("min_earnings", "Earnings ≥ ${:,}"), ("min_admit", "Admission ≥ {:.0%}"),
-                             ("max_admit", "Admission ≤ {:.0%}"), ("min_completion", "Graduation ≥ {:.0%}")):
+                             ("max_admit", "Admission ≤ {:.0%}"), ("min_completion", "Graduation ≥ {:.0%}"),
+                             # fewer than half the schools report an SAT average, so the chip says who is left
+                             ("sat_min", "SAT ≥ {:,} (schools reporting SAT)"),
+                             ("sat_max", "SAT ≤ {:,} (schools reporting SAT)"),
+                             ("max_tuition_oos", "Out-of-state tuition ≤ ${:,}"),
+                             ("max_debt", "Median debt ≤ ${:,}"),
+                             ("min_retention", "Retention ≥ {:.0%}")):
             if values[field] is not None:
                 add(field, label.format(values[field]))
         for major in values["major"]:
@@ -190,8 +261,17 @@ def _candidates(schools, values):
     """
     if values.get("web_rows") is not None:
         schools = schools.filter(pk__in=list(values["web_rows"]))
-    schools = schools.filter(**{lookup: values[key] for key, lookup in LOOKUPS.items()
-                                if values[key] not in (None, "", [])})
+    lookups = {key: lookup for key, lookup in LOOKUPS.items() if values[key] not in (None, "", [])}
+    if values["city"]:  # a place list: any named city or any named state ("Boston or anywhere in Maine")
+        place = Q()
+        for city, state in values["city"]:
+            place |= city_query(city, state)
+        if lookups.pop("state", None):
+            place |= Q(state__in=values["state"])
+        schools = schools.filter(place)
+    schools = schools.filter(**{lookup: values[key] for key, lookup in lookups.items()})
+    if values["degree"]:
+        schools = schools.filter(predominant_degree=DEGREES[values["degree"]])
     if values["tag"]:
         schools = schools.filter(tag_query(values["tag"]))
     if values["major"]:  # any of the named fields, as a federal bachelor's program
@@ -265,7 +345,10 @@ def must_reasons(school, values, majors=None):
     Only called for schools that passed the filters, so every compared figure is reported.
     """
     reasons = []
-    if values["state"]:
+    cities = [(spelling, state) for city, state in values["city"] for spelling in city_spellings(city)]
+    if cities and ((school.city or "").lower(), school.state) in cities:
+        reasons.append(f"In {school.city}, {school.state}")
+    elif values["state"] or values["city"]:
         reasons.append(f"In {school.state}")
     if values["ownership"]:
         reasons.append(school.get_ownership_display())
@@ -281,6 +364,16 @@ def must_reasons(school, values, majors=None):
         reasons.append(f"Earnings ${school.median_earnings_10yr:,} ≥ ${values['min_earnings']:,}")
     if values["min_completion"] is not None:
         reasons.append(f"Graduation rate {float(school.completion_rate_150):.0%} ≥ {float(values['min_completion']):.0%}")
+    if values["degree"]:
+        reasons.append(DEGREE_LABELS[values["degree"]])
+    if values["sat_min"] is not None or values["sat_max"] is not None:
+        reasons.append(f"SAT average {school.sat_average:,}")
+    if values["max_tuition_oos"] is not None:
+        reasons.append(f"Out-of-state tuition ${school.tuition_out_of_state:,} ≤ ${values['max_tuition_oos']:,}")
+    if values["max_debt"] is not None:
+        reasons.append(f"Median debt ${school.median_debt:,} ≤ ${values['max_debt']:,}")
+    if values["min_retention"] is not None:
+        reasons.append(f"Retention {float(school.retention_rate):.0%} ≥ {float(values['min_retention']):.0%}")
     offered = values["major"] if majors is None else majors.get(school.pk, [])
     if offered:  # only the requested majors this school actually offers (the filter needs any one of them)
         reasons.append("Offers " + " / ".join(offered))
