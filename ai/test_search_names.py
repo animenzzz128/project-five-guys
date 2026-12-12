@@ -95,6 +95,26 @@ class PageTests(Data):
         parts = urlsplit(response["Location"])
         return parts.path, parse_qs(parts.query)
 
+    def test_direct_name_alias_filters_before_substring_matches(self):
+        Institution.objects.create(unitid=14, name="Mitchell College", state="CT", data_release="Federal")
+        for query in ("MIT", "mit", "  MIT  "):
+            with self.subTest(query=query):
+                page = self.client.get("/colleges/", {"q": query, "sort": "cost"})
+                self.assertEqual([school.unitid for school in page.context["page"]], [12])
+                self.assertEqual(page.context["form"].cleaned_data["sort"], "cost")
+        filtered = self.client.get("/colleges/", {"q": "MIT", "state": "CT"})
+        self.assertEqual(list(filtered.context["page"]), [])  # keep other hard requirements
+
+    def test_alias_fallback_when_ai_is_unavailable(self):
+        with fake_ai([AIUnavailable("down")]):
+            response = self.client.post("/colleges/ask/", {"text": "MIT"})
+        page = self.client.get(response["Location"])
+        self.assertEqual([school.unitid for school in page.context["page"]], [12])
+        Institution.objects.filter(unitid=13).delete()  # fallback must not rely on Smith matching "mit"
+        with fake_ai([AIUnavailable("down")]):
+            response = self.client.post("/colleges/ask/", {"text": "MIT"})
+        self.assertEqual([school.unitid for school in self.client.get(response["Location"]).context["page"]], [12])
+
     def test_like_x_sends_the_student_to_ask_ai(self):
         path, query = self.ask({"intent": "similar", "similar_to_name": "Yale"}, "colleges like Yale")
         self.assertEqual(set(query), {"interp", "list"})  # no filters, and no list of every college

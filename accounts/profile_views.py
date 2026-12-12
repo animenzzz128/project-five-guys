@@ -1,6 +1,6 @@
 """Academic profile pages (#55). Owner: E, in B's accounts app.
 
-/profile/       read my profile, by section, with a completeness meter
+/profile/       read my profile, by section, with a completeness meter and strength score (#112)
 /profile/edit/  edit it: one form plus activity and honor rows
 /profile/import/ upload a resume; the AI pre-fills the edit form to review (#56)
 
@@ -22,6 +22,7 @@ from ai.resume import extract_resume
 from .models import AcademicProfile
 from .profile_choices import MAX_ACTIVITIES, MAX_HONORS
 from .profile_forms import AcademicProfileForm, ActivityFormSet, HonorFormSet
+from .profile_score import score_profile
 from .resume_import import ResumeError, prefill, read_resume_text
 
 
@@ -38,11 +39,13 @@ def profile(request):
     context = {"academic": academic}
     if academic:
         majors = academic.intended_majors or []
+        activities, honors = list(academic.activities.all()), list(academic.honors.all())
         context.update(
             sections=academic.sections(),
             completeness=academic.completeness,
-            activities=list(academic.activities.all()),
-            honors=list(academic.honors.all()),
+            activities=activities,
+            honors=honors,
+            strength=score_profile(academic, activities, honors),
             majors=[(major, majors_search_url([major])) for major in majors],
             all_majors_url=majors_search_url(majors),
         )

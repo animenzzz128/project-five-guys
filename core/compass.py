@@ -15,6 +15,9 @@ Nothing here touches the network or the database; it only reads fields.
 
 import math
 from bisect import bisect_left, bisect_right
+from contextvars import ContextVar
+
+from .admissions import test_blind
 
 # Clockwise from the top. (key, label)
 AXES = (
@@ -99,6 +102,23 @@ MORE_WORDS = {
 }
 
 _benchmarks = {"stamp": None, "values": {}}
+# Inside a request the data can't change between two cards, so the "has the data changed?" query runs once per
+# request, not once per card (#86). None means no request (shell, tests, commands): then it checks every time.
+_checked_this_request = ContextVar("benchmarks_checked", default=None)
+
+
+class BenchmarksOncePerRequest:
+    """Middleware: lets benchmarks() check its cache once per request."""
+
+    def __init__(self, get_response):
+        self.get_response = get_response
+
+    def __call__(self, request):
+        token = _checked_this_request.set(False)
+        try:
+            return self.get_response(request)
+        finally:
+            _checked_this_request.reset(token)
 
 
 def benchmarks():
@@ -107,6 +127,10 @@ def benchmarks():
 
     from .models import Institution
 
+    if _checked_this_request.get():
+        return _benchmarks["values"]
+    if _checked_this_request.get() is False:
+        _checked_this_request.set(True)
     stamp = tuple(Institution.objects.aggregate(n=Count("pk"), latest=Max("updated_at")).values())
     if _benchmarks["stamp"] != stamp:
         schools = Institution.objects.exclude(data_release=Institution.SAMPLE)
@@ -222,9 +246,9 @@ def viewer(request):
 
         academic = AcademicProfile.for_user(user)
         if academic:
-            if academic.sat_total:
+            if academic.sat_total and not academic.test_optional:
                 sat, source = academic.sat_total, "SAT"
-            elif academic.act_composite in ACT_TO_SAT:
+            elif academic.act_composite in ACT_TO_SAT and not academic.test_optional:
                 sat, source = ACT_TO_SAT[academic.act_composite], f"ACT {academic.act_composite}"
             if not home:
                 home = INTERNATIONAL if academic.citizenship == "international" else academic.state
@@ -267,7 +291,7 @@ def chances(school, who=NOBODY):
     compare = f"Harder to get into than {min(round(share * 100), 99)}% of colleges" if share is not None else ""
     figure = _admit_words(rate)
     sat, average = who["sat"], school.sat_average
-    if sat and average:
+    if sat and average and not test_blind(school) and not school.is_sample:
         gap = sat - average
         where = "right at" if abs(gap) < 20 else f"{abs(gap)} points {'above' if gap > 0 else 'below'}"
         score = "Your SAT" if who["sat_source"] == "SAT" else f"Your {who['sat_source']} (about {sat} on the SAT)"
@@ -283,7 +307,7 @@ def chances(school, who=NOBODY):
                                  ("reach", "A reach for you", 2) if weak else ("target", "A target for you", 3))
         else:
             tier, word, level = ("target", "A target for you", 3) if weak else ("likely", "Likely for you", 5 if strong else 4)
-        return {**row, "level": level, "word": word, "compare": basis, "figure": "from test scores and admit rate only",
+        return {**row, "level": level, "word": word, "compare": basis, "figure": "rough planning heuristic; not a probability",
                 "levels": "1" * level + "0" * (5 - level), "personal": True, "tier": tier}
     if not who["sat"]:
         row["hint"] = "profile" if who["signed_in"] else "signup"

@@ -34,6 +34,7 @@
     </ul>
 
     <div class="school-actions">
+      <a class="key" href="{% url 'admission_outlook' school.unitid %}">Admission outlook</a>
       <a class="key key-primary" href="{% url 'similar_colleges' school.unitid %}">Find colleges like this<span class="visually-hidden">: {{ school.name }}</span></a>
       {% if school.school_url %}<a class="key" href="{% if 'http' not in school.school_url %}https://{% endif %}{{ school.school_url }}" rel="noopener">College website</a>{% endif %}
     </div>

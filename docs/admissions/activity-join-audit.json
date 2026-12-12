@@ -1,0 +1,35 @@
+{
+  "input_sha256": {
+    "features": "01d3ff96c3129a9275819a0c18496ebd31186307325c670be0d9b2ff3d0b9da0",
+    "outcomes": "6efbc507368ef158127dcfabfb1a5440ad05475615839fd40ef2de6d6082bd37"
+  },
+  "feature_posts": 924,
+  "modes": {
+    "leadership": {
+      "cases": 422,
+      "groups": 290,
+      "explicit_gpa_scale_cases": 12,
+      "unknown_cycle_cases": 413,
+      "dropped": {
+        "no_feature_record": 35,
+        "unknown_leadership": 36,
+        "identical_group_school_duplicates": 0
+      },
+      "case_file_sha256": "5b40d3b30eaa4fdfac73cdc02dbc365333d78f0024dd5fc8dc9d80c7be464287"
+    },
+    "leadership_and_honor": {
+      "cases": 241,
+      "groups": 156,
+      "explicit_gpa_scale_cases": 11,
+      "unknown_cycle_cases": 235,
+      "dropped": {
+        "unknown_honor": 181,
+        "no_feature_record": 35,
+        "unknown_leadership": 36,
+        "identical_group_school_duplicates": 0
+      },
+      "case_file_sha256": "674e0a21e3428ced2f90bcdc54d4ae134e74a4e1105171b62c4a1c1f1234072c"
+    }
+  },
+  "scope": "Yale/USC/Brown self-reported historical outcomes; unknown cycles are not confirmed years"
+}

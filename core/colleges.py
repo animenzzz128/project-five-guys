@@ -151,6 +151,14 @@ class CollegeFilters(forms.Form):
 
     web_interp = None  # set by the view: the viewer's SearchInterpretation named by `web`
 
+    def clean_q(self):
+        # Normalize aliases before substring filtering, including direct/sidebar
+        # requests and the unavailable-AI fallback (#109).
+        from ai.names import ALIASES
+
+        name = self.cleaned_data["q"]
+        return ALIASES.get(" ".join(name.split()).lower(), name)
+
     def clean_prefer(self):
         return [prefer_param(name, weight) for name, weight in parse_prefer(self.cleaned_data["prefer"])]
 

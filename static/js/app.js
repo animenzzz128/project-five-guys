@@ -534,6 +534,30 @@
   input.addEventListener("blur", function () { clearInterval(timer); timer = setInterval(flip, 2800); });
 })();
 
+// Condition chips under the describe bar (#82, #83): a click adds an example
+// phrase the search can filter on, so people see what makes results precise.
+// Without this script the chips would do nothing, so they start hidden.
+(function () {
+  "use strict";
+  var input = document.getElementById("ai-search-text");
+  var guides = document.querySelectorAll("[data-ask-guide]");
+  if (!input || !guides.length) return;
+  guides.forEach(function (guide) { guide.hidden = false; });
+  document.addEventListener("click", function (event) {
+    var chip = event.target.closest("[data-ask-add]");
+    if (!chip) return;
+    var phrase = chip.getAttribute("data-ask-add");
+    var text = input.value.trim().replace(/[,，]\s*$/, "");
+    if (text.toLowerCase().indexOf(phrase.toLowerCase()) === -1) {
+      text = text ? text + ", " + phrase : phrase;
+    }
+    input.value = text.slice(0, input.maxLength > 0 ? input.maxLength : text.length);
+    input.dispatchEvent(new Event("input", { bubbles: true })); // hides the rotating hint
+    input.focus();
+    input.setSelectionRange(input.value.length, input.value.length);
+  });
+})();
+
 // Shortlist: pick two to four schools to compare. The boxes and the bar are a
 // plain form, so it works without this. The script counts the picks, stops at
 // four, and only shows the bar once something is picked.

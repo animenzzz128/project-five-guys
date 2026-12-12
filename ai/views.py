@@ -11,6 +11,7 @@ from core.models import Institution
 
 from .client import AIBadOutput, AILimitReached, AIUnavailable
 from .models import SearchInterpretation
+from .names import ALIASES
 from .search import MAX_NAME, MAX_TEXT, available_states, normalize, parse_sentence, readings, relax, shown_schools
 from .usage import daily_limit
 
@@ -54,7 +55,7 @@ def ask(request):
         # Fall back to a name search only when the words really are part of a
         # college's name ("Michigan"). A whole sentence is not a name, and
         # searching for it would just come back empty.
-        name = text[:MAX_NAME]
+        name = ALIASES.get(" ".join(text.split()).lower(), text)[:MAX_NAME]
         if Institution.objects.filter(name__icontains=name).exists():
             messages.info(request, UNAVAILABLE)
             return _colleges({"q": name})

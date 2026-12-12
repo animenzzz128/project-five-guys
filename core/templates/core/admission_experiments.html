@@ -1,0 +1,32 @@
+{% extends "core/college_base.html" %}{% load static %}
+{% block title %}Admission estimates · Admit Compass{% endblock %}
+{% block extra_head %}{{ block.super }}<link rel="stylesheet" href="{% static 'core/admissions.css' %}">{% endblock %}
+{% block content %}
+<a class="back-link" href="{% url 'profile' %}">← My profile</a>
+<header class="page-head"><div><p class="label">Experimental model</p><h1>Explore your admission estimates</h1><p>Your saved SAT and GPA, three schools, and the limits of the evidence.</p></div></header>
+<section class="outlook-card" aria-labelledby="scope-title">
+  <h2 id="scope-title">How to read your estimates</h2>
+  <p>These experimental estimates are not yet validated as your current admission probabilities.</p>
+  <p>This small, self-selected survey is not representative of today's applicants. The model estimates reported acceptance within that source sample. It cannot account for the complete application, changed policies or selection bias.</p>
+  <p>Change your saved profile to refresh these results. Your profile stays private and does not retrain the model.</p>
+  <a class="key key-primary" href="{% url 'profile_edit' %}">Update my profile</a>
+</section>
+{% if unavailable %}<p class="outlook-card" role="status">The experiment is temporarily unavailable. No estimate has been substituted.</p>{% endif %}
+<div class="outlook-grid">
+{% for row in rows %}
+  <section class="outlook-card" aria-labelledby="school-{{ forloop.counter }}">
+    <h2 id="school-{{ forloop.counter }}">{{ row.name }}</h2>
+    <p>{{ row.n }} usable historical applications · 2019 A2C self-reports</p>
+    {% if row.experiment.status == "ready" %}
+      <p>Estimated admission probability · Experimental</p><p class="outlook-number">{{ row.experiment.sample_percent|floatformat:0 }}%</p>
+      <p>Estimated range: <strong>{{ row.experiment.range_low|floatformat:0 }}–{{ row.experiment.range_high|floatformat:0 }}%</strong></p>
+      <p class="source-line">Not yet validated as your current admission probability. The range shows variation between model fits, not a validated interval for your personal chance.</p>
+    {% elif row.experiment %}<p>{{ row.experiment.reason }}</p>
+    {% else %}<p>This school's data is not available yet.</p>{% endif %}
+    {% if row.school %}<a class="key" href="{% url 'admission_outlook' row.school.unitid %}">Explore {{ row.name }} evidence</a>{% endif %}
+    {% if row.school.unitid == 130794 or row.school.unitid == 217156 %}<p><a href="{% url 'activity_outlook' row.school.unitid %}">Try the activity-aware experiment</a> · Different historical cases; honors are not weighted.</p>{% endif %}
+  </section>
+{% endfor %}
+</div>
+<p><a href="{{ guide_url }}">Data, formula, validation and limitations</a>. SAT1600 and unweighted 4.0 GPA only. Missing, unsupported or out-of-range information never becomes a zero.</p>
+{% endblock %}

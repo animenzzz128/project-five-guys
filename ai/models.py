@@ -53,6 +53,11 @@ class SearchInterpretation(models.Model):
 
         return phrases_from(self.raw_json or {})
 
+    @property
+    def web_only(self):
+        """True when only web sources back the results: wishes were looked up, but no filter was set (#83)."""
+        return bool(self.web_status) and not self.params
+
     class Meta:
         ordering = ("-created_at",)
 
