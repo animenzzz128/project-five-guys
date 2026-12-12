@@ -12,7 +12,7 @@
         <span class="ask-input">
           <input id="ai-search-text" name="text" type="text" maxlength="300" autocomplete="off" placeholder="Describe your ideal college…" value="{% if interp %}{{ interp.text }}{% else %}{{ request.session.ai_search_text|default:"" }}{% endif %}">
           {# While the box is empty, examples flip past one at a time to show what a sentence can look like (app.js). #}
-          <span class="ask-hint" aria-hidden="true" data-ask-hints="Describe your ideal college…|A small public college in Massachusetts|Big public universities under $15,000 a year|A private college in Texas where most students graduate|A college like Michigan, but cheaper" hidden><span class="ask-hint-line">Describe your ideal college…</span></span>
+          <span class="ask-hint" aria-hidden="true" data-ask-hints="Describe your ideal college…|A small public college in Massachusetts|Big public universities under $15,000 a year|A private college in Texas where most students graduate|Four-year colleges in Ohio where graduates leave with little debt" hidden><span class="ask-hint-line">Describe your ideal college…</span></span>
         </span>
         <button class="ask-go" type="submit">Search</button>
       </form>
