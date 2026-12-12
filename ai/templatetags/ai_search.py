@@ -54,8 +54,7 @@ SEARCH_GUIDE = (
     ("Graduation rate", "graduation rate above 80%"),
     ("Earnings", "where graduates earn over $70,000"),
     ("Campus type", "a liberal arts college"),
-    ("Like a school", "like Michigan"),
-)
+)  # no "like a school": the search sends "colleges like X" to Ask AI (#109)
 
 
 @register.simple_tag
