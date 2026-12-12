@@ -10,9 +10,11 @@ Locally, install the browser once with `playwright install chromium`.
 """
 
 import os
+from pathlib import Path
 
 from axe_playwright_python.sync_playwright import Axe
 from django.contrib.staticfiles.testing import StaticLiveServerTestCase
+from django.contrib.auth import get_user_model
 from django.test import tag
 from playwright.sync_api import sync_playwright
 
@@ -26,6 +28,7 @@ PUBLIC_PAGES = [
     # College search, a college, and "Find similar" (#7, #16). AccessibilityTests
     # creates the schools these need (see COLLEGES below).
     "/colleges/", "/colleges/1001/", "/colleges/1001/similar/",
+    "/colleges/1001/admissions/",
 ]
 
 # Small fixture for the college pages: enough reported figures that
@@ -159,3 +162,121 @@ class AccessibilityTests(BrowserTestCase):
                         line += f" on {new_targets}"
                         failures.append(line)
         self.assertEqual(failures, [], "\n".join(failures))
+
+
+class AdmissionFlowTests(BrowserTestCase):
+    def test_activity_experiment_uses_ordinary_students_saved_roles(self):
+        from accounts.models import AcademicProfile, Activity, ApplicantType, Profile
+
+        student = get_user_model().objects.create_user("activity-browser")
+        Profile.objects.create(user=student, applicant_type=ApplicantType.HIGH_SCHOOL)
+        profile = AcademicProfile.objects.create(user=student, sat_total=1500, gpa_unweighted="3.90")
+        Activity.objects.create(profile=profile, name="Robotics", role="Captain")
+        Institution.objects.create(unitid=130794, name="Yale University", data_release="2026")
+        self.client.force_login(student)
+        cookie = self.client.cookies["sessionid"]
+        self.context.add_cookies([{"name": "sessionid", "value": cookie.value, "url": self.live_server_url}])
+        self.page.goto(self.url("/admissions/"))
+        self.page.get_by_role("link", name="Try the activity-aware experiment", exact=True).click()
+        self.assertEqual(self.page.get_by_text("18%", exact=True).count(), 1)
+        self.assertEqual(self.page.get_by_role("heading", name="Why honors have no numerical bonus yet").count(), 1)
+        violations = Axe().run(self.page).response["violations"]
+        self.assertEqual([v["id"] for v in violations if v["impact"] in BLOCKING_IMPACTS], [])
+        self.page.set_viewport_size({"width": 375, "height": 812})
+        self.assertFalse(self.page.evaluate("document.documentElement.scrollWidth > innerWidth"))
+        preview = os.environ.get("ADMISSIONS_PREVIEW_DIR")
+        if preview:
+            Path(preview).mkdir(parents=True, exist_ok=True)
+            self.page.screenshot(path=str(Path(preview) / "activity-experiment-phone.png"), full_page=True)
+        self.page.get_by_role("link", name="Review my activity roles", exact=True).click()
+        self.page.locator("#id_activities-0-role").fill("Member")
+        self.page.get_by_role("button", name="Save profile", exact=True).click()
+        self.page.goto(self.url("/colleges/130794/admissions/activities/"))
+        self.assertEqual(self.page.get_by_text("7%", exact=True).count(), 1)
+
+    def test_student_profile_to_sample_estimate_and_profile_update(self):
+        from accounts.models import ApplicantType, Profile
+
+        student = get_user_model().objects.create_user("sample-student", password="test-browser-password")
+        Profile.objects.create(user=student, applicant_type=ApplicantType.HIGH_SCHOOL)
+        Institution.objects.create(unitid=130794, name="Yale University", data_release="2026", state="CT")
+        Institution.objects.create(unitid=123961, name="University of Southern California", data_release="2026")
+        Institution.objects.create(unitid=217156, name="Brown University", data_release="2026")
+        self.page.goto(self.url("/login/"))
+        self.page.locator("#id_username").fill("sample-student")
+        self.page.locator("#id_password").fill("test-browser-password")
+        self.page.get_by_role("button", name="Log in", exact=True).click()
+        self.page.goto(self.url("/profile/edit/"))
+        self.page.get_by_label("Unweighted GPA", exact=True).fill("3.90")
+        self.page.get_by_label("SAT total", exact=True).fill("1500")
+        self.page.get_by_role("button", name="Save profile", exact=True).click()
+        self.page.get_by_role("link", name="Explore admission estimates", exact=True).click()
+        self.assertEqual(self.page.get_by_text("21%", exact=True).count(), 1)
+        violations = Axe().run(self.page).response["violations"]
+        self.assertEqual([v["id"] for v in violations if v["impact"] in BLOCKING_IMPACTS], [])
+        self.page.set_viewport_size({"width": 375, "height": 812})
+        self.assertFalse(self.page.evaluate("document.documentElement.scrollWidth > innerWidth"))
+        preview = os.environ.get("ADMISSIONS_PREVIEW_DIR")
+        if preview:
+            Path(preview).mkdir(parents=True, exist_ok=True)
+            self.page.screenshot(path=str(Path(preview) / "student-schools-phone.png"), full_page=True)
+        self.page.get_by_role("link", name="Explore Yale University evidence", exact=True).click()
+        self.assertEqual(self.page.get_by_role("heading", name="Why this number?").count(), 1)
+        self.assertEqual(self.page.get_by_text("Experimental model — not yet validated as your current admission probability.",
+                                             exact=True).count(), 1)
+        violations = Axe().run(self.page).response["violations"]
+        self.assertEqual([v["id"] for v in violations if v["impact"] in BLOCKING_IMPACTS], [])
+        if preview:
+            self.page.set_viewport_size({"width": 1280, "height": 900})
+            self.page.screenshot(path=str(Path(preview) / "student-sat1600-desktop.png"), full_page=True)
+        self.page.set_viewport_size({"width": 375, "height": 812})
+        self.assertFalse(self.page.evaluate("document.documentElement.scrollWidth > innerWidth"))
+        if preview:
+            self.page.screenshot(path=str(Path(preview) / "student-sat1600-phone.png"), full_page=True)
+        self.page.goto(self.url("/profile/edit/"))
+        self.page.get_by_label("Unweighted GPA", exact=True).fill("4.00")
+        self.page.get_by_role("button", name="Save profile", exact=True).click()
+        self.page.get_by_role("link", name="Explore admission estimates", exact=True).click()
+        self.assertEqual(self.page.get_by_text("31%", exact=True).count(), 1)
+
+    def test_ucla_phone_view_and_staff_historical_calculator(self):
+        Institution.objects.create(unitid=110662, name="University of California-Los Angeles", state="CA",
+                                   data_release="2026", admission_rate="0.09")
+        self.page.set_viewport_size({"width": 375, "height": 812})
+        self.page.goto(self.url("/colleges/110662/admissions/"))
+        self.assertEqual(self.page.get_by_role("cell", name="6.78%", exact=True).count(), 1)
+        self.assertFalse(self.page.evaluate("document.documentElement.scrollWidth > innerWidth"))
+        self.assertEqual(self.page.get_by_text("Not yet validated", exact=True).count(), 1)
+        preview = os.environ.get("ADMISSIONS_PREVIEW_DIR")
+        if preview:
+            Path(preview).mkdir(parents=True, exist_ok=True)
+            self.page.screenshot(path=str(Path(preview) / "outlook-phone.png"), full_page=True)
+            self.page.set_viewport_size({"width": 1280, "height": 900})
+            self.page.screenshot(path=str(Path(preview) / "outlook-desktop.png"), full_page=True)
+
+        student = get_user_model().objects.create_user("student-reviewer")
+        self.client.force_login(student)
+        cookie = self.client.cookies["sessionid"]
+        self.context.add_cookies([{"name": "sessionid", "value": cookie.value, "url": self.live_server_url}])
+        response = self.page.goto(self.url("/admissions/lab/"))
+        self.assertEqual(response.status, 403)
+        self.assertEqual(self.page.get_by_role("heading", name="Staff research access required").count(), 1)
+
+        staff = get_user_model().objects.create_user("research-reviewer", is_staff=True)
+        self.client.force_login(staff)
+        cookie = self.client.cookies["sessionid"]
+        self.context.add_cookies([{"name": "sessionid", "value": cookie.value, "url": self.live_server_url}])
+        self.page.goto(self.url("/admissions/lab/"))
+        self.page.get_by_label("Historical as-reported GPA").fill("4.0")
+        self.page.get_by_label("Legacy SAT (2400 scale)").fill("2100")
+        self.page.get_by_role("checkbox").check()
+        self.page.get_by_role("button", name="Calculate historical sample output").click()
+        self.assertEqual(self.page.get_by_text("46.9%", exact=True).count(), 1)
+        violations = Axe().run(self.page).response["violations"]
+        self.assertEqual([v["id"] for v in violations if v["impact"] in BLOCKING_IMPACTS], [])
+        if preview:
+            self.page.screenshot(path=str(Path(preview) / "historical-lab.png"), full_page=True)
+        for boundary in ("3.10", "4.56"):
+            self.page.get_by_label("Historical as-reported GPA").fill(boundary)
+            self.page.get_by_role("button", name="Calculate historical sample output").click()
+            self.assertEqual(self.page.get_by_role("heading", name="Historical sample model output").count(), 1)

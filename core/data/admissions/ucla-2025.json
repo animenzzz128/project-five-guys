@@ -1,0 +1,39 @@
+{
+  "unitid": 110662,
+  "year": 2025,
+  "cohort": "First-year applicants by academic school; not major-specific",
+  "source_url": "https://admission.ucla.edu/apply/first-year/first-year-profile/2025",
+  "verified_on": "2026-12-10",
+  "groups": [
+    {
+      "name": "The College",
+      "applicants": 98459,
+      "admits": 10788
+    },
+    {
+      "name": "Samueli School of Engineering",
+      "applicants": 33052,
+      "admits": 2241
+    },
+    {
+      "name": "School of Theater, Film & Television",
+      "applicants": 3293,
+      "admits": 140
+    },
+    {
+      "name": "School of the Arts & Architecture",
+      "applicants": 3437,
+      "admits": 177
+    },
+    {
+      "name": "Herb Alpert School of Music",
+      "applicants": 1175,
+      "admits": 282
+    },
+    {
+      "name": "School of Nursing",
+      "applicants": 5669,
+      "admits": 31
+    }
+  ]
+}

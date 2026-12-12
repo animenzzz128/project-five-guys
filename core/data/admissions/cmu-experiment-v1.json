@@ -1,0 +1,54 @@
+{
+  "formula": {
+    "link": "sigmoid",
+    "intercept": -0.12270168754539457,
+    "terms": [
+      {
+        "feature": "gpa_as_reported",
+        "center": 4.0,
+        "unit": 0.1,
+        "beta": 0.24967282834896612
+      },
+      {
+        "feature": "sat2400_as_reported",
+        "center": 2100.0,
+        "unit": 100.0,
+        "beta": -0.00444909803671725
+      }
+    ],
+    "domain": "Only descriptive of this historical source sample; not current CMU or SAT1600."
+  },
+  "unestimated_features": {
+    "course_rigor": {
+      "beta": null,
+      "reason": "not observed in this source"
+    },
+    "activities": {
+      "beta": null,
+      "reason": "not observed in this source"
+    },
+    "honors": {
+      "beta": null,
+      "reason": "not observed in this source"
+    },
+    "essay": {
+      "beta": null,
+      "reason": "not observed in this source"
+    }
+  },
+  "model_version": "cmu-historical-2016-v1",
+  "status": "staff_research_only",
+  "current_personal_probability_supported": false,
+  "input_ranges": {
+    "gpa_as_reported": [
+      3.1,
+      4.56
+    ],
+    "sat2400_as_reported": [
+      1720,
+      2320
+    ]
+  },
+  "source_revision": "7c5a9d6a475cd227b6649798c7936f140ec59b50",
+  "audit_path": "docs/admissions/cmu-audit.json"
+}

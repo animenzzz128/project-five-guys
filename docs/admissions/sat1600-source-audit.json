@@ -1,0 +1,378 @@
+{
+  "source_url": "https://docs.google.com/spreadsheets/d/1m-5mIFb85XMtnTFp3kkXemebDxgwMj8jwgeCmR7LKk0/edit",
+  "source_tab": "Form Responses",
+  "source_rows": "2:605",
+  "source_modified": "2019-04-29T05:34:23.138Z",
+  "extraction_date": "2026-12-10",
+  "source_applicants": 604,
+  "source_school_slots": 6132,
+  "complete_numeric_applicants": 425,
+  "selected_school_count": 55,
+  "retained_applicants": 403,
+  "retained_application_records": 2570,
+  "unresolved_or_out_of_scope_school_slots": 1397,
+  "selected_nonfinal_slots": 525,
+  "duplicate_same_applicant_school_same_outcome_removed": 5,
+  "conflicting_applicant_school_pairs_excluded": 1,
+  "perSchool": [
+    {
+      "school": "Stanford University",
+      "accepted": 19,
+      "rejected": 110,
+      "n": 129
+    },
+    {
+      "school": "University of California, Los Angeles",
+      "accepted": 54,
+      "rejected": 64,
+      "n": 118
+    },
+    {
+      "school": "University of California, Berkeley",
+      "accepted": 61,
+      "rejected": 56,
+      "n": 117
+    },
+    {
+      "school": "University of California, San Diego",
+      "accepted": 88,
+      "rejected": 12,
+      "n": 100
+    },
+    {
+      "school": "University of Southern California",
+      "accepted": 40,
+      "rejected": 49,
+      "n": 89
+    },
+    {
+      "school": "Yale University",
+      "accepted": 23,
+      "rejected": 63,
+      "n": 86
+    },
+    {
+      "school": "Brown University",
+      "accepted": 25,
+      "rejected": 61,
+      "n": 86
+    },
+    {
+      "school": "University of California, Santa Barbara",
+      "accepted": 66,
+      "rejected": 11,
+      "n": 77
+    },
+    {
+      "school": "Cornell University",
+      "accepted": 33,
+      "rejected": 43,
+      "n": 76
+    },
+    {
+      "school": "Harvard University",
+      "accepted": 12,
+      "rejected": 62,
+      "n": 74
+    },
+    {
+      "school": "University of Pennsylvania",
+      "accepted": 17,
+      "rejected": 55,
+      "n": 72
+    },
+    {
+      "school": "Princeton University",
+      "accepted": 11,
+      "rejected": 60,
+      "n": 71
+    },
+    {
+      "school": "Massachusetts Institute of Technology",
+      "accepted": 10,
+      "rejected": 58,
+      "n": 68
+    },
+    {
+      "school": "Duke University",
+      "accepted": 18,
+      "rejected": 48,
+      "n": 66
+    },
+    {
+      "school": "Columbia University",
+      "accepted": 15,
+      "rejected": 51,
+      "n": 66
+    },
+    {
+      "school": "University of California, Davis",
+      "accepted": 53,
+      "rejected": 9,
+      "n": 62
+    },
+    {
+      "school": "Northeastern University",
+      "accepted": 38,
+      "rejected": 21,
+      "n": 59
+    },
+    {
+      "school": "University of California, Irvine",
+      "accepted": 41,
+      "rejected": 18,
+      "n": 59
+    },
+    {
+      "school": "Northwestern University",
+      "accepted": 16,
+      "rejected": 40,
+      "n": 56
+    },
+    {
+      "school": "Georgia Institute of Technology",
+      "accepted": 32,
+      "rejected": 24,
+      "n": 56
+    },
+    {
+      "school": "Vanderbilt University",
+      "accepted": 26,
+      "rejected": 22,
+      "n": 48
+    },
+    {
+      "school": "Johns Hopkins University",
+      "accepted": 12,
+      "rejected": 35,
+      "n": 47
+    },
+    {
+      "school": "University of Michigan",
+      "accepted": 30,
+      "rejected": 15,
+      "n": 45
+    },
+    {
+      "school": "Carnegie Mellon University",
+      "accepted": 28,
+      "rejected": 14,
+      "n": 42
+    },
+    {
+      "school": "Dartmouth College",
+      "accepted": 15,
+      "rejected": 27,
+      "n": 42
+    },
+    {
+      "school": "California Polytechnic State University, San Luis Obispo",
+      "accepted": 22,
+      "rejected": 18,
+      "n": 40
+    },
+    {
+      "school": "Boston University",
+      "accepted": 29,
+      "rejected": 11,
+      "n": 40
+    },
+    {
+      "school": "Rice University",
+      "accepted": 13,
+      "rejected": 24,
+      "n": 37
+    },
+    {
+      "school": "University of Texas at Austin",
+      "accepted": 20,
+      "rejected": 16,
+      "n": 36
+    },
+    {
+      "school": "New York University",
+      "accepted": 27,
+      "rejected": 8,
+      "n": 35
+    },
+    {
+      "school": "University of California, Santa Cruz",
+      "accepted": 32,
+      "rejected": 2,
+      "n": 34
+    },
+    {
+      "school": "Purdue University",
+      "accepted": 27,
+      "rejected": 7,
+      "n": 34
+    },
+    {
+      "school": "University of Chicago",
+      "accepted": 10,
+      "rejected": 22,
+      "n": 32
+    },
+    {
+      "school": "Tufts University",
+      "accepted": 9,
+      "rejected": 22,
+      "n": 31
+    },
+    {
+      "school": "University of Virginia",
+      "accepted": 23,
+      "rejected": 7,
+      "n": 30
+    },
+    {
+      "school": "University of Illinois Urbana-Champaign",
+      "accepted": 23,
+      "rejected": 4,
+      "n": 27
+    },
+    {
+      "school": "University of Massachusetts Amherst",
+      "accepted": 26,
+      "rejected": 0,
+      "n": 26
+    },
+    {
+      "school": "Washington University in St. Louis",
+      "accepted": 7,
+      "rejected": 19,
+      "n": 26
+    },
+    {
+      "school": "University of Washington",
+      "accepted": 25,
+      "rejected": 1,
+      "n": 26
+    },
+    {
+      "school": "Case Western Reserve University",
+      "accepted": 22,
+      "rejected": 3,
+      "n": 25
+    },
+    {
+      "school": "Pomona College",
+      "accepted": 6,
+      "rejected": 19,
+      "n": 25
+    },
+    {
+      "school": "Williams College",
+      "accepted": 9,
+      "rejected": 14,
+      "n": 23
+    },
+    {
+      "school": "Fordham University",
+      "accepted": 20,
+      "rejected": 2,
+      "n": 22
+    },
+    {
+      "school": "California Institute of Technology",
+      "accepted": 5,
+      "rejected": 17,
+      "n": 22
+    },
+    {
+      "school": "Boston College",
+      "accepted": 12,
+      "rejected": 9,
+      "n": 21
+    },
+    {
+      "school": "Emory University",
+      "accepted": 11,
+      "rejected": 10,
+      "n": 21
+    },
+    {
+      "school": "Georgetown University",
+      "accepted": 11,
+      "rejected": 10,
+      "n": 21
+    },
+    {
+      "school": "University of North Carolina at Chapel Hill",
+      "accepted": 13,
+      "rejected": 7,
+      "n": 20
+    },
+    {
+      "school": "University of California, Riverside",
+      "accepted": 19,
+      "rejected": 1,
+      "n": 20
+    },
+    {
+      "school": "Amherst College",
+      "accepted": 10,
+      "rejected": 9,
+      "n": 19
+    },
+    {
+      "school": "Swarthmore College",
+      "accepted": 7,
+      "rejected": 7,
+      "n": 14
+    },
+    {
+      "school": "University of Rochester",
+      "accepted": 13,
+      "rejected": 1,
+      "n": 14
+    },
+    {
+      "school": "Tulane University",
+      "accepted": 3,
+      "rejected": 11,
+      "n": 14
+    },
+    {
+      "school": "Middlebury College",
+      "accepted": 8,
+      "rejected": 4,
+      "n": 12
+    },
+    {
+      "school": "Bowdoin College",
+      "accepted": 5,
+      "rejected": 7,
+      "n": 12
+    }
+  ],
+  "identical_complete_score_and_full_application_list_groups": 7,
+  "source_fields": {
+    "SAT": "What did you get on the SAT?",
+    "GPA": "What is your unweighted GPA?",
+    "applications": "School 1 / Result through School 45 / Result"
+  },
+  "selection": {
+    "SAT": "numeric, 400..1600 inclusive, multiple of 10",
+    "GPA": "numeric unweighted, 0 < GPA <= 4; no conversion from other scales",
+    "outcomes": "Accepted or Deferred --> Accepted; Rejected or Deferred --> Rejected; no WL/pending/missing labels",
+    "schools": "55 named US institutions, exact normalized aliases only",
+    "duplicates": "same source row + same canonical school + same label collapsed; conflicting labels dropped"
+  },
+  "caveats": [
+    "SAT header does not explicitly state scale/version; modern 1600 inferred from 2019 cycle and score range, not guaranteed per-record",
+    "Stable applicant_id is source row identifier, not a verified unique person; no original timestamps or identity fields read",
+    "Single 2019 self-selected self-report cohort; no recent temporal validation",
+    "First-time versus transfer applicant type absent from selected fields",
+    "Author explicitly invites copying and own analysis; commercial/public redistribution license not verified; no raw workbook redistributed",
+    "School alias mapping intentionally limited; unrecognized/mixed program/ambiguous school labels excluded"
+  ],
+  "input_sha256": {
+    "audit.json": "69a4734c48b5b8ec573623d1395a08ed1f119192199748dcd22219895f107e38",
+    "applicant_groups.csv": "3672c9ae3f77a38a42e064691802578567f5717a24c176bcade0f1d2a4910493",
+    "audit_sanitized.py": "09da1f41e96f7e238ce927c1b7e92dacf6d9db978e04bca7b91e5f90e872898c",
+    "school_aliases.json": "d456363d30e8228ce62cd615002445365ecf5a98af661bf1d6730de851a468f1",
+    "sanitized_applications.csv": "4bf2120396bdc657592b644613a8bc179a8b97fed89b5d1c2788530e1beafb85",
+    "school_counts.csv": "df097d7b4e13a92b0c3c649434311fa3b32ad4744217fcbe066d8a78093d480d"
+  }
+}

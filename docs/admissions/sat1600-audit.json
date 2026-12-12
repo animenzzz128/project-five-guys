@@ -1,0 +1,206 @@
+{
+  "version": "a2c2019-sat1600-v1",
+  "source_year": 2019,
+  "input_sha256": {
+    "sanitized_applications.csv": "4bf2120396bdc657592b644613a8bc179a8b97fed89b5d1c2788530e1beafb85",
+    "applicant_groups.csv": "3672c9ae3f77a38a42e064691802578567f5717a24c176bcade0f1d2a4910493"
+  },
+  "applications": 258,
+  "anonymous_groups": 185,
+  "method": "shared slopes; school intercepts; fixed slope L2=1; no tuning",
+  "reference": {
+    "sat": 1500,
+    "gpa": 3.9
+  },
+  "units": {
+    "sat": 100,
+    "gpa": 0.1
+  },
+  "split": {
+    "seed": 656,
+    "holdout_fraction": 0.25,
+    "grouped_cv_folds": 5
+  },
+  "holdout": {
+    "n": 69,
+    "accepted": 17,
+    "rejected": 52,
+    "brier": 0.18053636944572585,
+    "baseline_brier": 0.19416359764791707,
+    "log_loss": 0.535781112829506,
+    "baseline_log_loss": 0.5771649318143686
+  },
+  "grouped_oof": {
+    "n": 258,
+    "accepted": 87,
+    "rejected": 171,
+    "brier": 0.20785573848084085,
+    "baseline_brier": 0.22495864568931873,
+    "log_loss": 0.6014264057943424,
+    "baseline_log_loss": 0.6426351299930697
+  },
+  "holdout_coefficients": [
+    -1.2127090899390716,
+    -0.09006499605936048,
+    -0.9598586327443196,
+    0.10255764515546081,
+    0.5566166240887014
+  ],
+  "fold_coefficients": [
+    [
+      -1.2296412377213595,
+      -0.06118601364154938,
+      -0.9958854957330627,
+      0.1087280408941853,
+      0.5808631341803977
+    ],
+    [
+      -1.27378235768727,
+      -0.08127556308965483,
+      -1.0807330095431833,
+      0.10785912347182815,
+      0.5240149449442659
+    ],
+    [
+      -1.461933707739379,
+      -0.4554672802552947,
+      -1.2521460689186592,
+      0.28301490953767217,
+      0.5753249450439524
+    ],
+    [
+      -1.478380190912072,
+      -0.1022032574822772,
+      -1.1716908510292843,
+      0.16135051845397147,
+      0.4573736418980948
+    ],
+    [
+      -1.3112747360761978,
+      -0.286414307516778,
+      -0.9947056141601428,
+      0.19677000220721727,
+      0.5565877659994605
+    ]
+  ],
+  "final_coefficients": [
+    -1.3523065999852102,
+    -0.19589074208343857,
+    -1.0992531156971697,
+    0.17854155947387257,
+    0.5418862378664896
+  ],
+  "schools": {
+    "130794": {
+      "name": "Yale University",
+      "n": 85,
+      "accepted": 23,
+      "rejected": 62,
+      "ranges": {
+        "sat": [
+          1210,
+          1600
+        ],
+        "gpa": [
+          3.6,
+          4.0
+        ]
+      },
+      "holdout": {
+        "n": 25,
+        "accepted": 5,
+        "rejected": 20,
+        "brier": 0.15455149543371507,
+        "baseline_brier": 0.17,
+        "log_loss": 0.47427561119204414,
+        "baseline_log_loss": 0.5261345160161731
+      },
+      "grouped_oof": {
+        "n": 85,
+        "accepted": 23,
+        "rejected": 62,
+        "brier": 0.19378654175859036,
+        "baseline_brier": 0.20248777071663643,
+        "log_loss": 0.567408888485506,
+        "baseline_log_loss": 0.5971540695788065
+      },
+      "screen_passed": true
+    },
+    "123961": {
+      "name": "University of Southern California",
+      "n": 87,
+      "accepted": 39,
+      "rejected": 48,
+      "ranges": {
+        "sat": [
+          1300,
+          1600
+        ],
+        "gpa": [
+          3.38,
+          4.0
+        ]
+      },
+      "holdout": {
+        "n": 20,
+        "accepted": 7,
+        "rejected": 13,
+        "brier": 0.22341380652925472,
+        "baseline_brier": 0.24378480730674976,
+        "log_loss": 0.6362751991763449,
+        "baseline_log_loss": 0.6807088134429429
+      },
+      "grouped_oof": {
+        "n": 87,
+        "accepted": 39,
+        "rejected": 48,
+        "brier": 0.2280180435510863,
+        "baseline_brier": 0.2612094278060711,
+        "log_loss": 0.6514043074179305,
+        "baseline_log_loss": 0.7161067281920025
+      },
+      "screen_passed": true
+    },
+    "217156": {
+      "name": "Brown University",
+      "n": 86,
+      "accepted": 25,
+      "rejected": 61,
+      "ranges": {
+        "sat": [
+          1210,
+          1600
+        ],
+        "gpa": [
+          3.43,
+          4.0
+        ]
+      },
+      "holdout": {
+        "n": 24,
+        "accepted": 5,
+        "rejected": 19,
+        "brier": 0.17187274897196303,
+        "baseline_brier": 0.17798300381547003,
+        "log_loss": 0.5161042717461631,
+        "baseline_log_loss": 0.5440350469136768
+      },
+      "grouped_oof": {
+        "n": 86,
+        "accepted": 25,
+        "rejected": 61,
+        "brier": 0.20136458941432858,
+        "baseline_brier": 0.21049592857909252,
+        "log_loss": 0.5844893305617713,
+        "baseline_log_loss": 0.6132614217594093
+      },
+      "screen_passed": true
+    }
+  },
+  "bootstrap": {
+    "unit": "anonymous applicant group",
+    "seed": 656,
+    "resamples": 200,
+    "interpretation": "conditional model instability; not a current-chance confidence interval"
+  }
+}

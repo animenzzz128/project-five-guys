@@ -151,3 +151,16 @@ After schema migration, `python manage.py import_scorecard` includes the links.
 For an existing nationwide catalog, `python manage.py apply_catalog_links`
 refreshes only the URLs. Removed automatic matches are cleared and curator edits
 are preserved.
+
+## Admission outlook and model research
+
+Open a college → **Admission outlook** for sourced historical rates and a
+comparison with your own profile. UCLA includes six official 2025 academic-school
+cohorts. Current personal admission probabilities are not yet validated. Staff
+can separately inspect a historical CMU GPA/SAT2400 experiment at
+`/admissions/lab/`; it never reads modern profile scores.
+
+The [Chinese model guide](docs/admissions-model.md) covers design, sources,
+coefficients, validation, qualitative/quantitative outputs, reproduction and
+release checks. No new migration, Neon data import or runtime ML dependency is
+needed for this feature.

@@ -10,6 +10,7 @@ from django.db.models import Q
 from django.urls import reverse
 
 from accounts.models import AcademicProfile
+from core.admissions import test_blind
 from core.compass import ACT_TO_SAT
 from core.models import Institution, Program, ShortlistItem
 
@@ -164,22 +165,34 @@ def deterministic_shortlist(routed, user):
                 f"There are {len(schools)} distinct schools in the selected shortlist scope. [D0]")
         return pack(text, [summary(len(schools), "Count of distinct schools.")], routed)
     if op == "profile_fit":
+        comparable = [s for s in schools if not test_blind(s) and not s.is_sample]
+        excluded = len(schools) - len(comparable)
+        if not comparable:
+            detail = f"All {excluded} selected schools are test-blind or demo records; no SAT/ACT comparison applies."
+            text = ("所选学校均不考虑 SAT/ACT，或属于示例数据，因此这里不做标化成绩对照；无需为此补填成绩。[D0]" if zh else
+                    "The selected schools do not consider SAT/ACT or are demo records. "
+                    "No score comparison applies; you do not need to add test scores for this comparison. [D0]")
+            return pack(text, [summary(len(schools), detail)], routed, "no_data")
         academic = AcademicProfile.for_user(user)
         sat = (academic.sat_total or ACT_TO_SAT.get(academic.act_composite)) if academic and not academic.test_optional else None
         if not sat:
             msg = ("请先填写打算提交的 SAT 或 ACT 成绩。" if zh else
                    "Add a SAT or ACT score you intend to submit before comparing academic standing.")
             return pack(msg, [], routed, "no_data")
-        vals = [s.sat_average for s in schools if s.sat_average is not None]
+        vals = [s.sat_average for s in comparable if s.sat_average is not None]
         above = sum(sat - val >= 80 for val in vals)
         below = sum(val - sat >= 80 for val in vals)
-        near, unknown = len(vals) - above - below, len(schools) - len(vals)
+        near, unknown = len(vals) - above - below, len(schools) - len(vals) - excluded
         score_label = "SAT" if academic.sat_total else "ACT converted to SAT-equivalent"
         detail = f"{score_label} {sat}; at least 80 above {above}; within 80 {near}; at least 80 below {below}; missing {unknown}."
         text = (f"你的 SAT（或 ACT 换算为 SAT）为 {sat}：高于均分至少 80 分的学校有 {above} 所，差值小于 80 分的有 {near} 所，"
                 f"低于均分至少 80 分的有 {below} 所，缺失均分 {unknown} 所。[D0] 这不是录取概率。" if zh else
                 f"{score_label} {sat}: at least 80 above average at {above}, within 80 at {near}, at least 80 below at {below}; "
                 f"{unknown} missing. [D0] This is not an admission prediction.")
+        if excluded:
+            detail += f" Excluded {excluded} test-blind or demo schools."
+            text += (f" 已排除 {excluded} 所不考虑标化成绩或使用示例数据的学校。[D0]" if zh else
+                     f" Excluded {excluded} test-blind or demo schools. [D0]")
         card = profile_card(user)
         return pack(text, [summary(len(schools), detail)] + ([card] if card else []), routed)
     if op == "preference_match":
