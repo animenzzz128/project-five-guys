@@ -123,6 +123,21 @@ class AskViewTests(TestCase):
         self.assertContains(response, "What matters most to you?")
         self.assertContains(response, 'name="example" value="A public university under $30k a year"')
 
+    def test_clarify_given_as_intent_still_searches(self):
+        # gpt-4o-mini sometimes writes intent "clarify" (#93); that used to fail validation twice -> "AI unavailable".
+        reply = {"intent": "clarify", "clarify": {"question": "What matters most to you?",
+                                                  "suggestions": ["A public university under $30k a year"]}}
+        with fake_ai([reply]):
+            response = self.client.post(URL, {"text": "a good school"}, follow=True)
+        self.assertNotContains(response, "unavailable")
+        self.assertContains(response, "What matters most to you?")
+        self.assertEqual(SearchInterpretation.objects.get().raw_json["intent"], "search")
+        Program.objects.create(institution=Institution.objects.get(unitid=2), name="Registered Nursing",
+                               degree="Bachelor's degree", cip_code="5138", credential_level=3)
+        with fake_ai([{"intent": "clarify", "majors": ["nursing"]}]):
+            response = self.client.post(URL, {"text": "nursing major"})
+        self.assertIn("major=nursing", response["Location"])
+
     def test_clarify_is_hidden_when_filters_were_set(self):
         reply = {"intent": "search", "must": {"states": ["MA"]},
                  "clarify": {"question": "What matters most to you?", "suggestions": ["x"]}}
