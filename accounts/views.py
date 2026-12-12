@@ -1,4 +1,4 @@
-from urllib.parse import urlsplit
+from urllib.parse import urlencode, urlsplit
 
 from django.conf import settings
 from django.contrib import messages
@@ -7,7 +7,9 @@ from django.contrib.auth.decorators import login_required
 from django.contrib.auth import views as auth_views
 from django.shortcuts import redirect, render
 from django.urls import reverse
+from django.utils.decorators import method_decorator
 from django.utils.http import url_has_allowed_host_and_scheme
+from django.views.decorators.cache import never_cache
 
 from core import compass
 from core.models import ShortlistItem
@@ -37,6 +39,7 @@ def _safe_next(request):
     return settings.LOGIN_REDIRECT_URL
 
 
+@never_cache  # no-store: Back after logging out fetches a fresh CSRF token (#85)
 def signup(request):
     if request.user.is_authenticated:
         return redirect(_safe_next(request))
@@ -52,6 +55,7 @@ def signup(request):
     return render(request, "registration/signup.html", {"form": form, "next": next_url})
 
 
+@method_decorator(never_cache, name="dispatch")  # same as sign-up (#85)
 class LoginView(auth_views.LoginView):
     authentication_form = EmailAuthenticationForm
     redirect_authenticated_user = True
@@ -75,6 +79,29 @@ class LogoutView(auth_views.LogoutView):
         response = super().post(request, *args, **kwargs)
         messages.info(request, "You're logged out.")
         return response
+
+
+# ---------- Expired form (#85): settings.CSRF_FAILURE_VIEW ----------
+
+EXPIRED_AGAIN = {"login": "Please log in again.", "signup": "Please sign up again."}
+
+
+def csrf_failure(request, reason=""):
+    """A form posted with an old CSRF token, usually after logging in or out in another tab.
+
+    On /login/ and /signup/: back to the same page (fresh token), keeping ?next=, with a one-line note.
+    Anywhere else: a 403 page in our layout instead of Django's bare English one. Nothing is ever saved.
+    """
+    page = next((name for name in EXPIRED_AGAIN if request.path == reverse(name)), None)
+    if page is None:
+        return render(request, "403_csrf.html", status=403)
+    if not request.user.is_authenticated:  # signed in elsewhere meanwhile: the page itself sends them on
+        messages.info(request, f"This page had expired, so nothing was sent. {EXPIRED_AGAIN[page]}")
+    target = reverse(page)
+    next_url = request.POST.get("next") or request.GET.get("next") or ""
+    if _safe_next(request) == next_url:
+        target += "?" + urlencode({"next": next_url})
+    return redirect(target)
 
 
 # ---------- Dashboard: where signed-in users land ----------

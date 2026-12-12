@@ -138,6 +138,7 @@ AUTH_PASSWORD_VALIDATORS = [
 
 # Matches django.contrib.auth.urls mounted under /accounts/ (B's choice to change).
 LOGIN_URL = "login"
+CSRF_FAILURE_VIEW = "accounts.views.csrf_failure"  # #85: expired forms, no bare 403 page
 LOGIN_REDIRECT_URL = "dashboard"  # B: signed-in users land on /dashboard/
 LOGOUT_REDIRECT_URL = "/"
 
