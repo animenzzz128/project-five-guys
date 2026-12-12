@@ -31,6 +31,7 @@
     </div>
   </div>
   {% if user.is_authenticated %}
+  {% include "ai/search_guide.html" %}
   {% if interp %}
   <div class="ai-result" aria-live="polite">
     <p class="ai-asked">You asked: <q>{{ interp.text }}</q>. The filters it set are shown as chips above the results; remove any chip to undo that part.</p>

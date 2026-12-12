@@ -300,3 +300,15 @@ class SearchBoxTests(TestCase):
         response = self.client.get("/colleges/")
         self.assertNotContains(response, 'action="/colleges/ask/"')
         self.assertContains(response, "/login/?next=/colleges/")
+        self.assertNotContains(response, "data-ask-guide")
+
+    def test_logged_in_users_see_the_conditions_the_search_filters_on(self):
+        from ai.templatetags.ai_search import SEARCH_GUIDE
+
+        user = get_user_model().objects.create_user(username="lee", email="lee@example.com", password="x")
+        self.client.force_login(user)
+        response = self.client.get("/colleges/")
+        self.assertContains(response, "Most precise when you name:")
+        self.assertContains(response, "data-ask-guide hidden")  # shown by app.js, since the chips need it
+        for label, phrase in SEARCH_GUIDE:
+            self.assertContains(response, f'<button type="button" data-ask-add="{phrase}"', html=False)

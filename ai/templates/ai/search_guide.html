@@ -1,0 +1,6 @@
+{% load ai_search %}{% search_guide as guide %}
+{# Conditions the search filters on exactly (#82). A click adds the example to the box (app.js), so the chips stay hidden until the script runs. #}
+<p class="ai-search-examples ai-guide" data-ask-guide hidden>
+  <span class="ai-guide-label">{{ guide_label|default:"Most precise when you name:" }}</span>
+  {% for name, phrase in guide %}<button type="button" data-ask-add="{{ phrase }}" title="Adds “{{ phrase }}”">{{ name }}</button>{% endfor %}
+</p>
