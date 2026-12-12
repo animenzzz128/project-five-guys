@@ -4,13 +4,13 @@ same-named cities and "Did you mean" on an empty name search. No real model: rep
 from urllib.parse import parse_qs, urlsplit
 
 from django.contrib.auth import get_user_model
-from django.test import TestCase
+from django.test import RequestFactory, TestCase
 
 from ai.client import AIUnavailable
 from ai.models import SearchInterpretation
 from ai.search import normalize, readings, shown_schools
 from ai.testing import fake_ai
-from core.colleges import count_matches
+from core.colleges import colleges, count_matches
 from core.models import Institution
 
 # unitid, name, city, state
@@ -94,6 +94,17 @@ class PageTests(Data):
             response = self.client.post("/colleges/ask/", {"text": text})
         parts = urlsplit(response["Location"])
         return parts.path, parse_qs(parts.query)
+
+    def test_typo_redirect_uses_the_named_route_not_the_incoming_path(self):
+        Institution.objects.create(unitid=15, name="Stanford University", state="CA", data_release="Federal")
+        request = RequestFactory().get("/colleges/", {"q": "Standford", "sort": "cost"})
+        request.user = self.user
+        request.path = "//untrusted.example/colleges/"
+        response = colleges(request)
+        destination = urlsplit(response["Location"])
+        self.assertEqual(destination.netloc, "")
+        self.assertEqual(destination.path, "/colleges/")
+        self.assertEqual(parse_qs(destination.query)["sort"], ["cost"])
 
     def test_direct_name_alias_filters_before_substring_matches(self):
         Institution.objects.create(unitid=14, name="Mitchell College", state="CT", data_release="Federal")

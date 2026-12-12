@@ -5,6 +5,7 @@ from django.core.paginator import Paginator
 from django.db.models import Case, F, IntegerField, Q, Value, When
 from django.http import QueryDict
 from django.shortcuts import get_object_or_404, redirect, render
+from django.urls import reverse
 
 from . import compass
 from .models import Institution, Program
@@ -495,7 +496,7 @@ def colleges(request):
             if len(names) == 1 and not request.GET.get("exact"):
                 query = QueryDict(names[0]["query"], mutable=True)
                 query["corrected_from"] = values["q"]
-                return redirect(f"{request.path}?{query.urlencode()}")
+                return redirect(f"{reverse('colleges')}?{query.urlencode()}")
     corrected = None
     typed = request.GET.get("corrected_from", "").strip()[:255]
     if typed and values["q"] and typed.lower() != values["q"].lower():
