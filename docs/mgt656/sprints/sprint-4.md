@@ -24,10 +24,12 @@ Public `/healthz`, `/login/`, `/colleges/` and `/fd986fa` returned 200;
 health reported PostgreSQL. The list showed **2,462 colleges**, and the
 computer-science filter **826**. Production health/login/colleges and A/B stats
 also returned 200; its A/B counts were zero. We did not write production test
-visits or reset the experiment. At 10:40 pm ET staging matched `main` (a direct
-search for `MIT` returns 1 college), while production already served the
-admission outlook but not yet #110 (`MIT` returned 10); a production promotion
-of the current `main` was requested before the deadline.
+visits or reset the experiment. The author's 10:40 pm ET check, reproduced
+during review, found that staging showed #110's alias behavior (`MIT` returned
+1 college), while production still returned 10. Production's `/admissions/`
+page was publicly reachable. These observations do not identify either
+deployed commit or verify signed-in estimates. The author reported requesting
+a production promotion before the deadline; completion was not verified.
 
 This audit did not repeat signed-in deployed search/chat/admission flows or
 read Render's deployed commit. These remain release checks, not implied by a
@@ -54,7 +56,7 @@ acceptance reconciliation rather than automatic closure.
 Earlier #10/#11/#12/#15/#18/#47/#50/#71 remain open; related features do not
 satisfy every original criterion. Keep unfinished issues on the Project and
 roll them into the next work period. #96 was closed unmerged after the handoff
-design changed. Maintenance #33/#114/#36/#35 is merged (#35: Django 6.1.4, CI green on `main`), and #92
-was superseded by #115. Final handoff work (#117) adds the retrospective and
+design changed. Maintenance #33/#114/#36/#35/#115 is merged (#35: Django 6.1.4,
+CI green on `main`); #115 superseded the closed, unmerged #92. Final handoff work (#117) adds the retrospective and
 verification checklist; review/merge the required documents to main and
 preserve production A/B data during the announced course window.

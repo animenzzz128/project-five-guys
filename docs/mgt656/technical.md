@@ -18,7 +18,7 @@ requests that delivered it and how to see it working, then our testing strategy.
 | 9 | Web-grounded retrieval with server-side verification: wishes no filter covers (AI) | [#72](https://github.com/animenzzz128/project-five-guys/pull/72), [#73](https://github.com/animenzzz128/project-five-guys/pull/73) | `/colleges/`, "colleges with the best dining food" |
 | 10 | An evaluation set run like tests (AI) | [#75](https://github.com/animenzzz128/project-five-guys/pull/75) (issue [#44](https://github.com/animenzzz128/project-five-guys/issues/44)); Sprint 4: [#103](https://github.com/animenzzz128/project-five-guys/pull/103), [#106](https://github.com/animenzzz128/project-five-guys/pull/106), [#110](https://github.com/animenzzz128/project-five-guys/pull/110) | `python manage.py ai_eval search_parse` |
 | 11 | Measured performance work: one cache check per page instead of one per college card (Frontend and quality) | [#89](https://github.com/animenzzz128/project-five-guys/pull/89) (issue [#86](https://github.com/animenzzz128/project-five-guys/issues/86)) | `/colleges/`: 5 queries per page, was 70 |
-| 12 | Grounded hybrid Ask AI: answers only from our data, keyword + pgvector retrieval of program text, verified web citations (AI) | [#66](https://github.com/animenzzz128/project-five-guys/pull/66), [#78](https://github.com/animenzzz128/project-five-guys/pull/78) (issue [#77](https://github.com/animenzzz128/project-five-guys/issues/77)) | `/chat/` while logged in |
+| 12 | Grounded hybrid Ask AI: database and cited web sources, keyword program retrieval and optional pgvector retrieval (hosted index not yet verified) (AI) | [#66](https://github.com/animenzzz128/project-five-guys/pull/66), [#78](https://github.com/animenzzz128/project-five-guys/pull/78) (issue [#77](https://github.com/animenzzz128/project-five-guys/issues/77)) | `/chat/` while logged in |
 | 13 | Admission outlook experiment from the student's own profile, with ranges, explanations and an evidence audit (proposed item) | [#98](https://github.com/animenzzz128/project-five-guys/pull/98) (issues [#99](https://github.com/animenzzz128/project-five-guys/issues/99), [#100](https://github.com/animenzzz128/project-five-guys/issues/100), [#102](https://github.com/animenzzz128/project-five-guys/issues/102)) | `/admissions/`, or a college → **Admission outlook** |
 
 ## 1. CI: every pull request is tested and linted
@@ -498,7 +498,9 @@ one check per card fails CI.
 
 ## Testing strategy
 
-**Levels.** About 650 automated tests run in CI on every pull request (December 11: 643 unit and integration tests plus the browser tests).
+**Levels.** On December 11, `main` at `4b77595` passed 646 unit/integration tests
+and 7 browser tests (653 total) in [CI run 48925971630](https://github.com/animenzzz128/project-five-guys/actions/runs/48925971630).
+The catalog collector tests run separately when their workflow is triggered.
 
 | Level | What it covers | Where |
 | --- | --- | --- |
@@ -569,9 +571,12 @@ For semantic retrieval staging setup, run `python manage.py build_program_embedd
 
 **What it is.** From the signed-in student's own profile: a 2019 SAT/GPA model
 for Yale, USC and Brown, and an activity-role extension for Yale and Brown. Each
-result shows an estimated rate, a range from refitted models and plain factor
-explanations, and is labelled as a historical estimate, not a validated
-personal probability (#101 and #105 stay open for that evidence). Code in
+result uses the labels **Estimated admission probability** and **Estimated
+range**, with plain factor explanations and an adjacent warning that the model
+is experimental and not validated as the student's current admission
+probability. The range describes variation between refitted historical-sample
+models, not a validated interval for a personal admission chance. #101 and #105
+stay open for the missing validation and broader activity/honor evidence. Code in
 `core/admissions.py`, `core/student_admissions.py`, `core/activity_admissions.py`
 and `core/admission_views.py`; models are built by the scripts in `scripts/`.
 Method, coefficients, validation and limits: `docs/admissions-model.md`,
