@@ -54,8 +54,9 @@ handoff; #101/#105 probability validation and broader nonacademic evidence.
 #81 is closed now that its sub-issues #82 and #83 are done. #87 is closed with
 each item checked off or moved (vague-word guidance to #97/#108); #88 stays open.
 #10 is closed as delivered in Ask AI, and #47 as loaded on both environments
-(its stale-row test is noted as not done). #11/#12/#15/#18/#50/#71 remain open;
-related features do not satisfy every original criterion. Keep unfinished issues on the Project and
+(its stale-row test is noted as not done). #11, #15, #18 and #71 are closed as
+not planned, and #12 too after its preferences part shipped in Ask AI (#78);
+each has a comment saying why. #50 stays open. Keep unfinished issues on the Project and
 roll them into the next work period. #96 was closed unmerged after the handoff
 design changed. Maintenance #33/#114/#36/#35/#115 is merged (#35: Django 6.1.4,
 CI green on `main`); #115 superseded the closed, unmerged #92. Final handoff work (#117) adds the retrospective and
