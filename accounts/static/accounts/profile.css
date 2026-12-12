@@ -120,3 +120,22 @@
 .import-list span { font-weight: 600; color: var(--ink); }
 .field [data-imported] { box-shadow: 0 0 0 2px color-mix(in srgb, var(--tint-2) 70%, transparent);
   background: color-mix(in srgb, var(--tint-2) 8%, var(--surface)); }
+
+/* ----- Profile strength (#112) ----- */
+.profile-strength { padding: clamp(18px, 3vw, 28px); margin-top: 18px; display: grid; gap: 14px; }
+.strength-head { display: flex; justify-content: space-between; align-items: flex-start; gap: 16px; flex-wrap: wrap; }
+.strength-note { margin: 2px 0 0; font-size: 14px; }
+.strength-score { margin: 0; display: flex; align-items: baseline; gap: 6px; }
+.strength-score b { font-size: clamp(40px, 6vw, 56px); line-height: 1; }
+.strength-score small { color: var(--ink-2); font-size: 16px; }
+.strength-coverage { margin: -4px 0 0; font-size: 14px; color: var(--ink-2); }
+.strength-factors { list-style: none; margin: 0; padding: 0; display: grid; gap: 10px; }
+.strength-factor { display: grid; grid-template-columns: minmax(0, 150px) minmax(0, 1fr) 44px; grid-template-areas: "name bar val" ". detail detail"; gap: 2px 12px; align-items: center; }
+.sf-name { grid-area: name; font-weight: 600; font-size: 15px; }
+.sf-name small { color: var(--ink-2); font-weight: 400; }
+.sf-bar { grid-area: bar; height: 8px; border-radius: 6px; background: var(--separator); overflow: hidden; }
+.sf-bar span { display: block; height: 100%; border-radius: inherit; background: var(--tint-2); }
+.sf-value { grid-area: val; text-align: right; font-weight: 600; }
+.sf-detail { grid-area: detail; font-size: 13px; color: var(--ink-2); }
+.strength-factor.is-missing .sf-name, .strength-factor.is-excluded .sf-name { color: var(--ink-2); }
+@media (max-width: 560px) { .strength-factor { grid-template-columns: minmax(0, 1fr) 40px; grid-template-areas: "name val" "bar bar" "detail detail"; } }
