@@ -17,6 +17,7 @@ requests that delivered it and how to see it working, then our testing strategy.
 | 8 | Per-user daily AI usage limits (AI / Backend) | [#60](https://github.com/animenzzz128/project-five-guys/pull/60), [#74](https://github.com/animenzzz128/project-five-guys/pull/74) (issue [#49](https://github.com/animenzzz128/project-five-guys/issues/49)) | `/colleges/` while logged in: "N of 30 AI searches left today" |
 | 9 | Web-grounded retrieval with server-side verification: wishes no filter covers (AI) | [#72](https://github.com/animenzzz128/project-five-guys/pull/72), [#73](https://github.com/animenzzz128/project-five-guys/pull/73) | `/colleges/`, "colleges with the best dining food" |
 | 10 | An evaluation set run like tests (AI) | [#75](https://github.com/animenzzz128/project-five-guys/pull/75) (issue [#44](https://github.com/animenzzz128/project-five-guys/issues/44)) | `python manage.py ai_eval search_parse` |
+| 11 | Measured performance work: one cache check per page instead of one per college card (Frontend and quality) | [#89](https://github.com/animenzzz128/project-five-guys/pull/89) (issue [#86](https://github.com/animenzzz128/project-five-guys/issues/86)) | `/colleges/`: 5 queries per page, was 70 |
 
 ## 1. CI: every pull request is tested and linted
 
@@ -430,6 +431,38 @@ about 35 s and $0.01 for `search_parse`, $0.04 for `web_search`. CI never runs
 it; `ai/test_eval.py` tests the harness, the comparison rules and that every
 case only expects keys the runner reports, with `fake_ai`.
 
+## 11. Measured performance: one cache check per page (#86)
+
+**The problem.** `/colleges/` felt slow on staging. Counting queries showed why:
+each college card shows "reach / target / likely", which calls
+`compass.benchmarks()`, and that function ran a `COUNT` + `MAX(updated_at)`
+query every time to see whether its cached percentiles were stale. One page ran
+70 queries, 66 of them this same check; on staging (Render in Oregon, Neon in
+us-east-2) each is a round trip of about 60 ms.
+
+**The fix.** A small middleware, `core.compass.BenchmarksOncePerRequest`
+(registered in `config/settings.py`), marks each request with a `ContextVar`.
+`benchmarks()` checks the data stamp on its first call in a request and reuses
+the cached values for every later card. Outside a request (shell, management
+commands such as `import_scorecard`, tests) it still checks on every call, so
+fresh data is never hidden; the next request after an import sees it.
+
+**Measured.** With Django's query capture on the full Scorecard data, second
+page load:
+
+| Page | Before | After |
+| --- | --- | --- |
+| `/colleges/` | 70 queries (66 checks) | 5 queries (1 check) |
+| `/` | 29 queries (25 checks) | 5 queries (1 check) |
+
+**Tests.** `core/test_compass.py` → `BenchmarksPerRequestTests`: with 30 schools
+on the page, `/colleges/` and `/` each run exactly one check; after a new school
+is added, the next request's benchmarks include it. A change that brings back
+one check per card fails CI.
+
+**See it.** `python manage.py test core.test_compass`; or open `/colleges/` with
+`DEBUG=True` and count queries.
+
 ## Testing strategy
 
 **Levels.** About 360 automated tests run in CI on every pull request.
@@ -467,7 +500,9 @@ as production; locally they can also run on SQLite.
 - **Visual design** beyond axe and the phone-width check: reviewed by eye on
   staging.
 - **Performance with the full dataset on Render.** Tracked with the data load in
-  [#47](https://github.com/animenzzz128/project-five-guys/issues/47).
+  [#47](https://github.com/animenzzz128/project-five-guys/issues/47). The number
+  of queries per page is tested (item 11); page time on Render is not, because it
+  depends on network latency and free-tier cold starts.
 
 
 ## Hybrid Ask AI (issue #77; depends on #66)
