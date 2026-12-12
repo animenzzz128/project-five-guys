@@ -20,6 +20,9 @@ UNAVAILABLE_SENTENCE = ("AI search is unavailable right now. Your sentence is st
                         "meanwhile the filters below work without it.")
 
 
+NO_LIST = {"list": "none"}  # the sentence set nothing to filter by: show no colleges, not all of them (#109)
+
+
 def _colleges(params=None):
     query = urlencode(params, doseq=True) if params else ""
     return redirect(f"{reverse('colleges')}?{query}" if query else reverse("colleges"))
@@ -56,16 +59,16 @@ def ask(request):
             messages.info(request, UNAVAILABLE)
             return _colleges({"q": name})
         messages.info(request, UNAVAILABLE_SENTENCE)
-        return _colleges()
+        return _colleges(NO_LIST)
 
     if raw.get("intent") == "out_of_scope":
         messages.info(request, "That doesn't look like a college search. Describe the kind of college you want.")
-        return _colleges()
+        return _colleges(NO_LIST)
 
     if raw.get("intent") == "similar":
         # "Colleges like X" is too vague for a filter list (#109): the page offers Ask AI instead of results.
         interpretation = SearchInterpretation.objects.create(user=request.user, text=text, raw_json=raw)
-        return _colleges({"interp": interpretation.pk})
+        return _colleges({**NO_LIST, "interp": interpretation.pk})
 
     params, notes = normalize(raw, available_states())
     if params:
@@ -85,6 +88,8 @@ def ask(request):
     # so "colleges with great food" never falls back to every college (#70).
     if interpretation.web_status == "found" or (interpretation.web_status and not params):
         query["web"] = interpretation.pk
+    if not params and "web" not in query:
+        query.update(NO_LIST)
     return _colleges(query)
 
 

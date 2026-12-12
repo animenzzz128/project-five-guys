@@ -298,7 +298,10 @@ filter by**. The LLM never names a school or a number the student sees.
    matcher for close names (`core/colleges.py: _name_suggestions()`): with
    exactly one, the page searches for it and says "Showing results for
    Stanford University. Search instead for Standford" (`?exact=1` keeps what
-   was typed); with several, it lists them as "Did you mean".
+   was typed); with several, it lists them as "Did you mean". A sentence that
+   ends with nothing to filter by (out of scope, "like X", too vague, or the
+   model unavailable) lands on `/colleges/?list=none`, which shows no colleges
+   instead of all of them; the sidebar's filters drop `list=none`.
 7. **Display.** Chips labelled **AI understood:** — solid for requirements,
    dashed "Prefers: …" for preferences; each removes only itself. The search
    box shows the sentence and **Can't filter by**. `{% ai_interpretation %}`

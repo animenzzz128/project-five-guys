@@ -6,6 +6,7 @@ from urllib.parse import parse_qs, urlsplit
 from django.contrib.auth import get_user_model
 from django.test import TestCase
 
+from ai.client import AIUnavailable
 from ai.models import SearchInterpretation
 from ai.search import normalize, readings, shown_schools
 from ai.testing import fake_ai
@@ -96,8 +97,8 @@ class PageTests(Data):
 
     def test_like_x_sends_the_student_to_ask_ai(self):
         path, query = self.ask({"intent": "similar", "similar_to_name": "Yale"}, "colleges like Yale")
-        self.assertEqual(set(query), {"interp"})  # no filters, no results list
-        page = self.client.get(path, {"interp": query["interp"][0]})
+        self.assertEqual(set(query), {"interp", "list"})  # no filters, and no list of every college
+        page = self.client.get(path, {"interp": query["interp"][0], "list": "none"})
         self.assertContains(page, "/chat/?q=colleges+like+Yale")
         self.assertNotContains(page, "Like Yale")
 
@@ -130,3 +131,47 @@ class PageTests(Data):
         self.assertContains(page, "Did you mean")
         self.assertContains(page, "q=Georgetown+University")
         self.assertContains(page, "q=Georgetown+College")
+
+
+class NothingFoundTests(Data):
+    """A search that sets no filter shows no colleges, never the whole list (#109)."""
+
+    def setUp(self):
+        self.client.force_login(self.user)
+
+    def ask(self, reply, text="a sentence"):
+        with fake_ai([reply]):
+            response = self.client.post("/colleges/ask/", {"text": text})
+        return parse_qs(urlsplit(response["Location"]).query), self.client.get(response["Location"])
+
+    def assertNoColleges(self, query, page):
+        self.assertEqual(query.get("list"), ["none"])
+        self.assertEqual(list(page.context["page"]), [])
+        self.assertNotContains(page, 'id="result-count"')
+
+    def test_out_of_scope(self):
+        query, page = self.ask({"intent": "out_of_scope"}, "when is the deadline?")
+        self.assertNoColleges(query, page)
+        self.assertContains(page, "look like a college search")
+
+    def test_like_x(self):
+        self.assertNoColleges(*self.ask({"intent": "similar", "similar_to_name": "Yale"}, "colleges like Yale"))
+
+    def test_nothing_filterable(self):
+        reply = {"intent": "search", "clarify": {"question": "What matters most?", "suggestions": ["a"]}}
+        self.assertNoColleges(*self.ask(reply, "good university"))
+
+    def test_model_unavailable(self):
+        with fake_ai([AIUnavailable("down")]):
+            response = self.client.post("/colleges/ask/", {"text": "a sentence no college is named"})
+        query = parse_qs(urlsplit(response["Location"]).query)
+        self.assertNoColleges(query, self.client.get(response["Location"]))
+
+    def test_a_search_with_filters_still_lists_colleges(self):
+        query, page = self.ask({"intent": "search", "must": {"states": ["MA"]}}, "colleges in Massachusetts")
+        self.assertNotIn("list", query)
+        self.assertEqual({school.unitid for school in page.context["page"]}, {12, 13})
+
+    def test_filters_applied_afterwards_list_colleges_again(self):
+        page = self.client.get("/colleges/", {"state": "MA"})  # the sidebar form drops list=none
+        self.assertEqual(len(page.context["page"]), 2)

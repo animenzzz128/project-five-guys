@@ -475,7 +475,10 @@ def colleges(request):
         for school in page.object_list:
             school.match_reasons = must_reasons(school, values, majors)
     names = []
-    if not page.paginator.count:
+    blank = request.GET.get("list") == "none"  # an AI search that set nothing to filter by (#109)
+    if blank:
+        page = Paginator(schools.none(), PAGE_SIZE).get_page(1)
+    elif not page.paginator.count:
         relax = _relaxations(form, schools)
         if values["q"]:
             names = _name_suggestions(form, schools)
@@ -495,6 +498,7 @@ def colleges(request):
         corrected = {"name": values["q"], "typed": typed, "query": query.urlencode()}
     return render(request, "core/colleges.html", {"form": form, "page": page, "demo": demo, "relax": relax,
                                                   "name_suggestions": names, "corrected": corrected,
+                                                  "blank": blank,
                                                   "sort_bar": [("", "Near you first") if home_state else SORT_BAR[0], *SORT_BAR[1:]],
                                                   "sort": request.GET.get("sort", "")})
 
