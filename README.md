@@ -152,6 +152,12 @@ For an existing nationwide catalog, `python manage.py apply_catalog_links`
 refreshes only the URLs. Removed automatic matches are cleared and curator edits
 are preserved.
 
+## Course handoff
+
+Course handoff: [requirements and deployment checklist](docs/mgt656/delivery-checklist.md)
+and [retrospective](docs/mgt656/retrospective.md). Run `python manage.py release_check`
+in each configured environment for read-only checks; keep grader passwords out of Git.
+
 ## Admission outlook and model research
 
 Open a college → **Admission outlook** for sourced historical rates and a

@@ -102,6 +102,14 @@ production.
 
 ## Tooling
 
+Before release, run `python manage.py release_check` in each environment. It emits
+JSON, reads the database without changing it, and returns a failure exit code
+when configuration, migrations, grader accounts or data are missing. It never
+visits the A/B landing page or calls OpenRouter. The database target fingerprint
+can be compared across staging and production without sharing connection strings.
+See [course delivery checks](docs/mgt656/delivery-checklist.md) for the remaining
+manual checks, private grader submission and A/B window precautions.
+
 - **CI** (`.github/workflows/ci.yml`): `test` job (ruff, Django checks,
   migrations check, unit tests) and `e2e + accessibility` job (Playwright +
   axe-core, `e2e/tests.py`). `main` is protected: both must pass and one
