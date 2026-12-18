@@ -145,15 +145,12 @@ class AskViewTests(TestCase):
             response = self.client.post(URL, {"text": "Massachusetts"}, follow=True)
         self.assertNotContains(response, "What matters most to you?")
 
-    def test_similar_to_name_is_resolved_against_our_colleges(self):
-        with fake_ai([{"intent": "similar", "similar_to_name": "coastal private college"},
-                      {"intent": "similar", "similar_to_name": "Hogwarts"}]):
-            found = self.ask(text="colleges like coastal private college")
-            missing = self.ask(text="colleges like Hogwarts")
-        self.assertEqual(query(found)[1]["similar_to"], ["1"])
-        self.assertNotIn("similar_to", query(missing)[1])
-        self.assertEqual(SearchInterpretation.objects.get(text="colleges like Hogwarts").notes[0]["phrase"],
-                         "like Hogwarts")
+    def test_colleges_like_x_set_no_filters_on_the_search_page(self):
+        # #109: "like X" goes to Ask AI; normalize() still resolves the name for Ask AI (test_search.py).
+        with fake_ai([{"intent": "similar", "similar_to_name": "coastal private college",
+                       "prefer": [{"factor": "low_cost", "weight": 2}]}]):
+            response = self.ask(text="colleges like coastal private college but cheaper")
+        self.assertEqual(set(query(response)[1]), {"interp", "list"})  # list=none: no list of every college
 
     def test_another_users_interp_is_ignored(self):
         with fake_ai([{"unsupported": [{"phrase": "secret wish", "reason": "No data"}]}]):
@@ -184,7 +181,7 @@ class AskViewTests(TestCase):
     def test_out_of_scope_sentence_does_not_search(self):
         with fake_ai([{"intent": "out_of_scope"}]):
             response = self.ask(text="how do I write my Common App essay?")
-        self.assertEqual(response["Location"], "/colleges/")
+        self.assertEqual(response["Location"], "/colleges/?list=none")  # no list of every college (#109)
         self.assertIn("That doesn't look like a college search", self.messages(response)[0])
         self.assertEqual(self.client.session["ai_search_text"], "how do I write my Common App essay?")
         self.assertFalse(SearchInterpretation.objects.exists())
@@ -241,7 +238,7 @@ class AskViewTests(TestCase):
         # search for it would only come back empty, so no filter is set and the sentence stays in the box.
         with fake_ai([AIUnavailable("down")]):
             response = self.ask(text="A small public college in Massachusetts")
-        self.assertEqual(query(response), ("/colleges/", {}))
+        self.assertEqual(query(response), ("/colleges/", {"list": ["none"]}))  # no list of every college (#109)
         self.assertIn("the filters below work without it", self.messages(response)[0])
         self.assertEqual(self.client.session["ai_search_text"], "A small public college in Massachusetts")
 

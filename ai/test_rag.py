@@ -76,10 +76,14 @@ class MatchSchoolTests(Schools):
     def test_name_that_is_exactly_one_colleges_name_wins_and_the_others_are_named(self):
         add_named(("Miami Dade College", 90000), ("University of Miami", 12000), ("Miami University-Oxford", 17000),
                   ("Rice University", 4500), ("Luther Rice College & Seminary", 900))
+        rice = rag.match_school("Rice")
+        self.assertEqual(rice.school.name, "Rice University")
+        self.assertEqual({s.name for s in rice.others}, {"Luther Rice College & Seminary"})
+        # #109: other colleges' names start with "Miami", so the name is shared and nothing is picked.
         miami = rag.match_school("Miami")
-        self.assertEqual(miami.school.name, "University of Miami")
-        self.assertEqual({s.name for s in miami.others}, {"Miami Dade College", "Miami University-Oxford"})
-        self.assertEqual(rag.match_school("Rice").school.name, "Rice University")
+        self.assertIsNone(miami.school)
+        self.assertEqual({s.name for s in miami.others},
+                         {"University of Miami", "Miami Dade College", "Miami University-Oxford"})
 
     def test_unknown_or_empty_name_matches_nothing(self):
         for name in ("Hogwarts School", "  ", "the university of"):
@@ -166,11 +170,20 @@ class AskTests(Schools):
         self.assertEqual([s["url"] for s in reply.sources], ["/colleges/500001/", "/colleges/500002/"])
 
     def test_a_pick_between_similar_names_is_said_in_the_answer(self):
+        add_named(("Rice University", 4500), ("Luther Rice College & Seminary", 900))
+        with fake_ai([route("school_facts", language="zh", schools=["Rice"]),
+                      {"answer": "莱斯大学的数据如下 [S1]。", "used_sources": ["S1"]}]):
+            reply = rag.ask("Rice 的学费？", [], self.user)
+        self.assertIn("我把「Rice」理解为 Rice University", reply.text)
+        self.assertIn("Luther Rice College & Seminary", reply.text)
+
+    def test_a_shared_name_is_asked_about_not_picked(self):
+        # #109: "Miami" could be University of Miami or Miami Dade College, so the student chooses.
         add_named(("Miami Dade College", 90000), ("University of Miami", 12000))
-        with fake_ai([route("school_facts", language="zh", schools=["Miami"]),
-                      {"answer": "迈阿密大学的数据如下 [S1]。", "used_sources": ["S1"]}]):
+        with fake_ai([route("school_facts", language="zh", schools=["Miami"])]):
             reply = rag.ask("Miami 的学费？", [], self.user)
-        self.assertIn("我把「Miami」理解为 University of Miami", reply.text)
+        self.assertIn("你指的是哪一所", reply.text)
+        self.assertIn("University of Miami", reply.text)
         self.assertIn("Miami Dade College", reply.text)
 
     def test_find_schools_with_no_match_points_to_the_colleges_page(self):

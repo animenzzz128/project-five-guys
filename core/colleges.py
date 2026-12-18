@@ -4,7 +4,8 @@ from django import forms
 from django.core.paginator import Paginator
 from django.db.models import Case, F, IntegerField, Q, Value, When
 from django.http import QueryDict
-from django.shortcuts import get_object_or_404, render
+from django.shortcuts import get_object_or_404, redirect, render
+from django.urls import reverse
 
 from . import compass
 from .models import Institution, Program
@@ -151,6 +152,14 @@ class CollegeFilters(forms.Form):
 
     web_interp = None  # set by the view: the viewer's SearchInterpretation named by `web`
 
+    def clean_q(self):
+        # Normalize aliases before substring filtering, including direct/sidebar
+        # requests and the unavailable-AI fallback (#109).
+        from ai.names import ALIASES
+
+        name = self.cleaned_data["q"]
+        return ALIASES.get(" ".join(name.split()).lower(), name)
+
     def clean_prefer(self):
         return [prefer_param(name, weight) for name, weight in parse_prefer(self.cleaned_data["prefer"])]
 
@@ -283,6 +292,27 @@ def _candidates(schools, values):
         similar = _similar_ids(values["similar_to"], schools)
         schools = schools.filter(pk__in=similar)
     return schools, similar
+
+
+MAX_NAME_SUGGESTIONS = 4
+
+
+def _name_suggestions(form, schools):
+    """When a name search finds nothing: close college names to try instead, as links (#109)."""
+    from ai.names import match_school  # the matcher Ask AI and the AI search share
+
+    typed = form.cleaned_data["q"]
+    match = match_school(typed, schools)
+    names = [school.name for school in ([match.school] if match.school else []) + match.others]
+    suggestions = []
+    for name in names[:MAX_NAME_SUGGESTIONS]:
+        if name.lower() == typed.lower():
+            continue
+        query = form.data.copy()
+        query.pop("page", None)
+        query["q"] = name
+        suggestions.append({"name": name, "query": query.urlencode()})
+    return suggestions
 
 
 def _relaxations(form, schools):
@@ -453,9 +483,31 @@ def colleges(request):
         majors = majors_offered(page.object_list, values["major"])
         for school in page.object_list:
             school.match_reasons = must_reasons(school, values, majors)
-    if not page.paginator.count:
+    names = []
+    blank = request.GET.get("list") == "none"  # an AI search that set nothing to filter by (#109)
+    if blank:
+        page = Paginator(schools.none(), PAGE_SIZE).get_page(1)
+    elif not page.paginator.count:
         relax = _relaxations(form, schools)
+        if values["q"]:
+            names = _name_suggestions(form, schools)
+            # One close college: search for it, like a search engine's "Showing results for" (#109).
+            # ?exact=1 ("Search instead for ...") keeps what was typed.
+            if len(names) == 1 and not request.GET.get("exact"):
+                query = QueryDict(names[0]["query"], mutable=True)
+                query["corrected_from"] = values["q"]
+                return redirect(f"{reverse('colleges')}?{query.urlencode()}")
+    corrected = None
+    typed = request.GET.get("corrected_from", "").strip()[:255]
+    if typed and values["q"] and typed.lower() != values["q"].lower():
+        query = request.GET.copy()
+        for key in ("corrected_from", "page"):
+            query.pop(key, None)
+        query["q"], query["exact"] = typed, "1"
+        corrected = {"name": values["q"], "typed": typed, "query": query.urlencode()}
     return render(request, "core/colleges.html", {"form": form, "page": page, "demo": demo, "relax": relax,
+                                                  "name_suggestions": names, "corrected": corrected,
+                                                  "blank": blank,
                                                   "sort_bar": [("", "Near you first") if home_state else SORT_BAR[0], *SORT_BAR[1:]],
                                                   "sort": request.GET.get("sort", "")})
 

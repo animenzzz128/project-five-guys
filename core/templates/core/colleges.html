@@ -54,10 +54,12 @@
       <a class="clear-filters" href="{% url 'colleges' %}">Clear filters</a>
     </form>
   </details>
+  {% if not blank %}{# blank: an AI search that set nothing to filter by shows no colleges (#109) #}
   <section class="college-results" aria-labelledby="result-count">
     <header class="result-head">
       <div class="result-heading"><h2 id="result-count">{{ page.paginator.count|floatformat:"0g" }} college{{ page.paginator.count|pluralize }}</h2>
         <span class="data-source">{% if demo %}Demo dataset{% else %}College Scorecard{% endif %}</span></div>
+      {% if corrected %}<p class="name-corrected">Showing results for <b>{{ corrected.name }}</b>. Search instead for <a href="{% url 'colleges' %}?{{ corrected.query }}">{{ corrected.typed }}</a></p>{% endif %}
       {% with filters=form.active_filters %}{% if filters %}
       {% if interp %}<p class="ai-understood" id="ai-understood">AI understood:</p>{% endif %}
       <ul class="chips filter-chips" aria-label="{% if interp %}AI understood{% else %}Applied filters{% endif %}">{% for filter in filters %}
@@ -107,6 +109,7 @@
       </tbody>
     </table>
     {% else %}<div class="no-results"><p>No colleges match these filters. <a href="{% url 'colleges' %}">Clear all filters</a></p>
+      {% if name_suggestions %}<p>Did you mean: {% for option in name_suggestions %}<a href="{% url 'colleges' %}?{{ option.query }}">{{ option.name }}</a>{% if not forloop.last %}, {% endif %}{% endfor %}?</p>{% endif %}
       {% if relax %}<ul class="relax-list">{% for option in relax %}<li><a href="{% url 'colleges' %}?{{ option.query }}">Without “{{ option.label }}”: {{ option.count|floatformat:"0g" }} college{{ option.count|pluralize }} →</a></li>{% endfor %}</ul>{% endif %}
     </div>{% endif %}
     {% if page.has_other_pages %}<nav class="college-pager" aria-label="College results">
@@ -115,6 +118,7 @@
       {% if page.has_next %}<a class="key key-sm" href="{% querystring page=page.next_page_number %}">Next</a>{% endif %}
     </nav>{% endif %}
   </section>
+  {% endif %}
 </div>
 
 {% endblock %}

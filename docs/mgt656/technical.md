@@ -13,10 +13,13 @@ requests that delivered it and how to see it working, then our testing strategy.
 | 4 | Error tracking (Sentry) and a health-check endpoint (Delivery) | [#30](https://github.com/animenzzz128/project-five-guys/pull/30) | `/healthz` |
 | 5 | Importing external data: the College Scorecard snapshot and program catalog (Backend) | [#24](https://github.com/animenzzz128/project-five-guys/pull/24), [#28](https://github.com/animenzzz128/project-five-guys/pull/28) | `/programs/`, `/colleges/` |
 | 6 | Retrieval over our own data with pgvector: "Find similar" (AI) | [#32](https://github.com/animenzzz128/project-five-guys/pull/32) | any college → **Find similar** |
-| 7 | Structured LLM output that drives app behavior: one-sentence search (AI) | [#39](https://github.com/animenzzz128/project-five-guys/pull/39), [#45](https://github.com/animenzzz128/project-five-guys/pull/45), [#46](https://github.com/animenzzz128/project-five-guys/pull/46) | `/colleges/` while logged in |
+| 7 | Structured LLM output that drives app behavior: one-sentence search (AI) | [#39](https://github.com/animenzzz128/project-five-guys/pull/39), [#45](https://github.com/animenzzz128/project-five-guys/pull/45), [#46](https://github.com/animenzzz128/project-five-guys/pull/46); Sprint 4: [#62](https://github.com/animenzzz128/project-five-guys/pull/62), [#94](https://github.com/animenzzz128/project-five-guys/pull/94), [#103](https://github.com/animenzzz128/project-five-guys/pull/103), [#106](https://github.com/animenzzz128/project-five-guys/pull/106), [#110](https://github.com/animenzzz128/project-five-guys/pull/110) | `/colleges/` while logged in |
 | 8 | Per-user daily AI usage limits (AI / Backend) | [#60](https://github.com/animenzzz128/project-five-guys/pull/60), [#74](https://github.com/animenzzz128/project-five-guys/pull/74) (issue [#49](https://github.com/animenzzz128/project-five-guys/issues/49)) | `/colleges/` while logged in: "N of 30 AI searches left today" |
 | 9 | Web-grounded retrieval with server-side verification: wishes no filter covers (AI) | [#72](https://github.com/animenzzz128/project-five-guys/pull/72), [#73](https://github.com/animenzzz128/project-five-guys/pull/73) | `/colleges/`, "colleges with the best dining food" |
-| 10 | An evaluation set run like tests (AI) | [#75](https://github.com/animenzzz128/project-five-guys/pull/75) (issue [#44](https://github.com/animenzzz128/project-five-guys/issues/44)) | `python manage.py ai_eval search_parse` |
+| 10 | An evaluation set run like tests (AI) | [#75](https://github.com/animenzzz128/project-five-guys/pull/75) (issue [#44](https://github.com/animenzzz128/project-five-guys/issues/44)); Sprint 4: [#103](https://github.com/animenzzz128/project-five-guys/pull/103), [#106](https://github.com/animenzzz128/project-five-guys/pull/106), [#110](https://github.com/animenzzz128/project-five-guys/pull/110) | `python manage.py ai_eval search_parse` |
+| 11 | Measured performance work: one cache check per page instead of one per college card (Frontend and quality) | [#89](https://github.com/animenzzz128/project-five-guys/pull/89) (issue [#86](https://github.com/animenzzz128/project-five-guys/issues/86)) | `/colleges/`: 5 queries per page, was 70 |
+| 12 | Grounded hybrid Ask AI: database and cited web sources, keyword program retrieval and optional pgvector retrieval (hosted index not yet verified) (AI) | [#66](https://github.com/animenzzz128/project-five-guys/pull/66), [#78](https://github.com/animenzzz128/project-five-guys/pull/78) (issue [#77](https://github.com/animenzzz128/project-five-guys/issues/77)) | `/chat/` while logged in |
+| 13 | Admission outlook experiment from the student's own profile, with ranges, explanations and an evidence audit (proposed item) | [#98](https://github.com/animenzzz128/project-five-guys/pull/98) (issues [#99](https://github.com/animenzzz128/project-five-guys/issues/99), [#100](https://github.com/animenzzz128/project-five-guys/issues/100), [#102](https://github.com/animenzzz128/project-five-guys/issues/102)) | `/admissions/`, or a college → **Admission outlook** |
 
 ## 1. CI: every pull request is tested and linted
 
@@ -237,7 +240,10 @@ filter by**. The LLM never names a school or a number the student sees.
    no colleges in our data are dropped; numbers are clamped; a minimum above
    its maximum drops both with a note; a major is kept only if our federal
    program data has a bachelor's field by that name; "colleges like X" becomes
-   `similar_to=<unitid>` only on exactly one case-insensitive name match.
+   `similar_to=<unitid>` only when the name resolves to one college (used by
+   Ask AI; since #109 the search page itself sends "like X" to Ask AI); a short
+   name in a name search ("MIT") becomes the full name from `ai/names.py:
+   ALIASES`.
    Since #104: a city is kept only if a listed college is there (in the data's
    own spelling, with "Saint"/"St." treated alike), else the search covers its
    state with a note; a city's own state is not also listed as a state; the
@@ -283,11 +289,39 @@ filter by**. The LLM never names a school or a number the student sees.
    When the sentence is too vague to set anything, the LLM may return
    `clarify` (a question and up to three rewrites); they show as buttons that
    run that sentence.
+   **Place or name (#109).** `ai/search.py: readings()` offers the other
+   readings when one is likely: a city or state that is also part of college
+   names ("miami" → "Colleges in Miami, FL (8) · Colleges named Miami (9)"),
+   unless written as a place ("in Miami"); a city name other states share
+   ("Portland, OR" → "Portland, ME (2)"); a name search that is also a city or
+   state ("Georgetown" → "Colleges in Georgetown, KY"). They are saved with the
+   interpretation and shown as links, the current one marked. "Colleges like X"
+   sets no filter on the search page: it shows a link that opens Ask AI with
+   the sentence filled in. A name search with no result asks the shared
+   matcher for close names (`core/colleges.py: _name_suggestions()`): with
+   exactly one, the page searches for it and says "Showing results for
+   Stanford University. Search instead for Standford" (`?exact=1` keeps what
+   was typed); with several, it lists them as "Did you mean". A sentence that
+   ends with nothing to filter by (out of scope, "like X", too vague, or the
+   model unavailable) lands on `/colleges/?list=none`, which shows no colleges
+   instead of all of them; the sidebar's filters drop `list=none`.
 7. **Display.** Chips labelled **AI understood:** — solid for requirements,
    dashed "Prefers: …" for preferences; each removes only itself. The search
    box shows the sentence and **Can't filter by**. `{% ai_interpretation %}`
    (`ai/templatetags/ai_search.py`) reads `interp` only when it belongs to the
    viewer, so a shared link never shows someone else's sentence.
+
+**School names (#109).** Ask AI and the search resolve a typed name with one
+matcher, `ai/names.py: match_school()` (moved from `ai/rag.py`, which still
+re-exports it). In order: a short name from `ALIASES` or the exact name; for a
+name that spells out a generic word ("Miami University"), the colleges whose
+name starts with it, so word order counts; then the colleges whose names
+contain every distinctive word. It never picks for the student when the name
+is shared: if another college's name starts with what was typed ("Miami",
+"Washington"), the candidates are listed instead. When nothing matches,
+misspelled words are corrected against the words college names use
+(`difflib`, character-level, no model call) and the results come back as
+suggestions only (`Match.fuzzy`).
 
 **Searchable traits (tags).** `must.tags` lets the LLM name fixed traits —
 city, suburb, town, rural, liberal arts, religious, not religious, HBCU — and
@@ -310,7 +344,7 @@ until `python manage.py import_scorecard` is run.
 
 **Tests** (`ai/tests.py`, `ai/test_search.py`, `ai/test_views.py`,
 `core/test_ranking.py`, `core/test_ai_filters.py`, `core/test_more_filters.py`,
-`ai/test_search_filters.py`). The LLM is always mocked:
+`ai/test_search_filters.py`, `ai/test_names.py`, `ai/test_search_names.py`). The LLM is always mocked:
 `ai.testing.fake_ai([...])` replaces the single network call with scripted
 replies (dicts, raw strings or exceptions), so CI never calls OpenRouter and
 needs no key. Covered: the client (success, missing key, timeout, non-2xx,
@@ -410,7 +444,7 @@ prints PASS/FAIL with what differed, and exits non-zero below `--min-score`
 
 | Task | Cases | Covers | Latest score |
 | --- | --- | --- | --- |
-| `search_parse` | 38 | Chinese input, vague words, preferences vs. requirements, majors, explicit limits, "colleges like X" (known / unknown), name lookup, out of scope, unsupported wishes, regions; since #87 also regional nicknames, "best colleges in <state>", 高于, size words next to a school type, pre-med, two majors in one phrase; since #104 cities and metro areas, a city plus a state, the student's own SAT, four-year / community college, out-of-state tuition, debt, retention | **1.00** (38/38) in 2 of 3 runs and 0.97 in one ("art and design" got no major once), 2026-12-10, claude-haiku-5.5. Before #104: 28/28 in 3 of 3 runs on the first 28 (gpt-4o-mini with the old prompt: 17/20 on the first 20) |
+| `search_parse` | 42 | Chinese input, vague words, preferences vs. requirements, majors, explicit limits, "colleges like X" (known / unknown), name lookup, out of scope, unsupported wishes, regions; since #87 also regional nicknames, "best colleges in <state>", 高于, size words next to a school type, pre-med, two majors in one phrase; since #104 cities and metro areas, a city plus a state, the student's own SAT, four-year / community college, out-of-state tuition, debt, retention; since #109 short names (MIT, ucla), a name that is also a city (Georgetown), a city with its state named (Portland, Maine) | **1.00** (42/42) in 1 of 3 runs and 0.98 (41/42) in two, 2026-12-11, claude-haiku-5.5; the one miss each time was "art and design" getting no major. #104: 38/38 in 2 of 3 runs. Before #104: 28/28 in 3 of 3 runs on the first 28 (gpt-4o-mini with the old prompt: 17/20 on the first 20) |
 | `web_search` | 6 | dining, weather + football, LGBTQ+ friendly, surfing (Chinese), filters respected, a wish nothing fits | **1.00** (6/6), 2026-12-01 |
 
 **What it found.** The first `search_parse` run scored 0.70. It caught: "West
@@ -430,14 +464,48 @@ about 35 s and $0.01 for `search_parse`, $0.04 for `web_search`. CI never runs
 it; `ai/test_eval.py` tests the harness, the comparison rules and that every
 case only expects keys the runner reports, with `fake_ai`.
 
+## 11. Measured performance: one cache check per page (#86)
+
+**The problem.** `/colleges/` felt slow on staging. Counting queries showed why:
+each college card shows "reach / target / likely", which calls
+`compass.benchmarks()`, and that function ran a `COUNT` + `MAX(updated_at)`
+query every time to see whether its cached percentiles were stale. One page ran
+70 queries, 66 of them this same check; on staging (Render in Oregon, Neon in
+us-east-2) each is a round trip of about 60 ms.
+
+**The fix.** A small middleware, `core.compass.BenchmarksOncePerRequest`
+(registered in `config/settings.py`), marks each request with a `ContextVar`.
+`benchmarks()` checks the data stamp on its first call in a request and reuses
+the cached values for every later card. Outside a request (shell, management
+commands such as `import_scorecard`, tests) it still checks on every call, so
+fresh data is never hidden; the next request after an import sees it.
+
+**Measured.** With Django's query capture on the full Scorecard data, second
+page load:
+
+| Page | Before | After |
+| --- | --- | --- |
+| `/colleges/` | 70 queries (66 checks) | 5 queries (1 check) |
+| `/` | 29 queries (25 checks) | 5 queries (1 check) |
+
+**Tests.** `core/test_compass.py` → `BenchmarksPerRequestTests`: with 30 schools
+on the page, `/colleges/` and `/` each run exactly one check; after a new school
+is added, the next request's benchmarks include it. A change that brings back
+one check per card fails CI.
+
+**See it.** `python manage.py test core.test_compass`; or open `/colleges/` with
+`DEBUG=True` and count queries.
+
 ## Testing strategy
 
-**Levels.** About 360 automated tests run in CI on every pull request.
+**Levels.** On December 11, `main` at `4b77595` passed 646 unit/integration tests
+and 7 browser tests (653 total) in [CI run 48925971630](https://github.com/animenzzz128/project-five-guys/actions/runs/48925971630).
+The catalog collector tests run separately when their workflow is triggered.
 
 | Level | What it covers | Where |
 | --- | --- | --- |
-| Unit | Pure logic with no web request: search normalization and the LLM client, web-search resolution and citation checks, the evaluation harness, preference ranking and percentiles, similarity vectors and reasons, Sentry scrubbing | `ai/tests.py`, `ai/test_search.py`, `ai/test_web_search.py`, `ai/test_eval.py`, `core/test_ranking.py`, `core/test_similarity.py`, `config/tests.py` |
-| Integration (Django test client + database) | Views, forms, permissions and data rules end to end inside Django: sign-up/log-in, dashboard, A/B counting and `/stats`, filters, shortlist ownership and confirmation, imports and re-imports, the AI search view and its fallbacks | `accounts/tests.py`, `abtest/tests.py`, `core/tests.py`, `core/test_colleges.py`, `core/test_shortlists.py`, `core/test_scorecard.py`, `core/test_catalog_links.py`, `core/test_ai_filters.py`, `ai/test_views.py`, `ai/test_web_display.py` |
+| Unit | Pure logic with no web request: search normalization and the LLM client, web-search resolution and citation checks, the evaluation harness, preference ranking and percentiles, similarity vectors and reasons, Sentry scrubbing, the search model setting, the new search fields, school-name matching (word order, shared names, typos) | `ai/tests.py`, `ai/test_search.py`, `ai/test_web_search.py`, `ai/test_eval.py`, `ai/test_search_model.py`, `ai/test_search_filters.py`, `ai/test_names.py`, `core/test_ranking.py`, `core/test_similarity.py`, `config/tests.py` |
+| Integration (Django test client + database) | Views, forms, permissions and data rules end to end inside Django: sign-up/log-in, dashboard, A/B counting and `/stats`, filters, shortlist ownership and confirmation, imports and re-imports, the AI search view and its fallbacks, the city/SAT/degree/tuition/debt/retention filters, place-or-name readings, "Did you mean", the Ask AI handoff, one search per click, Ask AI, the admission outlook | `accounts/tests.py`, `abtest/tests.py`, `core/tests.py`, `core/test_colleges.py`, `core/test_shortlists.py`, `core/test_scorecard.py`, `core/test_catalog_links.py`, `core/test_ai_filters.py`, `core/test_more_filters.py`, `core/test_admissions.py`, `core/test_student_admissions.py`, `core/test_activity_admissions.py`, `ai/test_views.py`, `ai/test_web_display.py`, `ai/test_search_names.py`, `ai/test_search_once.py`, `ai/test_rag.py`, `ai/test_hybrid.py` |
 | End to end (real browser) | Flows that need a browser and accessibility (item 3) | `e2e/tests.py` |
 | Offline script tests | Catalog collectors on small inline HTML samples, network calls mocked | `script_tests/` (own workflow) |
 
@@ -467,10 +535,12 @@ as production; locally they can also run on SQLite.
 - **Visual design** beyond axe and the phone-width check: reviewed by eye on
   staging.
 - **Performance with the full dataset on Render.** Tracked with the data load in
-  [#47](https://github.com/animenzzz128/project-five-guys/issues/47).
+  [#47](https://github.com/animenzzz128/project-five-guys/issues/47). The number
+  of queries per page is tested (item 11); page time on Render is not, because it
+  depends on network latency and free-tier cold starts.
 
 
-## Hybrid Ask AI (issue #77; depends on #66)
+## 12. Hybrid Ask AI (#77)
 
 The existing signed-in **Ask AI** navigation tab (/chat/) remains the only AI chat UI. There is no new proactive shortlist advisor. The route schema explicitly describes scope, operation, metric, knowledge topic, optional profile/preferences, and follow-up. User-selected preferences are saved only through a validated POST form; session state stores query descriptors, not stale copies of records.
 
@@ -480,7 +550,7 @@ The existing signed-in **Ask AI** navigation tab (/chat/) remains the only AI ch
 
 **Evaluation:** unit tests use fake_ai; they never hit the network. On staging, use a dedicated eval account with 12+ saved colleges and real model credentials:
 `python manage.py chat_eval --user <eval-user> --cases ai/evals/shortlist.jsonl --min-score 0.8`
-The eval command derives expected extrema and counts from the account's current database records. Run the general chat eval separately. Live results are recorded below. Resolve the #66 dependency and its final migration naming before merging; 0004_hybrid_chat merges the existing 0003_chat and 0003_web_search branches.
+The eval command derives expected extrema and counts from the account's current database records. Run the general chat eval separately. Live results are recorded below. Migration 0004_hybrid_chat merges the earlier 0003_chat and 0003_web_search branches.
 
 **Time and allowance budget:** every model request in one question, retries included, shares a 60 s deadline (`ai.client.deadline`; gunicorn kills a request at 90 s, #65). The route call is tried once. Web search gets 20 s and, like official-site search and embeddings, runs only when 12 s and one call of allowance would still be left for the answer. The chat checks the student can afford the question before spending anything. An answer that fails the numeric check gets one retry with the reason; a second failure shows the sources with "could not verify".
 
@@ -496,3 +566,23 @@ What the first run found and how it was fixed: (1) numbers written without a cit
 Related #10 (separate shortlist-page Q&A) and #12 (site-wide preference/search integration) remain separate.
 
 For semantic retrieval staging setup, run `python manage.py build_program_embeddings --limit 100 --dry-run`, then `python manage.py build_program_embeddings --limit 100` with authorized provider credentials. Use `--school <UNITID>` for a bounded pilot. Repeated runs skip unchanged records. The actual staging index has not been built in this PR; no coverage or live embedding quality score is claimed.
+
+## 13. Admission outlook (experimental)
+
+**What it is.** From the signed-in student's own profile: a 2019 SAT/GPA model
+for Yale, USC and Brown, and an activity-role extension for Yale and Brown. Each
+result uses the labels **Estimated admission probability** and **Estimated
+range**, with plain factor explanations and an adjacent warning that the model
+is experimental and not validated as the student's current admission
+probability. The range describes variation between refitted historical-sample
+models, not a validated interval for a personal admission chance. #101 and #105
+stay open for the missing validation and broader activity/honor evidence. Code in
+`core/admissions.py`, `core/student_admissions.py`, `core/activity_admissions.py`
+and `core/admission_views.py`; models are built by the scripts in `scripts/`.
+Method, coefficients, validation and limits: `docs/admissions-model.md`,
+`docs/admissions-sat1600.md`, `docs/admissions-activities.md`.
+[PR #98](https://github.com/animenzzz128/project-five-guys/pull/98).
+
+**See it.** `/admissions/`, or a college page → **Admission outlook**.
+Tests: `core/test_admissions.py`, `core/test_student_admissions.py`,
+`core/test_activity_admissions.py`, plus browser flows in `e2e/tests.py`.

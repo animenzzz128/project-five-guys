@@ -28,6 +28,10 @@
 {"input": "out-of-state tuition under $30k in the Midwest", "expect": {"max_tuition_oos": 30000, "absent": ["tuition_max"]}}
 {"input": "schools where graduates leave with less than $20,000 of debt", "expect": {"max_debt": 20000}}
 {"input": "90%以上的新生第二年还留在学校的大学", "expect": {"min_retention": 0.9}}
+{"input": "MIT", "expect": {"intent": "name_lookup", "q": "Massachusetts Institute of Technology"}}
+{"input": "ucla", "expect": {"intent": "name_lookup", "q": "University of California-Los Angeles"}}
+{"input": "Georgetown", "expect": {"q": "Georgetown", "absent": ["state", "city"]}}
+{"input": "colleges in Portland, Maine", "expect": {"city": ["Portland, ME"], "absent": ["state"]}}
 {"input": "colleges like Williams College", "expect": {"intent": "similar", "similar_to_name": "Williams College"}}
 {"input": "Yale", "expect": {"intent": "name_lookup", "q": "Yale", "param_count": 1}}
 {"input": "colleges like Hogwarts School of Witchcraft and Wizardry", "expect": {"intent": "similar", "absent": ["similar_to"], "note_count_at_least": 1}}
