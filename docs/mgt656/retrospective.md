@@ -1,42 +1,54 @@
 # Retrospective — Admit Compass
 
-**Team:** noble-shape · **Written:** December 11, 2026, before final submission.
-This reflects the work recorded in our issues, reviews and sprint reports;
-the final production walkthrough and course A/B outcome are not yet claimed.
+**Team:** noble-shape
 
 ## What worked
 
-We built a connected student journey: discover colleges in federal data, save
-a private shortlist, compare schools, and ask questions with traceable sources.
-Keeping school identifiers and data provenance in the model made imports
-repeatable without losing saved choices. Separate databases, migrations and
-an idempotent seed command gave the deployment process a repeatable foundation.
-PostgreSQL CI, browser tests and accessibility checks made reviews more useful
-than checking screenshots alone.
+Dividing responsibilities across the team allowed us to develop
+authentication, college search, AI features, admission estimates,
+and deployment in parallel. As these components came together,
+we were able to build a connected experience where students could
+discover colleges, save a shortlist, compare options, and ask
+questions grounded in real data.
+
+One decision that paid off was keeping the AI responsible for
+interpreting user intent while letting our database handle filtering,
+ranking, and numerical calculations. This made search results easier
+to verify and allowed the application to remain useful when an AI
+request failed.
 
 ## What we would change
 
-We allowed too many dependent PRs to accumulate, so completed branch work was
-not always available on staging. Next time we would merge smaller vertical
-slices, reserve review time during each sprint, and record the deployed commit
-alongside acceptance results. Some early stories stayed open even after related
-features shipped elsewhere; their exact criteria still need reconciliation.
-We would define the model's evidence requirements before promising admission
-probabilities: public school statistics and self-reported historical cases
-support different claims, and an experimental estimate is not a calibrated
-current personal chance. Unvalidated features remain explicit backlog items.
+We underestimated how much time integration and review would take.
+Several pull requests depended on one another, which delayed testing
+on staging even when individual features were complete. Next time,
+we would merge smaller changes more frequently and reserve time
+within each sprint for integration and user testing.
+
+We would also define the limits of our data earlier. Building the
+admission outlook taught us how difficult it is to translate historical,
+self-reported data into meaningful individual predictions. Establishing
+what our data could reliably support before designing the feature
+would have helped us set more realistic expectations.
 
 ## How our use of AI agents changed
 
-We moved from asking agents to implement a feature to supplying acceptance
-criteria, counterexamples and a verification plan. Review caught a seeded
-password in the original proposal ([#4](https://github.com/animenzzz128/project-five-guys/pull/4)),
-unsupported numbers beside otherwise valid AI citations
-([#66](https://github.com/animenzzz128/project-five-guys/pull/66)), and a direct
-MIT search that also matched Smith and Mitchell
-([#110](https://github.com/animenzzz128/project-five-guys/pull/110)). Each needed
-a targeted correction and regression coverage, not just a green general test
-suite. The useful division became: agents produce and test candidates; we
-set product claims, inspect evidence and decide what is ready to ship. For the
-final handoff we now distinguish code merged, deployment observed, and checks
-still requiring the service owner.
+Early in the project, we often asked our coding agents to fix
+individual failures. For our natural-language college search,
+this led to a growing collection of special-case rules. We eventually
+stepped back, compared five language models, redesigned the prompt,
+and evaluated the results systematically
+([#103](https://github.com/animenzzz128/project-five-guys/pull/103)).
+Across three runs of our final 42-case search evaluation, the system
+passed 41, 42, and 41 cases respectively.
+
+Manual review remained essential. For example, testing revealed that
+searching for "MIT" also returned Smith and Mitchell, despite the
+existing automated tests passing
+([#110](https://github.com/animenzzz128/project-five-guys/pull/110)).
+We corrected the matching logic and added regression tests.
+
+By the end of the project, we spent more time defining acceptance
+criteria, designing counterexamples, and evaluating trade-offs before
+asking an agent to implement a change. We became much more comfortable
+questioning its proposed solutions and rejecting unnecessary complexity.
