@@ -1,25 +1,36 @@
-# Technical challenge and testing
+# Technical challenges and testing
 
-Admit Compass is a Django 5.2 app on PostgreSQL (Neon) deployed to Render, with
-separate staging and production services and databases (`DEPLOY.md`). This file
-lists each technical-challenge item we built, where its code lives, the pull
-requests that delivered it and how to see it working, then our testing strategy.
+Admit Compass uses Django and PostgreSQL (Neon) on Render. Staging and
+production use separate databases. See [deployment instructions](../../DEPLOY.md).
 
-| # | Item (course category) | Main pull requests | See it |
+## Technical highlights
+
+| Challenge | Design decision | How to verify |
+| --- | --- | --- |
+| [Natural-language search](#search-walkthrough) | The model separates requirements from preferences in English or Chinese. Django filters schools, ranks them by reported data and explains any relaxed limits. | Sign in at `/colleges/`. Try “cheap colleges in Texas”, then add a dollar limit. Compare the preference and filter chips. |
+| [Grounded answers](#12-hybrid-ask-ai-77) | Ask AI computes counts and extrema over the full authorized shortlist and checks generated figures against cited records. | Save two schools with different costs. In `/chat/`, ask “Which of my saved colleges has the lowest total cost?” Compare the answer with the cited records. |
+| [Repeatable data imports](#5-importing-external-data-college-scorecard-and-the-program-catalog) | Stable federal identifiers let us update 2,462 colleges and 67,992 fields of study while preserving saved choices. | Filter by major in `/colleges/`, open a school and inspect its programs. [Import tests](../../core/test_scorecard.py) check what happens on a second import. |
+
+## Guide to the implementation
+
+Each section links the feature to its implementation and tests. See
+[Testing strategy](#testing-strategy) for coverage, mocks and limits.
+
+| Section | Main files | Pull requests | Where to check |
 | --- | --- | --- | --- |
-| 1 | CI: tests and linting on every pull request, merge blocked on failure (Delivery) | [#30](https://github.com/animenzzz128/project-five-guys/pull/30) | the checks on any pull request |
-| 2 | CD: `main` deploys staging automatically, production is promoted deliberately (Delivery) | [#30](https://github.com/animenzzz128/project-five-guys/pull/30) | Render dashboard, `DEPLOY.md` |
-| 3 | End-to-end browser tests (Playwright) and accessibility checks in CI (Frontend and quality) | [#30](https://github.com/animenzzz128/project-five-guys/pull/30) | the `e2e + accessibility` check |
-| 4 | Error tracking (Sentry) and a health-check endpoint (Delivery) | [#30](https://github.com/animenzzz128/project-five-guys/pull/30) | `/healthz` |
-| 5 | Importing external data: the College Scorecard snapshot and program catalog (Backend) | [#24](https://github.com/animenzzz128/project-five-guys/pull/24), [#28](https://github.com/animenzzz128/project-five-guys/pull/28) | `/programs/`, `/colleges/` |
-| 6 | Retrieval over our own data with pgvector: "Find similar" (AI) | [#32](https://github.com/animenzzz128/project-five-guys/pull/32) | any college → **Find similar** |
-| 7 | Structured LLM output that drives app behavior: one-sentence search (AI) | [#39](https://github.com/animenzzz128/project-five-guys/pull/39), [#45](https://github.com/animenzzz128/project-five-guys/pull/45), [#46](https://github.com/animenzzz128/project-five-guys/pull/46); Sprint 4: [#62](https://github.com/animenzzz128/project-five-guys/pull/62), [#94](https://github.com/animenzzz128/project-five-guys/pull/94), [#103](https://github.com/animenzzz128/project-five-guys/pull/103), [#106](https://github.com/animenzzz128/project-five-guys/pull/106), [#110](https://github.com/animenzzz128/project-five-guys/pull/110) | `/colleges/` while logged in |
-| 8 | Per-user daily AI usage limits (AI / Backend) | [#60](https://github.com/animenzzz128/project-five-guys/pull/60), [#74](https://github.com/animenzzz128/project-five-guys/pull/74) (issue [#49](https://github.com/animenzzz128/project-five-guys/issues/49)) | `/colleges/` while logged in: "N of 30 AI searches left today" |
-| 9 | Web-grounded retrieval with server-side verification: wishes no filter covers (AI) | [#72](https://github.com/animenzzz128/project-five-guys/pull/72), [#73](https://github.com/animenzzz128/project-five-guys/pull/73) | `/colleges/`, "colleges with the best dining food" |
-| 10 | An evaluation set run like tests (AI) | [#75](https://github.com/animenzzz128/project-five-guys/pull/75) (issue [#44](https://github.com/animenzzz128/project-five-guys/issues/44)); Sprint 4: [#103](https://github.com/animenzzz128/project-five-guys/pull/103), [#106](https://github.com/animenzzz128/project-five-guys/pull/106), [#110](https://github.com/animenzzz128/project-five-guys/pull/110) | `python manage.py ai_eval search_parse` |
-| 11 | Measured performance work: one cache check per page instead of one per college card (Frontend and quality) | [#89](https://github.com/animenzzz128/project-five-guys/pull/89) (issue [#86](https://github.com/animenzzz128/project-five-guys/issues/86)) | `/colleges/`: 5 queries per page, was 70 |
-| 12 | Grounded hybrid Ask AI: database and cited web sources, keyword program retrieval and optional pgvector retrieval (hosted index not yet verified) (AI) | [#66](https://github.com/animenzzz128/project-five-guys/pull/66), [#78](https://github.com/animenzzz128/project-five-guys/pull/78) (issue [#77](https://github.com/animenzzz128/project-five-guys/issues/77)) | `/chat/` while logged in |
-| 13 | Admission outlook experiment from the student's own profile, with ranges, explanations and an evidence audit (proposed item) | [#98](https://github.com/animenzzz128/project-five-guys/pull/98) (issues [#99](https://github.com/animenzzz128/project-five-guys/issues/99), [#100](https://github.com/animenzzz128/project-five-guys/issues/100), [#102](https://github.com/animenzzz128/project-five-guys/issues/102)) | `/admissions/`, or a college → **Admission outlook** |
+| [1. Continuous integration](#1-ci-every-pull-request-is-tested-and-linted) | [`ci.yml`](../../.github/workflows/ci.yml) | [#30](https://github.com/animenzzz128/project-five-guys/pull/30) | PR checks |
+| [2. Staging and production](#2-cd-staging-follows-main-production-is-promoted-on-purpose) | [`render.yaml`](../../render.yaml), [`DEPLOY.md`](../../DEPLOY.md) | [#30](https://github.com/animenzzz128/project-five-guys/pull/30) | Render deploy history |
+| [3. Browser and accessibility tests](#3-end-to-end-browser-tests-and-accessibility-checks-in-ci) | [`tests.py`](../../e2e/tests.py) | [#30](https://github.com/animenzzz128/project-five-guys/pull/30) | `e2e + accessibility` in CI |
+| [4. Sentry and database health](#4-error-tracking-and-health-check) | [`sentry.py`](../../config/sentry.py), [`views.py`](../../core/views.py) | [#30](https://github.com/animenzzz128/project-five-guys/pull/30) | `/healthz` and Sentry if configured |
+| [5. Scorecard and program imports](#5-importing-external-data-college-scorecard-and-the-program-catalog) | [`import_scorecard.py`](../../core/management/commands/import_scorecard.py) | [#24](https://github.com/animenzzz128/project-five-guys/pull/24), [#28](https://github.com/animenzzz128/project-five-guys/pull/28), [#52](https://github.com/animenzzz128/project-five-guys/pull/52) | College details → programs |
+| [6. Similar colleges with pgvector](#6-find-similar-colleges-16-retrieval-over-our-own-data-with-pgvector) | [`similarity.py`](../../core/similarity.py) | [#32](https://github.com/animenzzz128/project-five-guys/pull/32) | College details → **Find similar** |
+| [7. AI search and ranking](#7-one-sentence-college-search-38-structured-llm-output-drives-app-behavior) | [`search.py`](../../ai/search.py), [`ranking.py`](../../core/ranking.py) | [#39](https://github.com/animenzzz128/project-five-guys/pull/39), [#45](https://github.com/animenzzz128/project-five-guys/pull/45), [#46](https://github.com/animenzzz128/project-five-guys/pull/46), [#62](https://github.com/animenzzz128/project-five-guys/pull/62), [#94](https://github.com/animenzzz128/project-five-guys/pull/94), [#103](https://github.com/animenzzz128/project-five-guys/pull/103), [#106](https://github.com/animenzzz128/project-five-guys/pull/106), [#110](https://github.com/animenzzz128/project-five-guys/pull/110) | `/colleges/` → [worked example](#search-walkthrough) |
+| [8. Per-user AI quotas](#8-per-user-daily-ai-usage-limits-49) | [`usage.py`](../../ai/usage.py) | [#60](https://github.com/animenzzz128/project-five-guys/pull/60), [#74](https://github.com/animenzzz128/project-five-guys/pull/74) | Remaining searches on `/colleges/` |
+| [9. Cited web search](#9-wishes-no-filter-covers-68-web-search-verified-against-our-data) | [`web_search.py`](../../ai/web_search.py) | [#72](https://github.com/animenzzz128/project-five-guys/pull/72), [#73](https://github.com/animenzzz128/project-five-guys/pull/73) | Try “public colleges in California with great food” |
+| [10. Live search evaluations](#10-an-evaluation-set-run-like-tests-44) | [`registry.py`](../../ai/evals/registry.py) | [#75](https://github.com/animenzzz128/project-five-guys/pull/75), [#103](https://github.com/animenzzz128/project-five-guys/pull/103), [#106](https://github.com/animenzzz128/project-five-guys/pull/106), [#110](https://github.com/animenzzz128/project-five-guys/pull/110) | `python manage.py ai_eval search_parse` |
+| [11. Query performance](#11-measured-performance-one-cache-check-per-page-86) | [`compass.py`](../../core/compass.py) | [#89](https://github.com/animenzzz128/project-five-guys/pull/89) | College list query count fell from 70 to 5 |
+| [12. Ask AI and hybrid retrieval](#12-hybrid-ask-ai-77) | [`rag.py`](../../ai/rag.py), [`hybrid.py`](../../ai/hybrid.py) | [#66](https://github.com/animenzzz128/project-five-guys/pull/66), [#78](https://github.com/animenzzz128/project-five-guys/pull/78) | `/chat/` · hosted embedding index unverified |
+| [13. Experimental admission outlook](#13-admission-outlook-experimental) | [`student_admissions.py`](../../core/student_admissions.py) | [#98](https://github.com/animenzzz128/project-five-guys/pull/98) | `/admissions/` · historical sample only |
 
 ## 1. CI: every pull request is tested and linted
 
@@ -99,18 +110,14 @@ requests and without overwriting links an editor changed), `import_programs`
 federal values import as NULL, never 0. `scripts/collect_program_links.py` and
 `scripts/scan_school_catalogs.py` discover official catalog links offline; their
 output is reviewed and committed, never fetched at deploy time.
-`/programs/` searches the catalog and links to the official program page when
-one is verified, otherwise to the college homepage, labelled differently.
+College detail pages list each school's programs and link to verified
+catalog pages where available. The old `/programs/` URL redirects to college
+search and passes the search term to the major filter.
 
-**Status.** The snapshot is loaded on staging and production (the import takes
-about 7 seconds locally). Documenting how it is loaded on Render, removing stale
-rows on re-import and `/programs/` search speed are
-[#47](https://github.com/animenzzz128/project-five-guys/issues/47) (Sprint 3).
-
-**See it.** On staging or production, `/colleges/` shows "College Scorecard"
-with 2,462 schools, `/colleges/?major=computer%20science` keeps the 826 that
-offer a computer science bachelor's field, and `/programs/?q=nursing` lists
-federal fields with official catalog links.
+**See it.** The [Sprint 4 staging check](sprints/sprint-4.md) recorded 2,462
+schools and 826 matches at `/colleges/?major=computer%20science`. Open a
+college to inspect the programs behind the match. The [re-import test](../../core/test_scorecard.py)
+checks that catalog links, saved schools and specific degrees survive a refresh.
 
 ### Data notes: the inputs to "Find similar"
 
@@ -196,30 +203,72 @@ and seed building profiles.
 
 ## 7. One-sentence college search (#38): structured LLM output drives app behavior
 
-**What it is.** Above the `/colleges/` list a logged-in student types one
-sentence, in English or Chinese ("a mid-sized private school in the northeast
-under $60k a year where grads earn well", "想学计算机，加州的公立大学，便宜点").
-The app recognizes the intent with one LLM call, then searches our own data:
-hard requirements filter the list, soft preferences rank it, each result says
-why it matches, and anything we cannot search for is listed under **Can't
-filter by**. The LLM never names a school or a number the student sees.
+### Search walkthrough
 
-**How it works: intent recognition, then hybrid retrieval.**
+A valid JSON response can still misread a student's priorities. For example,
+turning “cheap” into an arbitrary dollar cap can hide every suitable college.
+We separate the decision about which schools qualify from the decision about
+which ones to show first.
 
-1. **Client.** `ai/client.py: complete_json()` (#37, PR #39) is the one place
-   the app calls an LLM: OpenRouter, server-side only, key and model from
-   `OPENROUTER_API_KEY` / `OPENROUTER_MODEL`, JSON output at temperature 0,
-   validated with `jsonschema`, one retry with the validation error, then
-   `AIUnavailable` / `AIBadOutput` / `AILimitReached`. Logs task, model,
-   latency and outcome, never the key.
+Try this [evaluation case](../../ai/evals/search_parse.jsonl) in **Colleges**
+while signed in.
+
+> “private colleges in Pennsylvania or New Jersey under $50k
+> total cost, not too hard to get into”
+
+| Student's words | Expected behavior | What can go wrong |
+| --- | --- | --- |
+| “Pennsylvania or New Jersey” | Accept either state, then apply the other requirements. | Requiring both states would exclude every school. |
+| “private” and “under $50k total cost” | Filter for private nonprofit colleges with reported cost of attendance up to $50,000. | Tuition alone omits other expenses. A missing cost cannot satisfy the cap. |
+| “not too hard to get into” | Rank higher admission rates first with the `accessible` preference. | Inventing an admission-rate threshold would discard candidates. |
+
+**Missing data changes the ranking.** With equal weights for low cost and
+high earnings, a school reporting only cost has 50% coverage. A cost
+percentile of 0.80 gets a coverage multiplier of 0.5 + 0.5 × 0.50 = 0.75,
+so the school scores 0.80 × 0.75 = 0.60. A fully reported school
+averaging 0.70 ranks ahead. The [ranking tests](../../core/test_ranking.py)
+also check that a missing cost never makes a school look free.
+
+**When no school qualifies**, the server tries relaxing one group of
+constraints at a time and tells the student what changed. In the
+[Massachusetts test](../../ai/test_views.py), no school meets a $20,000 cap.
+The app keeps Massachusetts and ranks by lower cost. If every attempt fails,
+it restores the original filters. A requested major stays in place throughout.
+
+**What the evaluation measures.** Three runs of the 42-case
+[parser evaluation](#10-an-evaluation-set-run-like-tests-44) passed 41, 42
+and 41 cases. These checks compare the interpreted parameters with expected
+values. Ranking, fallback behavior and citation checks have separate tests.
+For wishes outside the catalog, see [web search](#9-wishes-no-filter-covers-68-web-search-verified-against-our-data).
+
+### Implementation
+
+1. **Client and model selection.** The server calls OpenRouter through
+   [`complete_json()`](../../ai/client.py) using `OPENROUTER_API_KEY`.
+   It requests JSON at temperature 0, validates it with `jsonschema` and
+   retries once on invalid output. Logs record task, model, latency and
+   outcome without the key.
    The one-sentence search uses its own model, `anthropic/claude-haiku-5.5`
    (`ai/search.py: SEARCH_MODEL`, override with `OPENROUTER_SEARCH_MODEL`).
-   It was chosen on 88 eval cases run twice per model (Dec 2026): passes
-   48/48 for gpt-4o-mini (8 replies needed a retry), 51/51 gemini-2.5-flash-lite
-   (4 failed even after the retry), 56/58 gpt-6-luna, 59/60
-   deepseek-v4.1-flash (p95 4 s), 60/60 claude-haiku-5.5 (no malformed reply,
-   median 1.1 s). Strict structured output did not raise accuracy for any
-   model and lowered gpt-4o-mini to 39/41, so it is not used.
+   We compared five models on the same 88 prompts, including stress cases
+   ([PR #103](https://github.com/animenzzz128/project-five-guys/pull/103)).
+   Each score below counts passes out of 88 for **one run**.
+
+   | Model | Run 1 | Run 2 | Median latency | 95th percentile |
+   | --- | ---: | ---: | ---: | ---: |
+   | gpt-4o-mini | 48 | 48 | 1.3 s | 2.3 s |
+   | gemini-2.5-flash-lite | 51 | 51 | 0.7 s | 1.3 s |
+   | deepseek-v4.1-flash | 60 | 59 | 1.4 s | 4.0 s |
+   | gpt-6-luna | 58 | 56 | 2.1 s | 3.3 s |
+   | **claude-haiku-5.5** | **60** | **60** | **1.1 s** | **2.1 s** |
+
+   Haiku matched the best pass count in both runs with no malformed replies.
+   Strict schema enforcement did not improve any model's pass count. We
+   rewrote the prompt to classify each phrase once, then apply field rules.
+   Haiku passed 63, 62 and 63 of the same 88 cases in three runs with the
+   new prompt. The [42-case evaluation](#10-an-evaluation-set-run-like-tests-44)
+   covers a different set of prompts, so its scores are tracked separately.
+
 2. **Intent** (`ai/schemas/search_parse.json`, prompt in `ai/search.py`):
    `intent` (search, similar, name_lookup, out_of_scope); `must` = hard
    requirements (places, public/private, four-year/two-year, explicit limits
@@ -233,8 +282,7 @@ filter by**. The LLM never names a school or a number the student sees.
    filler such as "best"/"good"), then gives the rules per field (direction
    words such as under/高于, size words without a number are preferences,
    pre-med is not a major) and eight worked examples. The examples use
-   different wording from the eval cases, so passing shows the model
-   generalises rather than copies.
+   different wording from the evaluation cases.
 3. **Server-side rules** (`ai/search.py: normalize()`): regions become states
    through the fixed table in `ai/regions.py`; unknown states and states with
    no colleges in our data are dropped; numbers are clamped; a minimum above
@@ -277,10 +325,10 @@ filter by**. The LLM never names a school or a number the student sees.
    the matches first (`core/colleges.py: count_matches()`); at 0 it loosens
    the hard requirements one group at a time (size → admission rate → SAT →
    price → outcomes → cities widened to their states → states widened to their
-   region) until something matches. A
-   loosened limit becomes the matching preference at full weight, so "under
+   region → tags) until something matches. A
+   single loosened limit becomes the matching preference at full weight, so "under
    $40k" turns into "lower cost first" and the closest schools still lead.
-   Name, school type, degree type, majors and "like X" never relax. The search box lists
+   Two-sided ranges are dropped as a pair. Name, ownership, degree type and majors never relax. The search box lists
    what was loosened and why. On a plain filter search the page still offers
    the requirements whose removal alone would bring results back, with counts.
    Every result also lists how it meets each hard requirement ("✓ In CA",
@@ -330,17 +378,21 @@ RELAFFIL, HBCU from the same Scorecard institution release, file
 `traits.csv.gz`). The LLM never decides which school qualifies. A school that
 does not report the field never matches. Until the traits are imported, a tag
 shows under **Can't filter by** ("not loaded in our data yet") instead of
-emptying the list. Beaches, weather and scenery are still not data we have, and
-stay under **Can't filter by**.
+emptying the list. For wishes such as beach access,
+[web search](#9-wishes-no-filter-covers-68-web-search-verified-against-our-data)
+can suggest colleges with citations.
 
-**Failure handling.** LLM unavailable or invalid twice → a plain name search
-with "AI search is unavailable right now"; daily limit (Package 2) → "You've
-used today's AI searches", text kept. Never a 500.
+**Failure handling.** If parsing fails, [the view](../../ai/views.py)
+expands known aliases and tries a direct name match. For example, “MIT”
+resolves to Massachusetts Institute of Technology when the model is offline.
+Expanding the alias first prevents substring matches such as Smith and Mitchell.
+If no name matches, the app keeps the sentence, shows no results and offers
+manual filters. When the daily allowance runs out, it shows a quota message
+and keeps the filters available. See [fallback tests](../../ai/test_search_names.py).
 
 **How to see it.** Log in, open **Colleges**, type a sentence or click an
-example. Staging and production have the full 2,462-school snapshot and its
-67,992 federal fields of study; a fresh local database has only the demo seed
-until `python manage.py import_scorecard` is run.
+example. To reproduce the full search locally, run
+`python manage.py import_scorecard` to load the federal snapshot.
 
 **Tests** (`ai/tests.py`, `ai/test_search.py`, `ai/test_views.py`,
 `core/test_ranking.py`, `core/test_ai_filters.py`, `core/test_more_filters.py`,
@@ -405,7 +457,8 @@ one-line reason and a link to its source.
    our list, by website domain against `school_url`, else by exact normalized
    name, never fuzzily (so "Los Angeles" cannot turn UCLA into Cal State LA);
    **(b)** its source URL is one the model retrieved; **(c)** it still meets
-   the parsed filters by our own data. Deduplicated, at most 10.
+   state and ownership filters in our data. The results page then applies
+   the remaining catalog filters. We keep up to 10 unique colleges.
 4. The reply is cached per (phrases, filters) for 7 days (`WebSearchCache`);
    results and a status (found / none / unavailable / limit) are stored on the
    student's `SearchInterpretation`, so reopening a link never calls the model.
@@ -528,8 +581,7 @@ as production; locally they can also run on SQLite.
 **What we don't test automatically, and why.**
 - **The real model's judgement** (whether a sentence is understood well, whether
   the web finds good colleges). It is non-deterministic and costs money; it is
-  measured instead by the evaluation set run on demand (item 10: latest scores
-  1.00 and 1.00).
+  measured by the [on-demand evaluations](#10-an-evaluation-set-run-like-tests-44).
 - **The deployment itself.** Render builds are checked by `/healthz` and a manual
   smoke test on staging before production is promoted.
 - **Visual design** beyond axe and the phone-width check: reviewed by eye on
@@ -546,7 +598,7 @@ The existing signed-in **Ask AI** navigation tab (/chat/) remains the only AI ch
 
 **Retrieval:** the full authorized shortlist is used for count, extrema, ranking, budget, saved-preference and SAT/ACT comparisons. Named sub-scopes must resolve within that user's list. A bounded factual context never purports to cover all schools; oversized qualitative questions ask for a narrower scope. Structured search and the existing numeric pgvector similarity engine remain available. Program retrieval searches available catalog text and ranks lexical matches; missing catalog fields remain unknown. Current public questions may retrieve provider-cited web summaries. For named-school web retrieval, only public school names/domains and allowlisted public topics go to the web model, and the server checks official domain plus provider citation membership. General find-schools search reuses the existing verified web lookup and stored interpretation links. All chat calls use the chat quota, including the reused search parser.
 
-**Grounding:** deterministic computations cite field-specific college records and a whole-scope summary. Generated numeric clauses are checked against the adjacent cited school/field; unsupported or uncited numbers trigger an unverified fallback. This is not full semantic entailment: a valid web citation does not independently verify the excerpt or every nonnumeric assertion. No admission probability is predicted. The numeric similarity vector is separate from public program text embeddings. Optional semantic retrieval uses the OpenRouter embeddings endpoint with openai/text-embedding-3-small (1536 dimensions) and pgvector cosine distance, restricted to the same school scope; reciprocal rank fusion combines it with lexical retrieval. Content hashes invalidate stale vectors. The index is built by an explicit maintenance command, never by a chat request. It does not include student data. Enable ASK_AI_SEMANTIC_RETRIEVAL=1 only after applying migrations and indexing. No index/provider failure falls back to lexical retrieval.
+**Grounding:** deterministic computations cite field-specific college records and a whole-scope summary. Generated numeric clauses are checked against the adjacent cited school/field; unsupported or uncited numbers trigger an unverified fallback. This is not full semantic entailment: a valid web citation does not independently verify the excerpt or every nonnumeric assertion. No admission probability is predicted. The numeric similarity vector is separate from public program text embeddings. Optional semantic retrieval uses the OpenRouter embeddings endpoint with openai/text-embedding-3-small (1536 dimensions) and pgvector cosine distance, restricted to the same school scope; reciprocal rank fusion combines it with lexical retrieval. Content hashes invalidate stale vectors. The index is built by an explicit maintenance command, never by a chat request. It does not include student data. Enable ASK_AI_SEMANTIC_RETRIEVAL=1 only after applying migrations and indexing. If the index is unavailable, keyword retrieval remains available.
 
 **Evaluation:** unit tests use fake_ai; they never hit the network. On staging, use a dedicated eval account with 12+ saved colleges and real model credentials:
 `python manage.py chat_eval --user <eval-user> --cases ai/evals/shortlist.jsonl --min-score 0.8`
@@ -561,7 +613,7 @@ The eval command derives expected extrema and counts from the account's current 
 | `ai/evals/chat.jsonl` (17 cases) | 39/45 checks = 87% | **42/43 = 98%** | "Does Bowdoin have good dorms?": the answer correctly says our data has no dorm information but cites no college, so the `schools` check fails |
 | `ai/evals/shortlist.jsonl` (4 cases) | 18/20 = 90% | **18/20 = 90%** | "highest earnings / graduation rate" routed as `rank` instead of `max`; the server-computed answer is still correct (it lists the whole ranking with the top school first) |
 
-What the first run found and how it was fixed: (1) numbers written without a citation were refused, now retried once with the reason; (2) the 1% money tolerance let a neighbouring school's figure pass ($41,664 for $41,373), so only round numbers ("$38.5k", "$41,000") may differ from the source, by half their rounding unit; (3) plain figure questions sometimes asked for web search and a catalog quote check, so a question with a metric now skips both; (4) a made-up college was routed out of scope, now it is a `school_facts` question that says we don't have it. Latency over 21 questions: median 2.3 s, mean 3.4 s, max 8.4 s; 1 to 4 model calls per question.
+What the first run found and how it was fixed: (1) numbers written without a citation were refused, now retried once with the reason; (2) the 1% money tolerance let a neighbouring school's figure pass (`$41,664` for `$41,373`), so only round numbers (`$38.5k`, `$41,000`) may differ from the source, by half their rounding unit; (3) plain figure questions sometimes asked for web search and a catalog quote check, so a question with a metric now skips both; (4) a made-up college was routed out of scope, now it is a `school_facts` question that says we don't have it. Latency over 21 questions: median 2.3 s, mean 3.4 s, max 8.4 s; 1 to 4 model calls per question.
 
 Related #10 (separate shortlist-page Q&A) and #12 (site-wide preference/search integration) remain separate.
 
